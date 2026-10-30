@@ -16,7 +16,7 @@ VRChatPrismStudioController (VRC PSC)
       並在監看畫面上留下清晰的相機對焦方框 (AF Focus Box)；若切換為 `Face Detection` 或 `Selfie AF` 則自動隱藏對焦方框。
   - 鏡頭光學控制與對焦/曝光系統：
     * 光圈反向線性插值：`0% (0.0)` 對應最大 f-stop (`max_aperture_f`，小光圈)，`100% (1.0)` 對應最小 f-stop (`min_aperture_f`，大光圈)。
-    * 曝光補償 (Exposure EV) 控制：以 `50% (0.5)` 為基準 `0.0 EV`、`0% (0.0)` 為 `-6.0 EV`、`100% (1.0)` 為 `+6.0 EV`，
+    * 曝光補償 (Exposure EV) 控制：以 `50% (0.5)` 為基準 `0.0 EV`、`0% (0.0)` 為 `-3.0 EV`、`100% (1.0)` 為 `+3.0 EV`，
       透過 OSC 即時同步並自動寫入照片 EXIF (`0x9204 ExposureBiasValue`) 與 XMP 標籤。
     * 對焦模式 (Focus Modes) 控制：支援 `Point AF`、`Face Detection`、`Selfie AF`、`Manual Focus` 四種模式；
       當且僅當選擇 `Manual Focus` 時自動激活下方的 `Focus` 對焦控制條。
@@ -722,42 +722,68 @@ def inverse_lerp(min_val: float, max_val: float, value: float) -> float:
     return clamp01((float(value) - float(min_val)) / span)
 
 
+def log_lerp(min_val: float, max_val: float, t: float) -> float:
+    """
+    對數(指數)插值：對應 VRChat 遊戲內鏡頭 (VirtualLens2 / VRCLens) 的真實光學曲線
+    `f(t) = min_val * exp(t * ln(max_val / min_val)) = min_val * (max_val / min_val) ** t`。
+    """
+    t_clamped = clamp01(t)
+    lo = float(min_val)
+    hi = float(max_val)
+    if lo <= 1e-6 or hi <= 1e-6 or abs(hi - lo) < 1e-9:
+        return lerp(lo, hi, t_clamped)
+    return lo * math.exp(t_clamped * math.log(hi / lo))
+
+
+def inverse_log_lerp(min_val: float, max_val: float, value: float) -> float:
+    """反向對數(指數)插值：`t = ln(value / min_val) / ln(max_val / min_val)`。"""
+    lo = float(min_val)
+    hi = float(max_val)
+    val = float(value)
+    if lo <= 1e-6 or hi <= 1e-6 or val <= 1e-6 or abs(hi - lo) < 1e-9:
+        return inverse_lerp(lo, hi, val)
+    denom = math.log(hi / lo)
+    if abs(denom) < 1e-9:
+        return 0.0
+    return clamp01(math.log(val / lo) / denom)
+
+
 @dataclass
 class LensCalibrationConfig:
     """
     用戶自訂的鏡頭焦距 (mm)、光圈 (f-stop)、對焦距離 (m) 與曝光補償 (EV) 設定：
-      - 焦距：正向線性插值 (`0.0 -> min_focal_mm`, `1.0 -> max_focal_mm`)
-      - 光圈：反向線性插值 (`0.0 -> max_aperture_f` 小光圈, `1.0 -> min_aperture_f` 大光圈)
-      - 曝光 (Exposure EV)：以 `50% (0.5)` 為基準 `0.0 EV`、`0% (0.0)` 為 `-6.0 EV`、`100% (1.0)` 為 `+6.0 EV`。
+      - 焦距：對數(指數)插值 (`f = min_focal_mm * exp(x * ln(max_focal_mm / min_focal_mm))`)，完全對齊遊戲內實測數值
+      - 光圈：對數(指數)插值 (UI 滑條 `s = 0.0` 對應 `min_aperture_f`、`s = 1.0` 對應 `max_aperture_f`；遊戲 OSC `aperture_radial = 1.0 - s`)
+      - 曝光 (Exposure EV)：以 `50% (0.5)` 為基準 `0.0 EV`、`0% (0.0)` 為 `-3.0 EV`、`100% (1.0)` 為 `+3.0 EV`。
     """
-    min_focal_mm: float = 20.0
-    max_focal_mm: float = 150.0
-    min_aperture_f: float = 1.4
-    max_aperture_f: float = 32.0
+    min_focal_mm: float = 12.0
+    max_focal_mm: float = 300.0
+    min_aperture_f: float = 1.2
+    max_aperture_f: float = 22.0
     min_focus_m: float = 0.0
     max_focus_m: float = 10.0
-    min_exposure_ev: float = -6.0
-    max_exposure_ev: float = 6.0
+    min_exposure_ev: float = -3.0
+    max_exposure_ev: float = 3.0
 
     def radial_to_focal_mm(self, zoom_radial: float) -> float:
-        return lerp(self.min_focal_mm, self.max_focal_mm, zoom_radial)
+        return log_lerp(self.min_focal_mm, self.max_focal_mm, zoom_radial)
 
     def focal_mm_to_radial(self, focal_mm: float) -> float:
-        return inverse_lerp(self.min_focal_mm, self.max_focal_mm, focal_mm)
+        return inverse_log_lerp(self.min_focal_mm, self.max_focal_mm, focal_mm)
 
     def radial_to_aperture_f(self, aperture_radial: float) -> float:
-        return lerp(self.max_aperture_f, self.min_aperture_f, aperture_radial)
+        return log_lerp(self.min_aperture_f, self.max_aperture_f, 1.0 - clamp01(aperture_radial))
 
     def aperture_f_to_radial(self, aperture_f: float) -> float:
-        return 1.0 - inverse_lerp(self.min_aperture_f, self.max_aperture_f, aperture_f)
+        return 1.0 - inverse_log_lerp(self.min_aperture_f, self.max_aperture_f, aperture_f)
 
     def slider_to_aperture_f(self, slider_pos: float) -> float:
         """UI 光圈滑條 (0.0 靠前 -> 最小 f 值 min_aperture_f；1.0 靠後 -> 最大 f 值 max_aperture_f)。"""
-        return lerp(self.min_aperture_f, self.max_aperture_f, slider_pos)
+        return log_lerp(self.min_aperture_f, self.max_aperture_f, slider_pos)
 
     def aperture_f_to_slider(self, aperture_f: float) -> float:
         """根據光圈 f 值計算 UI 光圈滑條位置 (0.0 靠前 -> min_aperture_f；1.0 靠後 -> max_aperture_f)。"""
-        return inverse_lerp(self.min_aperture_f, self.max_aperture_f, aperture_f)
+        return inverse_log_lerp(self.min_aperture_f, self.max_aperture_f, aperture_f)
 
     def radial_to_focus_m(self, focus_radial: float) -> float:
         return lerp(self.min_focus_m, self.max_focus_m, focus_radial)
@@ -2442,10 +2468,10 @@ class AppConfigData:
     listen_port: int = 9001
     camera_type: str = ClientCameraType.VRCLENS.value
 
-    min_focal_mm: float = 20.0
-    max_focal_mm: float = 150.0
-    min_aperture_f: float = 1.4
-    max_aperture_f: float = 32.0
+    min_focal_mm: float = 12.0
+    max_focal_mm: float = 300.0
+    min_aperture_f: float = 1.2
+    max_aperture_f: float = 22.0
     zoom_radial: float = 0.38
     aperture_radial: float = 0.62
     exposure_radial: float = 0.50
@@ -4515,15 +4541,15 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
 
 if __name__ == "__main__":
     if "--headless-self-test" in sys.argv:
-        cal = LensCalibrationConfig(min_focal_mm=18.0, max_focal_mm=200.0, min_aperture_f=1.2, max_aperture_f=22.0)
+        cal = LensCalibrationConfig(min_focal_mm=12.0, max_focal_mm=300.0, min_aperture_f=1.2, max_aperture_f=22.0)
         fnt = get_utf8_font(13)
         pal = resolve_obs_palette(ThemeMode.AUTO)
         print(
-            f"[SelfTest] OBSTheme={pal.name} (Dark={pal.is_dark}, WinBG={pal.bg_window}, DockBG={pal.bg_dock}, Accent={pal.accent}), "
+            f"[SelfTest] Theme={pal.name} (Dark={pal.is_dark}), "
             f"UTF8Font={type(fnt).__name__}, "
-            f"Lerp Focal(0.5)={cal.radial_to_focal_mm(0.5):.1f}mm, "
-            f"Inverted Aperture(0.0=f/{cal.radial_to_aperture_f(0.0):.1f}, 1.0=f/{cal.radial_to_aperture_f(1.0):.1f}), "
-            f"Exposure(0.5)={cal.radial_to_exposure_ev(0.5):+.1f}EV"
+            f"LogFocal(0.4441)={cal.radial_to_focal_mm(0.4441):.1f}mm, "
+            f"LogAperture(slider=0.4909->f/{cal.slider_to_aperture_f(0.4909):.2f}), "
+            f"Exposure(0.0={cal.radial_to_exposure_ev(0.0):+.1f}EV, 0.5={cal.radial_to_exposure_ev(0.5):+.1f}EV, 1.0={cal.radial_to_exposure_ev(1.0):+.1f}EV)"
         )
     else:
         launch_desktop_gui()
