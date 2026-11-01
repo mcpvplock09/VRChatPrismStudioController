@@ -1744,10 +1744,16 @@ LAST_VIEWPORT_RECTS = ViewportSubRects()
 
 
 class _Win32GLContext:
-    """在 Windows 環境下透過原生 `ctypes` 建立 OpenGL Context 供 `SpoutGL` 共享紋理使用。"""
+    """
+    在 Windows 環境下建立獨立的 1x1 隱藏背景視窗與 OpenGL Context 供 `SpoutGL` 使用：
+      - 徹底與 Tkinter 可見視窗 (`video_label` / `root`) 的 GDI `HDC` 隔離，
+        避免拖曳視窗或將視窗從螢幕外移入中間時引發 OpenGL 雙緩衝區與 GDI 重繪的剪裁區 (Clip Region) 鎖定卡頓。
+      - 僅在當前執行緒尚未綁定 Context 時呼叫 `wglMakeCurrent`，消除每幀重複切換 Context 的管線停頓。
+    """
 
     def __init__(self, hwnd: Optional[int] = None) -> None:
         self.hwnd = hwnd
+        self._dummy_hwnd: Optional[int] = None
         self.hdc: Optional[int] = None
         self.hglrc: Optional[int] = None
         self.initialized = False
@@ -1755,23 +1761,40 @@ class _Win32GLContext:
     def ensure_current(self, hwnd: Optional[int] = None) -> bool:
         if sys.platform != "win32":
             return False
-        if self.initialized and self.hglrc:
-            try:
+        try:
+            opengl32 = ctypes.windll.opengl32
+            if self.initialized and self.hglrc:
+                if opengl32.wglGetCurrentContext() == self.hglrc:
+                    return True
                 ctypes.windll.opengl32.wglMakeCurrent(self.hdc, self.hglrc)
                 return True
-            except Exception:
-                return False
 
-        try:
             user32 = ctypes.windll.user32
             gdi32 = ctypes.windll.gdi32
-            opengl32 = ctypes.windll.opengl32
+            kernel32 = ctypes.windll.kernel32
 
             if opengl32.wglGetCurrentContext() != 0:
                 self.initialized = True
                 return True
 
-            target_hwnd = hwnd or self.hwnd or user32.GetDesktopWindow()
+            # 建立獨立的 1x1 隱藏 Popup 視窗作為純離屏 OpenGL Context 載體，絕不污染 Tkinter 元件的 GDI HDC
+            WS_POPUP = 0x80000000
+            hinst = kernel32.GetModuleHandleW(None)
+            dummy_hwnd = user32.CreateWindowExW(
+                0,
+                "STATIC",
+                "VRCPSC_HiddenGL",
+                WS_POPUP,
+                -32000,
+                -32000,
+                1,
+                1,
+                0,
+                0,
+                hinst,
+                0,
+            )
+            target_hwnd = dummy_hwnd or hwnd or self.hwnd or user32.GetDesktopWindow()
             hdc = user32.GetDC(target_hwnd)
             if not hdc:
                 return False
@@ -1809,11 +1832,11 @@ class _Win32GLContext:
             pfd = PIXELFORMATDESCRIPTOR()
             pfd.nSize = ctypes.sizeof(PIXELFORMATDESCRIPTOR)
             pfd.nVersion = 1
-            pfd.dwFlags = 0x00000004 | 0x00000020 | 0x00000001
+            pfd.dwFlags = 0x00000004 | 0x00000020  # PFD_DRAW_TO_WINDOW | PFD_SUPPORT_OPENGL (單緩衝離屏讀取最快)
             pfd.iPixelType = 0
             pfd.cColorBits = 32
             pfd.cAlphaBits = 8
-            pfd.cDepthBits = 24
+            pfd.cDepthBits = 16
 
             pf = gdi32.ChoosePixelFormat(hdc, ctypes.byref(pfd))
             if pf:
@@ -1821,6 +1844,7 @@ class _Win32GLContext:
 
             hglrc = opengl32.wglCreateContext(hdc)
             if hglrc and opengl32.wglMakeCurrent(hdc, hglrc):
+                self._dummy_hwnd = dummy_hwnd
                 self.hwnd = target_hwnd
                 self.hdc = hdc
                 self.hglrc = hglrc
@@ -1831,13 +1855,23 @@ class _Win32GLContext:
         return False
 
     def release(self) -> None:
-        if sys.platform == "win32" and self.hglrc:
-            try:
-                ctypes.windll.opengl32.wglMakeCurrent(0, 0)
-                ctypes.windll.opengl32.wglDeleteContext(self.hglrc)
-            except Exception:
-                pass
-            self.hglrc = None
+        if sys.platform == "win32":
+            if self.hglrc:
+                try:
+                    ctypes.windll.opengl32.wglMakeCurrent(0, 0)
+                    ctypes.windll.opengl32.wglDeleteContext(self.hglrc)
+                except Exception:
+                    pass
+                self.hglrc = None
+            if self._dummy_hwnd:
+                try:
+                    if self.hdc:
+                        ctypes.windll.user32.ReleaseDC(self._dummy_hwnd, self.hdc)
+                    ctypes.windll.user32.DestroyWindow(self._dummy_hwnd)
+                except Exception:
+                    pass
+                self._dummy_hwnd = None
+                self.hdc = None
             self.initialized = False
 
 
@@ -3846,6 +3880,8 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
     dock_vscroll.pack(side=tk.RIGHT, fill=tk.Y)
 
     dock_panels: List[ttk.LabelFrame] = []
+    last_dock_layout_mode = [0]
+    last_canvas_geom = [(0, 0, 0)]
 
     def _sync_dock_canvas_window(canvas_w: Optional[int] = None, canvas_h: Optional[int] = None) -> None:
         cw = canvas_w if canvas_w is not None else dock_canvas.winfo_width()
@@ -3853,6 +3889,10 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
         if cw <= 10:
             return
         req_h = dock_inner.winfo_reqheight()
+        state_tuple = (cw, ch, req_h)
+        if state_tuple == last_canvas_geom[0]:
+            return
+        last_canvas_geom[0] = state_tuple
         # 當下方區域高度大於內容高度時，將 dock_inner 貼齊底部放置
         y_offset = max(0, ch - req_h) if ch > req_h else 0
         dock_canvas.coords(dock_window_id, 0, y_offset)
@@ -3862,6 +3902,11 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
     def _relayout_docks(width: int) -> None:
         if not dock_panels:
             return
+        target_mode = 3 if width >= 780 else (2 if width >= 520 else 1)
+        if target_mode == last_dock_layout_mode[0]:
+            return
+        last_dock_layout_mode[0] = target_mode
+
         for p in dock_panels:
             p.grid_forget()
         for c in range(3):
@@ -3869,13 +3914,13 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
         for r in range(3):
             dock_inner.rowconfigure(r, weight=0)
 
-        if width >= 780:
+        if target_mode == 3:
             dock_inner.rowconfigure(0, weight=1)
             for idx, p in enumerate(dock_panels):
                 p.grid(row=0, column=idx, sticky="nsew", padx=4, pady=(2, 2))
                 # 使用 uniform="dock_col" 鎖定三欄寬度比例，防止 Dock 1 內數字變化導致框體向右擠壓
                 dock_inner.columnconfigure(idx, weight=1, uniform="dock_col")
-        elif width >= 520:
+        elif target_mode == 2:
             dock_panels[0].grid(row=0, column=0, sticky="nsew", padx=4, pady=2)
             dock_panels[1].grid(row=0, column=1, sticky="nsew", padx=4, pady=2)
             dock_panels[2].grid(row=1, column=0, columnspan=2, sticky="nsew", padx=4, pady=2)
@@ -3928,7 +3973,10 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
         value=f"{world_tracker.current_world.world_name} ({world_tracker.current_world.world_id})"
     )
 
-    def _sync_and_save_config(*_: Any) -> None:
+    save_timer_id: List[Optional[str]] = [None]
+
+    def _flush_save_config() -> None:
+        save_timer_id[0] = None
         try:
             calibration.min_focal_mm = float(min_focal_var.get())
             calibration.max_focal_mm = float(max_focal_var.get())
@@ -3972,6 +4020,21 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
         except tk.TclError:
             pass
         cfg_manager.save(cfg_data)
+
+    def _sync_and_save_config(*_: Any) -> None:
+        try:
+            calibration.min_focal_mm = float(min_focal_var.get())
+            calibration.max_focal_mm = float(max_focal_var.get())
+            calibration.min_aperture_f = float(min_ap_var.get())
+            calibration.max_aperture_f = float(max_ap_var.get())
+        except tk.TclError:
+            pass
+        if save_timer_id[0] is not None:
+            try:
+                root.after_cancel(save_timer_id[0])
+            except Exception:
+                pass
+        save_timer_id[0] = root.after(300, _flush_save_config)
 
     # ---- Dock 1：鏡頭參數設定 ----
     dock_lens = ttk.LabelFrame(dock_inner, text="鏡頭參數設定")
@@ -4436,6 +4499,17 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
     video_label.bind("<Button-5>", _on_mouse_wheel)
 
     last_tick = [time.perf_counter()]
+    last_root_geom = [(0, 0, 0, 0)]
+    last_window_move_ts = [0.0]
+
+    def _on_root_configure(event: tk.Event) -> None:  # type: ignore[type-arg]
+        if event.widget is root:
+            geom_now = (event.x, event.y, event.width, event.height)
+            if geom_now != last_root_geom[0]:
+                last_root_geom[0] = geom_now
+                last_window_move_ts[0] = time.perf_counter()
+
+    root.bind("<Configure>", _on_root_configure)
 
     def _set_str_if_changed(var: tk.StringVar, new_val: str) -> None:
         if var.get() != new_val:
@@ -4448,6 +4522,12 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
 
         if pressed_keys and not _is_typing_in_entry():
             osc_ctrl.apply_keyboard_controls(pressed_keys, dt, send_now=True)
+
+        # 當使用者正在拖曳視窗或將視窗從螢幕外拉回中間時，暫停高負載的 PhotoImage 重建，
+        # 讓作業系統 DWM / GDI 優先以原生幀率完成視窗移動與邊界暴露區域重繪，徹底消除拖窗卡頓。
+        if (t_frame_start - last_window_move_ts[0]) < 0.085:
+            root.after(30, _update_frame)
+            return
 
         overlay_settings.dual_view_0_and_90 = dual_view_var.get()
         overlay_settings.show_histogram = hist_var.get()
@@ -4516,7 +4596,7 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
         root.after(next_delay_ms, _update_frame)
 
     def _on_close() -> None:
-        _sync_and_save_config()
+        _flush_save_config()
         photo_watcher.stop()
         osc_ctrl.stop()
         spout_receiver.close()
