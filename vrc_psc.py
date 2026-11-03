@@ -688,6 +688,52 @@ def apply_win32_titlebar_dark_mode(hwnd: int, is_dark: bool) -> None:
         pass
 
 
+def disable_windows_background_throttling() -> bool:
+    """
+    解除 Windows 10/11 對背景執行緒與 OpenGL / Spout2 的節流策略 (EcoQoS / Power Throttling / Timer Coalescing)：
+      1. 呼叫 `winmm.timeBeginPeriod(1)` 將系統計時器解析度鎖定為 1ms，防止切換至 VRChat 視窗時背景排程被合併降頻；
+      2. 呼叫 `SetPriorityClass(..., ABOVE_NORMAL_PRIORITY_CLASS)` 提升程序排程優先權，防止被前景 3D 遊戲餓死；
+      3. 呼叫 `SetProcessInformation(..., ProcessPowerThrottling)` 關閉 `EXECUTION_SPEED` 與 `IGNORE_TIMER_RESOLUTION` 省電節流；
+      4. 設定 `__GL_Yield=0` 避免顯卡驅動在背景休眠 OpenGL 執行緒。
+    """
+    os.environ.setdefault("__GL_Yield", "0")
+    if sys.platform != "win32":
+        return False
+    try:
+        kernel32 = ctypes.windll.kernel32
+        try:
+            ctypes.windll.winmm.timeBeginPeriod(1)
+        except Exception:
+            pass
+
+        current_proc = kernel32.GetCurrentProcess()
+        # ABOVE_NORMAL_PRIORITY_CLASS = 0x00008000
+        kernel32.SetPriorityClass(current_proc, 0x00008000)
+
+        class PROCESS_POWER_THROTTLING_STATE(ctypes.Structure):
+            _fields_ = [
+                ("Version", ctypes.c_uint32),
+                ("ControlMask", ctypes.c_uint32),
+                ("StateMask", ctypes.c_uint32),
+            ]
+
+        # PROCESS_POWER_THROTTLING_EXECUTION_SPEED (0x1) | PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION (0x4)
+        ppt = PROCESS_POWER_THROTTLING_STATE()
+        ppt.Version = 1
+        ppt.ControlMask = 0x1 | 0x4
+        ppt.StateMask = 0x0  # 0 代表明確停用背景節流 (Disable Throttling)
+        # ProcessPowerThrottling = 4
+        kernel32.SetProcessInformation(
+            current_proc,
+            4,
+            ctypes.byref(ppt),
+            ctypes.sizeof(ppt),
+        )
+        return True
+    except Exception:
+        return False
+
+
 # ============================================================================
 # 1. 數學與線性插值換算模組 (Focal Length / Inverted Aperture / Exposure EV / 3D Math)
 # ============================================================================
@@ -1777,16 +1823,24 @@ class _Win32GLContext:
                 self.initialized = True
                 return True
 
-            # 建立獨立的 1x1 隱藏 Popup 視窗作為純離屏 OpenGL Context 載體，絕不污染 Tkinter 元件的 GDI HDC
+            # 建立位於螢幕 (0, 0) 的 1x1 極透明穿透 ToolWindow 作為 OpenGL Context 載體：
+            # 1) 不使用 (-32000, -32000) 最小化座標，防止切換至 VRChat 前景時顯卡驅動判定視窗被遮擋/最小化而凍結 WGL_NV_DX_interop (Spout2)；
+            # 2) 與 Tkinter 主視窗完全獨立，拖動主視窗時絕不觸發 OpenGL / GDI 剪裁區互鎖。
             WS_POPUP = 0x80000000
+            WS_VISIBLE = 0x10000000
+            WS_EX_TOPMOST = 0x00000008
+            WS_EX_TRANSPARENT = 0x00000020
+            WS_EX_TOOLWINDOW = 0x00000080
+            WS_EX_LAYERED = 0x00080000
+            WS_EX_NOACTIVATE = 0x08000000
             hinst = kernel32.GetModuleHandleW(None)
             dummy_hwnd = user32.CreateWindowExW(
-                0,
+                WS_EX_TOPMOST | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_LAYERED | WS_EX_NOACTIVATE,
                 "STATIC",
-                "VRCPSC_HiddenGL",
-                WS_POPUP,
-                -32000,
-                -32000,
+                "VRCPSC_ActiveGL",
+                WS_POPUP | WS_VISIBLE,
+                0,
+                0,
                 1,
                 1,
                 0,
@@ -1794,6 +1848,12 @@ class _Win32GLContext:
                 hinst,
                 0,
             )
+            if dummy_hwnd:
+                try:
+                    # LWA_ALPHA = 0x2, alpha = 1 (肉眼完全不可見且滑鼠完全穿透，但 GPU 驅動視為螢幕前景常駐可見表面)
+                    user32.SetLayeredWindowAttributes(dummy_hwnd, 0, 1, 0x2)
+                except Exception:
+                    pass
             target_hwnd = dummy_hwnd or hwnd or self.hwnd or user32.GetDesktopWindow()
             hdc = user32.GetDC(target_hwnd)
             if not hdc:
@@ -3728,6 +3788,9 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
     cfg_manager = AppConfigManager(config_path=config_path)
     cfg_data = cfg_manager.load()
 
+    # 啟動時自動解除 Windows 10/11 對背景程序與計時器的節流策略，確保在 VRChat 遊戲內操作時 Spout2 不會凍結
+    disable_windows_background_throttling()
+
     # 僅在啟動應用程式時自動檢測一次系統深色模式 / 淺色模式
     startup_palette: OBSThemePalette = resolve_obs_palette(ThemeMode.AUTO)
 
@@ -3857,7 +3920,7 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
     video_label.pack(fill=tk.BOTH, expand=True)
 
     root.update_idletasks()
-    spout_receiver.bind_window_handle(video_label.winfo_id())
+    # Spout2 OpenGL Context 由專屬背景擷取執行緒獨立初始化與持有，不綁定於主執行緒的 video_label
 
     viewport_size = [860, 440]
 
@@ -4208,17 +4271,20 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
     )
     spout_combo.grid(row=0, column=1, sticky="ew", padx=2, pady=2)
 
+    pending_spout_sender: List[Optional[str]] = [None]
+    detected_senders_cache: List[str] = []
+
     def _refresh_and_connect_spout() -> None:
-        live_list = spout_receiver.list_available_senders()
+        live_list = list(detected_senders_cache)
         defaults = ["VRCSender1", "VRCSender2", "Auto"]
         merged = list(dict.fromkeys(live_list + defaults))
         spout_combo["values"] = merged
         if live_list and spout_name_var.get() not in live_list:
             spout_name_var.set(live_list[0])
-        spout_receiver.set_sender_name(spout_name_var.get())
+        pending_spout_sender[0] = spout_name_var.get().strip()
         _sync_and_save_config()
         status_var.set(
-            f"Spout2 已重連: {spout_name_var.get()} | 偵測來源: {live_list if live_list else '尚無 (請按開啟 Spout Stream)'}"
+            f"Spout2 已請求重連: {spout_name_var.get()} | 偵測來源: {live_list if live_list else '背景掃描中 (請確認已開啟 Spout Stream)'}"
         )
 
     ttk.Button(dock_spout, text="掃描/重連", command=_refresh_and_connect_spout, width=8).grid(row=0, column=2, padx=2, pady=2)
@@ -4501,6 +4567,7 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
     last_tick = [time.perf_counter()]
     last_root_geom = [(0, 0, 0, 0)]
     last_window_move_ts = [0.0]
+    window_drag_active = [False]
 
     def _on_root_configure(event: tk.Event) -> None:  # type: ignore[type-arg]
         if event.widget is root:
@@ -4508,12 +4575,107 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
             if geom_now != last_root_geom[0]:
                 last_root_geom[0] = geom_now
                 last_window_move_ts[0] = time.perf_counter()
+                window_drag_active[0] = True
 
     root.bind("<Configure>", _on_root_configure)
+
+    def _is_user_dragging_window(now_ts: float) -> bool:
+        """
+        判斷使用者是否正在按住滑鼠左鍵拖曳視窗標題列或調整視窗大小：
+        在 Windows 上一旦觸發視窗位移 (`window_drag_active`)，只要滑鼠左鍵 (`VK_LBUTTON=0x01`) 仍按住，
+        就維持完全讓出 UI 主執行緒，即使拖到一半滑鼠暫停也不會搶佔執行緒重繪，直到放開滑鼠左鍵為止。
+        """
+        if not window_drag_active[0]:
+            return False
+        if sys.platform == "win32":
+            try:
+                # VK_LBUTTON = 0x01
+                if bool(ctypes.windll.user32.GetAsyncKeyState(0x01) & 0x8000):
+                    return True
+            except Exception:
+                pass
+        if (now_ts - last_window_move_ts[0]) < 0.09:
+            return True
+        window_drag_active[0] = False
+        return False
 
     def _set_str_if_changed(var: tk.StringVar, new_val: str) -> None:
         if var.get() != new_val:
             var.set(new_val)
+
+    # ---- 專屬背景擷取與雙視角合成執行緒 (Background Spout2 + OpenCV Worker Thread) ----
+    # 將 Spout2 OpenGL 接收、0°/90° 縮放旋轉與 OSD 合成完全移出 Tkinter UI 執行緒：
+    # 1) 即使切換到 VRChat 遊戲內操作 (本視窗退至背景)，背景執行緒依然獨立以 60 FPS 持續拉取 Spout2 畫面，絕不凍結；
+    # 2) UI 主執行緒不再執行任何 OpenGL / OpenCV / NumPy 運算，移動視窗時 0 阻塞、絲滑無卡頓。
+    worker_running = [True]
+    latest_pil_slot: List[Optional[Tuple[int, Image.Image]]] = [None]
+    displayed_frame_seq = [0]
+    cached_photo_img: List[Optional[Tuple[int, int, Any]]] = [None]
+
+    def _video_worker_loop() -> None:
+        seq = 0
+        while worker_running[0]:
+            t0 = time.perf_counter()
+            try:
+                req_sender = pending_spout_sender[0]
+                if req_sender is not None:
+                    pending_spout_sender[0] = None
+                    spout_receiver.set_sender_name(req_sender)
+
+                focal_mm = osc_ctrl.current_focal_length_mm
+                aperture_f = osc_ctrl.current_aperture_f
+                exposure_ev = osc_ctrl.current_exposure_ev
+                pose = (
+                    osc_ctrl.state.pos_x,
+                    osc_ctrl.state.pos_y,
+                    osc_ctrl.state.pos_z,
+                    osc_ctrl.state.pitch_deg,
+                    osc_ctrl.state.yaw_deg,
+                    osc_ctrl.state.roll_deg,
+                )
+                raw_frame = spout_receiver.receive_frame(focal_mm, aperture_f, pose, exposure_ev=exposure_ev)
+                if seq % 45 == 0 and spout_receiver._spout is not None and not spout_receiver.is_receiving_live:
+                    try:
+                        detected_senders_cache[:] = spout_receiver.list_available_senders()
+                    except Exception:
+                        pass
+
+                spout_state_str = (
+                    f"LIVE:{spout_receiver.connected_sender}"
+                    if spout_receiver.is_receiving_live
+                    else "Preview"
+                )
+                vw = max(200, viewport_size[0])
+                vh = max(120, viewport_size[1])
+
+                composed = render_camera_overlays(
+                    raw_frame,
+                    overlay_settings,
+                    focal_mm=focal_mm,
+                    aperture_f=aperture_f,
+                    exposure_ev=exposure_ev,
+                    focus_mode_str=osc_ctrl.state.focus_mode.value,
+                    focus_point_xy=(osc_ctrl.state.focus_x, osc_ctrl.state.focus_y),
+                    focus_box_active=osc_ctrl.state.focus_box_active,
+                    world_name=world_tracker.current_world.world_name,
+                    world_id=world_tracker.current_world.world_id,
+                    camera_pose=pose,
+                    spout_status=spout_state_str,
+                    target_width=vw,
+                    target_height=vh,
+                    palette=startup_palette,
+                )
+                seq += 1
+                latest_pil_slot[0] = (seq, Image.fromarray(composed))
+            except Exception:
+                pass
+
+            elapsed = time.perf_counter() - t0
+            sleep_sec = max(0.002, 0.016 - elapsed)
+            time.sleep(sleep_sec)
+
+    video_worker_thread = threading.Thread(target=_video_worker_loop, daemon=True)
+    video_worker_thread.start()
 
     def _update_frame() -> None:
         t_frame_start = time.perf_counter()
@@ -4523,10 +4685,9 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
         if pressed_keys and not _is_typing_in_entry():
             osc_ctrl.apply_keyboard_controls(pressed_keys, dt, send_now=True)
 
-        # 當使用者正在拖曳視窗或將視窗從螢幕外拉回中間時，暫停高負載的 PhotoImage 重建，
-        # 讓作業系統 DWM / GDI 優先以原生幀率完成視窗移動與邊界暴露區域重繪，徹底消除拖窗卡頓。
-        if (t_frame_start - last_window_move_ts[0]) < 0.085:
-            root.after(30, _update_frame)
+        # 若正在按住滑鼠左鍵拖曳視窗，UI 執行緒立即返回 (耗時 0.0ms)，確保視窗移動完全不卡頓
+        if _is_user_dragging_window(t_frame_start):
+            root.after(20, _update_frame)
             return
 
         overlay_settings.dual_view_0_and_90 = dual_view_var.get()
@@ -4560,45 +4721,34 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
             f"座標: ({pose[0]:+.2f}, {pose[1]:+.2f}, {pose[2]:+.2f})m | "
             f"角度: ({pose[3]:+.0f}°, {pose[4]:+.0f}°, {pose[5]:+.0f}°)",
         )
-        raw_frame = spout_receiver.receive_frame(focal_mm, aperture_f, pose, exposure_ev=exposure_ev)
-        spout_state_str = (
-            f"LIVE:{spout_receiver.connected_sender}"
-            if spout_receiver.is_receiving_live
-            else "Preview"
-        )
-        vw = max(200, video_label.winfo_width() or viewport_size[0])
-        vh = max(120, video_label.winfo_height() or viewport_size[1])
 
-        composed = render_camera_overlays(
-            raw_frame,
-            overlay_settings,
-            focal_mm=focal_mm,
-            aperture_f=aperture_f,
-            exposure_ev=exposure_ev,
-            focus_mode_str=osc_ctrl.state.focus_mode.value,
-            focus_point_xy=(osc_ctrl.state.focus_x, osc_ctrl.state.focus_y),
-            focus_box_active=osc_ctrl.state.focus_box_active,
-            world_name=world_tracker.current_world.world_name,
-            world_id=world_tracker.current_world.world_id,
-            camera_pose=pose,
-            spout_status=spout_state_str,
-            target_width=vw,
-            target_height=vh,
-            palette=startup_palette,
-        )
-        img_tk = ImageTk.PhotoImage(Image.fromarray(composed))
-        video_label.configure(image=img_tk)
-        video_label.image = img_tk  # type: ignore[attr-defined]
+        slot = latest_pil_slot[0]
+        if slot is not None:
+            seq, pil_img = slot
+            if seq != displayed_frame_seq[0]:
+                displayed_frame_seq[0] = seq
+                pw, ph = pil_img.size
+                cur_cache = cached_photo_img[0]
+                if cur_cache is not None and cur_cache[0] == pw and cur_cache[1] == ph:
+                    # 原地更新同尺寸 PhotoImage 緩衝區，不重複建立物件與不觸發 video_label.configure 重新排版
+                    cur_cache[2].paste(pil_img)
+                else:
+                    new_photo = ImageTk.PhotoImage(pil_img)
+                    cached_photo_img[0] = (pw, ph, new_photo)
+                    video_label.configure(image=new_photo)
+                    video_label.image = new_photo  # type: ignore[attr-defined]
 
-        # 60 FPS 自適應幀率排程 (扣除本幀實際處理耗時，維持絲滑流暢度)
         elapsed_ms = int((time.perf_counter() - t_frame_start) * 1000.0)
-        next_delay_ms = max(2, 16 - elapsed_ms)
+        next_delay_ms = max(4, 16 - elapsed_ms)
         root.after(next_delay_ms, _update_frame)
 
     def _on_close() -> None:
+        worker_running[0] = False
         _flush_save_config()
         photo_watcher.stop()
         osc_ctrl.stop()
+        if video_worker_thread.is_alive():
+            video_worker_thread.join(timeout=0.5)
         spout_receiver.close()
         root.destroy()
 
