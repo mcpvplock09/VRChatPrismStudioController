@@ -1091,7 +1091,11 @@ class PrismCameraState:
 
 @dataclass
 class HotkeyControlConfig:
-    """WASD 移動、RF 高度、QE 翻滾、滑鼠滾輪焦距與右鍵 FPS 視角運鏡的速度設定。"""
+    """WASD 移動、RF 高度、QE 翻滾、滑鼠滾輪焦距、右鍵 FPS 視角運鏡與全域靈敏度設定。"""
+    sensitivity: float = 1.0
+    min_sensitivity: float = 0.05
+    max_sensitivity: float = 3.00
+    wheel_sensitivity_step: float = 0.05
     move_speed_mps: float = 2.5
     sprint_multiplier: float = 3.0
     roll_speed_dps: float = 45.0
@@ -1392,6 +1396,30 @@ class VRCPrismOSCController:
             self.send_camera_point(immediate=True)
         return pose
 
+    @property
+    def current_sensitivity(self) -> float:
+        with self._lock:
+            return clamp(
+                self.hotkey_config.sensitivity,
+                self.hotkey_config.min_sensitivity,
+                self.hotkey_config.max_sensitivity,
+            )
+
+    def set_sensitivity(self, sensitivity: float) -> float:
+        """設定運鏡與視角靈敏度倍率 (範圍 `min_sensitivity` ~ `max_sensitivity`)。"""
+        with self._lock:
+            cfg = self.hotkey_config
+            cfg.sensitivity = round(clamp(float(sensitivity), cfg.min_sensitivity, cfg.max_sensitivity), 3)
+            return cfg.sensitivity
+
+    def apply_ctrl_wheel_sensitivity(self, wheel_steps: float) -> float:
+        """透過 `Ctrl + 滑鼠滾輪` 增加或減少靈敏度。"""
+        with self._lock:
+            cfg = self.hotkey_config
+            new_val = cfg.sensitivity + float(wheel_steps) * cfg.wheel_sensitivity_step
+            cfg.sensitivity = round(clamp(new_val, cfg.min_sensitivity, cfg.max_sensitivity), 3)
+            return cfg.sensitivity
+
     def apply_keyboard_controls(
         self,
         pressed_keys: Set[str],
@@ -1403,10 +1431,11 @@ class VRCPrismOSCController:
 
         keys = {k.lower() for k in pressed_keys}
         cfg = self.hotkey_config
+        sens_scale = clamp(cfg.sensitivity, cfg.min_sensitivity, cfg.max_sensitivity)
         speed_mult = cfg.sprint_multiplier if ("shift_l" in keys or "shift_r" in keys or "shift" in keys) else 1.0
-        move_step = cfg.move_speed_mps * speed_mult * dt
-        roll_step = cfg.roll_speed_dps * dt
-        look_step = cfg.look_speed_dps * dt
+        move_step = cfg.move_speed_mps * sens_scale * speed_mult * dt
+        roll_step = cfg.roll_speed_dps * sens_scale * dt
+        look_step = cfg.look_speed_dps * sens_scale * dt
 
         pose_changed = False
         lens_changed = False
@@ -1463,7 +1492,8 @@ class VRCPrismOSCController:
         return focal_mm
 
     def apply_mouse_look(self, delta_x: float, delta_y: float, send_now: bool = True) -> None:
-        sens = self.hotkey_config.mouse_sensitivity
+        cfg = self.hotkey_config
+        sens = cfg.mouse_sensitivity * clamp(cfg.sensitivity, cfg.min_sensitivity, cfg.max_sensitivity)
         with self._lock:
             self.state.yaw_deg = wrap_angle_180(self.state.yaw_deg + float(delta_x) * sens)
             self.state.pitch_deg = clamp(self.state.pitch_deg + float(delta_y) * sens, -89.9, 89.9)
@@ -2516,8 +2546,8 @@ def render_camera_overlays(
                 f"曝光: {exposure_ev:+.1f}EV   對焦: {focus_mode_str}  |  世界: {world_name} ({world_id}){pose_text}"
             )
             line2 = (
-                "操作：左鍵點擊畫面 = 設定對焦點(Point AF/手動)  |  按住右鍵拖曳 = 視角旋轉  |  "
-                "WASD = 移動  |  R/F = 升降  |  Q/E = 翻滾  |  滾輪 = 焦距  |  Home = 重置位置"
+                "操作：左鍵點擊 = 對焦點  |  按住右鍵 = 視角旋轉  |  WASD = 移動  |  "
+                "R/F = 升降  |  Q/E = 翻滾  |  滾輪 = 焦距  |  Ctrl+滾輪 = 靈敏度  |  Home = 重置位置"
             ) if bar_h >= 48 else ""
 
             osd_strip = _get_cached_osd_strip(
@@ -2590,6 +2620,7 @@ class AppConfigData:
     show_safe_area: bool = False
     show_hud_info: bool = True
 
+    sensitivity: float = 1.0
     move_speed_mps: float = 2.5
     sprint_multiplier: float = 3.0
     roll_speed_dps: float = 45.0
@@ -3810,6 +3841,7 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
         max_aperture_f=cfg_data.max_aperture_f,
     )
     hotkey_cfg = HotkeyControlConfig(
+        sensitivity=cfg_data.sensitivity,
         move_speed_mps=cfg_data.move_speed_mps,
         sprint_multiplier=cfg_data.sprint_multiplier,
         roll_speed_dps=cfg_data.roll_speed_dps,
@@ -3907,7 +3939,7 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
     main_pane.pack(fill=tk.BOTH, expand=True, padx=4, pady=(4, 0))
 
     top_preview_frame = ttk.Frame(main_pane, style="Preview.TFrame")
-    bottom_dock_outer = ttk.Frame(main_pane, height=248)
+    bottom_dock_outer = ttk.Frame(main_pane, height=272)
     main_pane.add(top_preview_frame, weight=1)
     main_pane.add(bottom_dock_outer, weight=0)
 
@@ -3932,7 +3964,7 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
     video_label.bind("<Configure>", _on_preview_resize)
 
     # ---- 下方控制中心底座 (預設貼齊視窗底部，並鎖定欄位寬度防止數字變動擠壓邊框) ----
-    dock_canvas = tk.Canvas(bottom_dock_outer, highlightthickness=0, height=244)
+    dock_canvas = tk.Canvas(bottom_dock_outer, highlightthickness=0, height=268)
     dock_vscroll = ttk.Scrollbar(bottom_dock_outer, orient=tk.VERTICAL, command=dock_canvas.yview)
     dock_inner = ttk.Frame(dock_canvas)
 
@@ -4014,6 +4046,7 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
     exp_radial_var = tk.DoubleVar(value=osc_ctrl.state.exposure_radial)
     focus_mode_var = tk.StringVar(value=osc_ctrl.state.focus_mode.value)
     focus_radial_var = tk.DoubleVar(value=osc_ctrl.state.focus_radial)
+    sens_var = tk.DoubleVar(value=osc_ctrl.current_sensitivity)
 
     focal_label_var = tk.StringVar(value=f"{osc_ctrl.current_focal_length_mm:.1f} mm")
     ap_label_var = tk.StringVar(value=f"f/{osc_ctrl.current_aperture_f:.2f}")
@@ -4023,6 +4056,7 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
         if osc_ctrl.state.focus_mode == FocusMode.MANUAL_FOCUS
         else "AF 自動"
     )
+    sens_label_var = tk.StringVar(value=f"{osc_ctrl.current_sensitivity:.2f}x")
 
     spout_name_var = tk.StringVar(value=spout_receiver.sender_name)
     dual_view_var = tk.BooleanVar(value=overlay_settings.dual_view_0_and_90)
@@ -4062,6 +4096,7 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
         cfg_data.focus_x = round(float(osc_ctrl.state.focus_x), 4)
         cfg_data.focus_y = round(float(osc_ctrl.state.focus_y), 4)
         cfg_data.focus_box_active = bool(osc_ctrl.state.focus_box_active)
+        cfg_data.sensitivity = round(float(osc_ctrl.current_sensitivity), 3)
         cfg_data.pos_x = round(float(osc_ctrl.state.pos_x), 4)
         cfg_data.pos_y = round(float(osc_ctrl.state.pos_y), 4)
         cfg_data.pos_z = round(float(osc_ctrl.state.pos_z), 4)
@@ -4228,6 +4263,21 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
     else:
         focus_scale.configure(state="disabled")
 
+    def _on_sens_slider(val: str) -> None:
+        new_sens = osc_ctrl.set_sensitivity(float(val))
+        sens_label_var.set(f"{new_sens:.2f}x")
+        _sync_and_save_config()
+
+    ttk.Label(dock_lens, text="靈敏度:").grid(row=7, column=0, sticky="w", padx=4, pady=2)
+    ttk.Scale(
+        dock_lens,
+        from_=osc_ctrl.hotkey_config.min_sensitivity,
+        to=osc_ctrl.hotkey_config.max_sensitivity,
+        variable=sens_var,
+        command=_on_sens_slider,
+    ).grid(row=7, column=1, sticky="ew", padx=4, pady=2)
+    ttk.Label(dock_lens, textvariable=sens_label_var, width=10, anchor="e").grid(row=7, column=2, sticky="e", padx=4)
+
     pose_label_var = tk.StringVar(
         value=(
             f"座標: ({osc_ctrl.state.pos_x:+.2f}, {osc_ctrl.state.pos_y:+.2f}, {osc_ctrl.state.pos_z:+.2f})m | "
@@ -4246,7 +4296,7 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
         )
 
     pose_row = ttk.Frame(dock_lens)
-    pose_row.grid(row=7, column=0, columnspan=3, sticky="ew", padx=4, pady=(4, 2))
+    pose_row.grid(row=8, column=0, columnspan=3, sticky="ew", padx=4, pady=(4, 2))
     pose_row.columnconfigure(0, weight=1)
     ttk.Label(pose_row, textvariable=pose_label_var, width=28, anchor="w").grid(
         row=0, column=0, sticky="ew", padx=(0, 4)
@@ -4493,20 +4543,52 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
                 f"已設定對焦點 ({osc_ctrl.state.focus_mode.value}): ps_fx={fx:+.2f}, ps_fy={fy:+.2f}"
             )
 
-    def _on_mouse_wheel(event: tk.Event) -> None:  # type: ignore[type-arg]
-        steps = 0.0
-        if getattr(event, "num", None) == 4:
-            steps = 1.0
-        elif getattr(event, "num", None) == 5:
-            steps = -1.0
-        elif getattr(event, "delta", 0) != 0:
-            steps = float(event.delta) / 120.0 if abs(event.delta) >= 120 else (1.0 if event.delta > 0 else -1.0)
+    def _is_ctrl_pressed(event: tk.Event) -> bool:  # type: ignore[type-arg]
+        if (int(getattr(event, "state", 0)) & 0x0004) != 0:
+            return True
+        if any(k in pressed_keys for k in ("control_l", "control_r", "control")):
+            return True
+        if sys.platform == "win32":
+            try:
+                # VK_CONTROL = 0x11
+                if bool(ctypes.windll.user32.GetAsyncKeyState(0x11) & 0x8000):
+                    return True
+            except Exception:
+                pass
+        return False
 
-        if abs(steps) > 1e-6:
+    def _extract_wheel_steps(event: tk.Event) -> float:  # type: ignore[type-arg]
+        if getattr(event, "num", None) == 4:
+            return 1.0
+        if getattr(event, "num", None) == 5:
+            return -1.0
+        delta = getattr(event, "delta", 0)
+        if delta != 0:
+            return float(delta) / 120.0 if abs(delta) >= 120 else (1.0 if delta > 0 else -1.0)
+        return 0.0
+
+    def _on_global_mouse_wheel(event: tk.Event) -> Optional[str]:  # type: ignore[type-arg]
+        steps = _extract_wheel_steps(event)
+        if abs(steps) <= 1e-6:
+            return None
+
+        # 在視窗任意位置按下 Ctrl + 滾輪：增加 / 減少靈敏度
+        if _is_ctrl_pressed(event):
+            new_sens = osc_ctrl.apply_ctrl_wheel_sensitivity(steps)
+            sens_var.set(new_sens)
+            sens_label_var.set(f"{new_sens:.2f}x")
+            _sync_and_save_config()
+            status_var.set(f"靈敏度已調整: {new_sens:.2f}x (Ctrl + 滾輪)")
+            return "break"
+
+        # 未按 Ctrl 時，若滑鼠位於上方監看畫面則調整焦距
+        if getattr(event, "widget", None) is video_label:
             new_focal = osc_ctrl.apply_mouse_wheel_zoom(steps, send_now=True)
             zoom_radial_var.set(round(osc_ctrl.state.zoom_radial, 4))
             focal_label_var.set(f"{new_focal:.1f} mm")
             _sync_and_save_config()
+            return "break"
+        return None
 
     def _on_rmb_press(event: tk.Event) -> None:  # type: ignore[type-arg]
         video_label.focus_set()
@@ -4560,9 +4642,12 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
     video_label.bind("<B3-Motion>", _on_rmb_motion)
     video_label.bind("<ButtonRelease-3>", _on_rmb_release)
 
-    video_label.bind("<MouseWheel>", _on_mouse_wheel)
-    video_label.bind("<Button-4>", _on_mouse_wheel)
-    video_label.bind("<Button-5>", _on_mouse_wheel)
+    root.bind_all("<MouseWheel>", _on_global_mouse_wheel)
+    root.bind_all("<Control-MouseWheel>", _on_global_mouse_wheel)
+    root.bind_all("<Button-4>", _on_global_mouse_wheel)
+    root.bind_all("<Button-5>", _on_global_mouse_wheel)
+    root.bind_all("<Control-Button-4>", _on_global_mouse_wheel)
+    root.bind_all("<Control-Button-5>", _on_global_mouse_wheel)
 
     last_tick = [time.perf_counter()]
     last_root_geom = [(0, 0, 0, 0)]
