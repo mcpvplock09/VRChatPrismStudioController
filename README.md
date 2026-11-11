@@ -103,8 +103,45 @@ python vrc_psc.py
 | InsightFace | `VRC_PSC_ENABLE_INSIGHTFACE=1`、`VRC_PSC_INSIGHTFACE_MODEL=buffalo_s`、可選 `VRC_PSC_INSIGHTFACE_ROOT` |
 | SigLIP2 | `VRC_PSC_ENABLE_SIGLIP2=1`、`VRC_PSC_SIGLIP2_MODEL=<本地模型目錄>` |
 | PickScore | `VRC_PSC_ENABLE_PICKSCORE=1`、`VRC_PSC_PICKSCORE_MODEL=<本地模型目錄>` |
-| HPS v2 | `VRC_PSC_ENABLE_HPSV2=1`、需安裝 `hpsv2` 與已快取模型 |
+| HPS v2 | `VRC_PSC_ENABLE_HPSV2=1`、`VRC_PSC_HPSV2_MODEL=<checkpoint 或目錄>`、需安裝 `hpsv2` |
 | SAC Actor | `VRC_PSC_ENABLE_SAC=1`、`VRC_PSC_SAC_POLICY=<TorchScript 路徑>` |
+
+### 一次性下載模型
+
+使用 Hugging Face Hub API 下載 SigLIP2、InsightFace `buffalo_s/l`、PickScore、PickScore processor、HPS v2.1 與 Aesthetic Predictor V2.5 所需的 SigLIP encoder：
+
+```powershell
+python -m pip install -r scripts/requirements-models.txt
+python .\scripts\download_models.py --dry-run
+python .\scripts\download_models.py
+. .\models\activate_models.ps1
+```
+
+目前完整清單約 `10.7 GiB`，實際大小會依上游 revision 變動。下載器特性：
+
+* 顯示 repository、檔案數、總大小、整體 bytes 進度與目前檔案。
+* 使用 `hf_hub_download()` 的續傳機制；中斷後重跑原命令即可接續 `.incomplete` 檔案。
+* 已完成的檔案會直接跳過；revision 會保存到 `models/model_manifest.json`，避免重跑時意外換版。
+* 預設避免下載重複的 `.bin` 權重，只保留可用的 `.safetensors` 與必要設定。
+* 下載後產生 `models/model_paths.env` 與 `models/activate_models.ps1`。
+
+常用選項：
+
+```powershell
+# 只下載部分模型
+python .\scripts\download_models.py --only siglip2,insightface
+
+# 排除大型 legacy aesthetic encoder
+python .\scripts\download_models.py --exclude aesthetic-v25
+
+# 重新解析最新 revision
+python .\scripts\download_models.py --refresh
+
+# 將自行訓練的 TorchScript SAC actor 帶入模型目錄
+python .\scripts\download_models.py --sac-policy .\checkpoints\sac_actor.pt
+```
+
+SAC 沒有官方可直接下載的預訓練 Actor，因此下載器不會自行填入虛假 checkpoint；需使用 `--sac-policy` 指定自行訓練的 TorchScript 檔。InsightFace 僅使用 Hugging Face mirror 下載其既有 model pack，原始模型的非商業研究授權限制仍然適用。
 
 常見附加設定：
 

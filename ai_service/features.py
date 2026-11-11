@@ -399,6 +399,7 @@ class HpsV2Adapter:
         self._attempted = False
         self._error = ""
         self.version = os.environ.get("VRC_PSC_HPSV2_VERSION", "v2.1")
+        self.model_path = os.environ.get("VRC_PSC_HPSV2_MODEL", "").strip()
 
     @property
     def status(self) -> Dict[str, Any]:
@@ -408,7 +409,7 @@ class HpsV2Adapter:
             "installed": _module_available("hpsv2"),
             "ready": self._module is not None,
             "error": self._error,
-            "model": self.version,
+            "model": self.model_path or self.version,
         }
 
     def _ensure_ready(self) -> bool:
@@ -420,6 +421,10 @@ class HpsV2Adapter:
         try:
             import hpsv2
 
+            if self.model_path:
+                configured_path = Path(self.model_path).expanduser()
+                cache_root = configured_path.parent if configured_path.is_file() else configured_path
+                os.environ.setdefault("HPS_ROOT", str(cache_root))
             self._module = hpsv2
         except Exception as exc:
             self._error = f"{type(exc).__name__}: {exc}"
