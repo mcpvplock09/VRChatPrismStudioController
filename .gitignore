@@ -1,4 +1,12 @@
 __pycache__/
 *.py[cod]
 .pytest_cache/
+config.json
 models/
+.venv-ai/
+.venv-hpsv3/
+.venv-anime/
+.runtime/
+dist/
+build/
+*.spec

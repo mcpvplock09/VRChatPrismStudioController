@@ -27,8 +27,12 @@ class DownloadModelSelectionTests(unittest.TestCase):
         self.assertEqual({spec.group for spec in groups}, {"hpsv2", "siglip2"})
         keys = select_specs(only="pickscore-processor")
         self.assertEqual([spec.key for spec in keys], ["pickscore-processor"])
-        excluded = select_specs(exclude="aesthetic-v25")
-        self.assertFalse(any(spec.key == "aesthetic-v25-encoder" for spec in excluded))
+        self.assertFalse(any(spec.group == "aesthetic-v25" for spec in MODEL_SPECS))
+        hpsv3 = select_specs(only="hpsv3")
+        self.assertEqual([spec.key for spec in hpsv3], ["hpsv3-nf4"])
+        self.assertIsNotNone(hpsv3[0].revision)
+        anime = select_specs(only="anime_face")
+        self.assertTrue(anime[0].cache_mode)
 
     def test_generated_environment_only_enables_downloaded_models(self) -> None:
         model_root = Path("/tmp/models")

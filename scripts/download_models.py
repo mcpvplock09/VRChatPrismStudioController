@@ -55,6 +55,8 @@ class ModelSpec:
     description: str
     allow_patterns: Sequence[str]
     ignore_patterns: Sequence[str] = ()
+    revision: Optional[str] = None
+    cache_mode: bool = False
     env: Dict[str, str] = field(default_factory=dict)
 
 
@@ -118,14 +120,30 @@ MODEL_SPECS: tuple[ModelSpec, ...] = (
         env={"VRC_PSC_HPSV2_MODEL": "{path}/HPS_v2.1_compressed.pt"},
     ),
     ModelSpec(
-        key="aesthetic-v25-encoder",
-        group="aesthetic-v25",
-        repo_id="google/siglip-so400m-patch14-384",
-        local_subdir="siglip-so400m-patch14-384",
-        description="SigLIP encoder required by the existing Aesthetic Predictor V2.5 head",
-        allow_patterns=COMMON_TRANSFORMER_PATTERNS,
-        ignore_patterns=("*.bin", "*.h5", "*.msgpack", "*.onnx", "*.gguf", "*.ot"),
-        env={"VRC_PSC_AESTHETIC_V25_ENCODER": "{path}"},
+        key="hpsv3-nf4",
+        group="hpsv3",
+        repo_id="stella221125/HPSv3-bnb-NF4",
+        local_subdir="hpsv3-nf4",
+        description="HPS v3 NF4 quantized human preference model",
+        revision="a33cc257bf9c72e2d48cafd80318839ff40daceb",
+        allow_patterns=(
+            "*.json",
+            "*.safetensors",
+            "*.model",
+            "*.txt",
+            "tokenizer*",
+        ),
+        env={"VRC_PSC_HPSV3_MODEL": "{path}"},
+    ),
+    ModelSpec(
+        key="anime-face-detection",
+        group="anime_face",
+        repo_id="deepghs/anime_face_detection",
+        local_subdir="hf_home",
+        description="DeepGHS anime face YOLOv8 detector cache",
+        allow_patterns=("face_detect_v1.4_s/*",),
+        revision="784dc4c0bb692351ddcdbe6131a050b17d3025d5",
+        cache_mode=True,
     ),
 )
 
@@ -231,6 +249,9 @@ def build_env_values(
         values["VRC_PSC_ENABLE_HPSV2"] = "1"
         values["HPS_ROOT"] = (model_root / "hpsv2").as_posix()
         values["VRC_PSC_HPSV2_VERSION"] = "v2.1"
+    if "hpsv3-nf4" in keys:
+        values["VRC_PSC_HPS_PRIMARY"] = "hpsv3_nf4"
+        values["VRC_PSC_HPS_FALLBACK"] = "hpsv2"
     if sac_policy is not None:
         values["VRC_PSC_ENABLE_SAC"] = "1"
         values["VRC_PSC_SAC_POLICY"] = sac_policy.resolve().as_posix()
@@ -315,6 +336,11 @@ def main() -> int:
     model_root.mkdir(parents=True, exist_ok=True)
     state_path = model_root / STATE_FILENAME
     state = load_state(state_path)
+    for model_spec in MODEL_SPECS:
+        model_entry = state.get("models", {}).get(model_spec.key)
+        if isinstance(model_entry, dict):
+            model_entry["local_subdir"] = model_spec.local_subdir
+            model_entry["relative_path"] = model_spec.local_subdir
 
     try:
         specs = select_specs(args.only, args.exclude)
@@ -340,7 +366,7 @@ def main() -> int:
     print("Resolving Hugging Face metadata...")
     for spec in specs:
         previous = state.get("models", {}).get(spec.key, {})
-        pinned_revision = None if args.refresh else previous.get("revision")
+        pinned_revision = spec.revision or (None if args.refresh else previous.get("revision"))
         try:
             info = api.model_info(
                 spec.repo_id,
@@ -365,6 +391,9 @@ def main() -> int:
             "revision": info.sha,
             "requested_revision": pinned_revision or "main",
             "path": str(model_root / spec.local_subdir),
+            "local_subdir": spec.local_subdir,
+            "relative_path": spec.local_subdir,
+            "cache_mode": spec.cache_mode,
             "files": files,
             "total_bytes": size,
         }
@@ -421,6 +450,9 @@ def main() -> int:
                     "repo_id": entry["repo_id"],
                     "revision": entry["revision"],
                     "path": entry["path"],
+                    "local_subdir": entry["local_subdir"],
+                    "relative_path": entry["relative_path"],
+                    "cache_mode": entry["cache_mode"],
                     "total_bytes": entry["total_bytes"],
                     "file_count": len(entry["files"]),
                     "status": "in_progress",
@@ -452,6 +484,8 @@ def main() -> int:
                     if file_bar is not None:
                         file_bar.set_postfix_str(filename[-48:], refresh=False)
                     if (
+                        not spec.cache_mode
+                        and
                         current_size == expected_size
                         and expected_size > 0
                         and previous_revision == entry["revision"]
@@ -463,16 +497,18 @@ def main() -> int:
                             file_bar.update(1)
                         continue
                     try:
-                        downloaded_path = Path(
-                            hf_hub_download(
-                                repo_id=entry["repo_id"],
-                                filename=filename,
-                                repo_type="model",
-                                revision=entry["revision"],
-                                local_dir=str(destination),
-                                token=token,
-                            )
-                        )
+                        download_kwargs = {
+                            "repo_id": entry["repo_id"],
+                            "filename": filename,
+                            "repo_type": "model",
+                            "revision": entry["revision"],
+                            "token": token,
+                        }
+                        if spec.cache_mode:
+                            download_kwargs["cache_dir"] = str(destination)
+                        else:
+                            download_kwargs["local_dir"] = str(destination)
+                        downloaded_path = Path(hf_hub_download(**download_kwargs))
                     except Exception as exc:
                         raise RuntimeError(
                             f"{entry['repo_id']}::{filename}: {type(exc).__name__}: {exc}"

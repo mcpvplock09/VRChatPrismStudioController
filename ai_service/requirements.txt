@@ -4,5 +4,7 @@ numpy>=1.24
 opencv-python>=4.8
 Pillow>=10
 
-# Optional model backends are enabled only when explicitly configured:
-#   insightface, onnxruntime-gpu, transformers, torch, hpsv2
+# Preferred installation path:
+#   powershell -ExecutionPolicy Bypass -File scripts/setup_ai_runtime.ps1
+# The setup script creates .venv-ai and installs optional AI model backends:
+#   transformers, sentencepiece, accelerate, insightface, onnxruntime, hpsv2

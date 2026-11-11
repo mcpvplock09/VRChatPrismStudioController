@@ -110,6 +110,11 @@ class AIServiceClient:
     def send_event(self, event: str, **payload: Any) -> bool:
         return self._queue_message(make_message("event", event=str(event), **payload))
 
+    def request_deep_score(self, prompt: str = "") -> bool:
+        return self._queue_message(
+            make_message("deep_score_request", prompt=str(prompt))
+        )
+
     def set_sender(self, sender: str) -> None:
         with self._state_lock:
             self._sender = str(sender)

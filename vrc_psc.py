@@ -13,7 +13,7 @@ VRChatPrismStudioController (VRC PSC)
     * 對焦模式 (`Point AF`、`Face Detection`、`Selfie AF`、`Manual Focus`) 與 VirtualLens2 解析度 (`1080p` / `1440p` / `4K` / `8K`) 控制。
     * 運鏡靈敏度控制條 (`0.05x ~ 3.00x`) 與全視窗任意位置 `Ctrl + 滾輪` 快捷增減靈敏度。
   - AI 取景拍攝 (`AestheticPredictorEngine` + `AIAutoFramingController`)：
-    * 掃描同目錄 `model/` 資料夾下的輕量級美學評分模型 (支援 `NIMA` / `Aesthetic-Predictor` 的 `.onnx`、`.pt`、`.pth` 權重)，由 UI 選擇模型或內建評估器，優先使用 `onnxruntime`、OpenCV `cv2.dnn` 或 TorchScript。
+    * 舊版 `model/` 獨立評分權重已停用；內建掃描使用 Builtin CV，完整 SigLIP2／InsightFace／PickScore／HPS v2 由統一 `models/` sidecar 提供。
     * 玩家可設定 1~60 秒掃描時間；按下「AI取景拍攝」後每秒評估一個環繞候選點，搜尋最佳美學角度、構圖位置與焦距，鎖定最高分畫面後自動對焦並觸發快門拍照。
     * 可啟用逐秒評分時間線，記錄時間、分數、相機座標、Pitch/Yaw/Roll、焦距與光圈；低於可調分數門檻的樣本會被篩除。
   - AI Virtual Photographer sidecar：
@@ -24,7 +24,7 @@ VRChatPrismStudioController (VRC PSC)
 
 依賴套件安裝：
   pip install numpy opencv-python Pillow SpoutGL
-  (可選安裝 onnxruntime 以加速 model/ 資料夾下的 ONNX 美學模型推論)
+  (AI sidecar 使用 scripts/setup_ai_runtime.ps1 建立獨立 .venv-ai 並驗證 models/)
 """
 
 from __future__ import annotations
@@ -35,6 +35,7 @@ import dataclasses
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
+import hashlib
 import html
 import json
 import math
@@ -89,7 +90,7 @@ try:
     from ai_service.camera_control import CameraCommandArbiter
     from ai_service.client import AIServiceClient
     from ai_service.process_manager import AIServiceProcessManager
-    from ai_service.protocol import CameraAction, CameraSnapshot
+    from ai_service.protocol import CameraAction, CameraRestorePoint, CameraSnapshot
 
     HAS_AI_VIRTUAL_PHOTOGRAPHER = True
     AI_VIRTUAL_PHOTOGRAPHER_IMPORT_ERROR = ""
@@ -98,6 +99,7 @@ except Exception as ai_import_exc:
     AIServiceClient = None  # type: ignore[assignment]
     AIServiceProcessManager = None  # type: ignore[assignment]
     CameraAction = None  # type: ignore[assignment]
+    CameraRestorePoint = None  # type: ignore[assignment]
     CameraSnapshot = None  # type: ignore[assignment]
     HAS_AI_VIRTUAL_PHOTOGRAPHER = False
     AI_VIRTUAL_PHOTOGRAPHER_IMPORT_ERROR = f"{type(ai_import_exc).__name__}: {ai_import_exc}"
@@ -1189,8 +1191,11 @@ class VRCPrismOSCController:
             zoom_radial=float(state.zoom_radial),
             aperture_radial=float(state.aperture_radial),
             exposure_radial=float(state.exposure_radial),
+            focus_mode=state.focus_mode.value,
+            focus_radial=float(state.focus_radial),
             focus_x=float(state.focus_x),
             focus_y=float(state.focus_y),
+            focus_box_active=bool(state.focus_box_active),
             camera_type=self.camera_type.value,
         )
 
@@ -1211,6 +1216,45 @@ class VRCPrismOSCController:
                 self.state.exposure_radial = clamp01(exposure_radial)
         if send_now:
             self.send_camera_properties(immediate=True)
+
+    def apply_camera_snapshot(
+        self,
+        snapshot: CameraSnapshot,
+        send_now: bool = True,
+    ) -> None:
+        """Atomically restore a complete saved camera/optical checkpoint."""
+        with self._lock:
+            self.state.pos_x = float(snapshot.x)
+            self.state.pos_y = float(snapshot.y)
+            self.state.pos_z = float(snapshot.z)
+            self.state.pitch_deg = clamp(float(snapshot.pitch_deg), -89.9, 89.9)
+            self.state.yaw_deg = wrap_angle_180(float(snapshot.yaw_deg))
+            self.state.roll_deg = wrap_angle_180(float(snapshot.roll_deg))
+            self.state.zoom_radial = clamp01(snapshot.zoom_radial)
+            self.state.aperture_radial = clamp01(snapshot.aperture_radial)
+            self.state.exposure_radial = clamp01(snapshot.exposure_radial)
+            self.state.focus_radial = clamp01(snapshot.focus_radial)
+            self.state.focus_x = clamp(snapshot.focus_x, -1.0, 1.0)
+            self.state.focus_y = clamp(snapshot.focus_y, -1.0, 1.0)
+            self.state.focus_box_active = bool(snapshot.focus_box_active)
+            try:
+                self.state.focus_mode = FocusMode(snapshot.focus_mode)
+            except ValueError:
+                pass
+            try:
+                self.camera_type = ClientCameraType(snapshot.camera_type)
+            except ValueError:
+                pass
+            fwd, up = euler_unity_to_vectors(
+                self.state.pitch_deg,
+                self.state.yaw_deg,
+                self.state.roll_deg,
+                forward_distance=self.state.point_forward_distance,
+            )
+            self._recv_forward_vec = [float(fwd[0]), float(fwd[1]), float(fwd[2])]
+            self._recv_up_vec = [float(up[0]), float(up[1]), float(up[2])]
+        if send_now:
+            self.send_all(immediate=True)
 
     @property
     def current_focal_length_mm(self) -> float:
@@ -1961,6 +2005,8 @@ class Spout2FrameReceiver:
         self._receive_lock = threading.RLock()
         self._source_update_ts = 0.0
         self._frame_generation = 0
+        self._last_sender_frame: Optional[int] = None
+        self._last_frame_fingerprint: Optional[bytes] = None
 
         self._init_spout()
 
@@ -2022,6 +2068,7 @@ class Spout2FrameReceiver:
             self._rgba_buf = None
             self.is_receiving_live = False
             self._last_sender_scan_ts = 0.0
+            self._last_frame_fingerprint = None
             self._init_spout()
 
     def receive_frame(
@@ -2077,6 +2124,13 @@ class Spout2FrameReceiver:
                 ok = self._spout.receiveImage(memoryview(self._rgba_buf), gl_rgba, False, 0)
                 if ok:
                     source_updated = bool(self._spout.isUpdated())
+                    sender_frame: Optional[int] = None
+                    try:
+                        get_sender_frame = getattr(self._spout, "getSenderFrame", None)
+                        if callable(get_sender_frame):
+                            sender_frame = int(get_sender_frame())
+                    except Exception:
+                        sender_frame = None
                     if source_updated:
                         new_w = int(self._spout.getSenderWidth())
                         new_h = int(self._spout.getSenderHeight())
@@ -2086,9 +2140,28 @@ class Spout2FrameReceiver:
                             self._spout.receiveImage(memoryview(self._rgba_buf), gl_rgba, False, 0)
 
                     if bool(np.any(self._rgba_buf[::16, ::16, :3])):
-                        if source_updated:
+                        frame_number_changed = (
+                            sender_frame is not None
+                            and sender_frame != self._last_sender_frame
+                        )
+                        frame_fingerprint = hashlib.blake2s(
+                            self._rgba_buf[::32, ::32, :3].tobytes(),
+                            digest_size=8,
+                        ).digest()
+                        frame_content_changed = (
+                            frame_fingerprint != self._last_frame_fingerprint
+                        )
+                        if (
+                            source_updated
+                            or frame_number_changed
+                            or frame_content_changed
+                            or self._source_update_ts <= 0.0
+                        ):
                             self._source_update_ts = time.monotonic()
                             self._frame_generation += 1
+                        if sender_frame is not None:
+                            self._last_sender_frame = sender_frame
+                        self._last_frame_fingerprint = frame_fingerprint
                         rgb_source = self._rgba_buf[:, :, :3]
                         rgb_view = (
                             np.array(rgb_source, dtype=np.uint8, copy=True, order="C")
@@ -2573,7 +2646,7 @@ def render_camera_overlays(
 
 
 # ============================================================================
-# 4. 設定檔自動記錄與載入管理器 (支援 PyInstaller --onefile 同目錄自動建立 config.json 與 model 資料夾)
+# 4. 設定檔自動記錄與載入管理器 (支援 PyInstaller --onefile 同目錄自動建立 config.json 與 models 資料夾)
 # ============================================================================
 
 def get_app_base_dir() -> Path:
@@ -2594,8 +2667,8 @@ def get_default_config_path() -> Path:
 
 
 def get_default_model_dir() -> Path:
-    """動態取得與 `.exe` 執行檔 (或 `.py` 腳本) 同目錄下的 `model` 資料夾路徑，若不存在則自動建立。"""
-    mdir = get_app_base_dir() / "model"
+    """Return the unified model root; legacy flat model files are no longer loaded."""
+    mdir = get_app_base_dir() / "models"
     try:
         mdir.mkdir(parents=True, exist_ok=True)
     except OSError:
@@ -2723,7 +2796,7 @@ class AppConfigManager:
 
 
 # ============================================================================
-# 4.5 AI 美學評分模型引擎 (NIMA / Aesthetic-Predictor in `./model`) 與自動環繞取景拍攝控制器
+# 4.5 AI 美學評分引擎、統一 models sidecar 與自動環繞取景拍攝控制器
 # ============================================================================
 
 @dataclass
@@ -2753,13 +2826,19 @@ class AICandidateShot:
     aperture_radial: float
     aperture_f: float
     evaluation: AestheticEvaluationResult
+    exposure_radial: float = 0.5
+    focus_mode: str = FocusMode.POINT_AF.value
+    focus_radial: float = 0.25
+    focus_x: float = 0.0
+    focus_y: float = 0.0
+    focus_box_active: bool = False
     elapsed_sec: float = 0.0
 
 
 class AestheticPredictorEngine:
     """
-    輕量級美學評分模型推論與構圖評估引擎：
-      - 自動搜尋 `model/` 資料夾下的模型檔案：
+    內建 CV 評分與構圖引擎。舊版獨立美學檔已停用：
+      - 舊版 flat model/ 權重不再搜尋：
         1. `.onnx` 模型 (如 `nima.onnx`, `nima_mobilenetv2.onnx`, `aesthetic_predictor.onnx`, `clip_aesthetic.onnx`)：
            優先使用 `onnxruntime` (支援 DirectML / CUDA / CPU)，若未安裝 `onnxruntime` 則自動使用 OpenCV `cv2.dnn.readNetFromONNX`。
            自動識別 10 維 AVA 分佈輸出 (`sum(i * p_i)`, i=1..10) 或單一純量美學分數輸出。
@@ -2794,25 +2873,15 @@ class AestheticPredictorEngine:
     def model_display_name(self) -> str:
         if self.loaded_model_path is not None:
             return f"{self.backend_type.upper()}:{self.loaded_model_path.name}"
-        return "Builtin-NIMA-CV (model資料夾內建多維美學評估)"
+        return "Builtin-CV (legacy model scanning disabled)"
 
     def discover_model_files(self) -> List[Path]:
-        if not self.model_dir.exists() or not self.model_dir.is_dir():
-            return []
-        found: List[Path] = []
-        for ext in self.SUPPORTED_EXTENSIONS:
-            found.extend(sorted(self.model_dir.glob(f"*{ext}")))
-        # 優先排列名稱含有 nima 或 aesthetic 的模型
-        found.sort(
-            key=lambda p: (
-                0 if ("nima" in p.name.lower() or "aesthetic" in p.name.lower()) else 1,
-                p.name.lower(),
-            )
-        )
-        return found
+        # The old standalone Aesthetic Predictor V2.5 head and flat model/ files
+        # are intentionally deprecated. Unified models are loaded by ai_service.
+        return []
 
     def model_choices(self) -> List[str]:
-        """回傳 UI 可選模型鍵；內建評估器固定排第一，其餘為 `model/` 中的支援權重。"""
+        """回傳 UI 可選模型鍵；legacy 權重停用後固定為 Builtin CV。"""
         return [AI_BUILTIN_MODEL_KEY] + [p.name for p in self.discover_model_files()]
 
     def _clear_loaded_model_locked(self) -> None:
@@ -3133,9 +3202,18 @@ class AIAutoFramingController:
         self.filtered_count = 0
         self._lock = threading.Lock()
         self._timeline_lock = threading.Lock()
+        self._cancel_event = threading.Event()
         self._frame_lock = threading.Lock()
         self._latest_frame: Optional[np.ndarray] = None
         self._latest_frame_ts = 0.0
+
+    def request_cancel(self) -> None:
+        self._cancel_event.set()
+        self.status_overlay_text = "AI 取景掃描已取消；相機控制已交還手動模式"
+
+    @property
+    def cancel_requested(self) -> bool:
+        return self._cancel_event.is_set()
 
     def submit_frame(self, frame_rgb: np.ndarray) -> bool:
         """Publish a display-independent frame snapshot for the background scan."""
@@ -3286,6 +3364,7 @@ class AIAutoFramingController:
             if self.is_scanning:
                 return None
             self.is_scanning = True
+            self._cancel_event.clear()
 
         try:
             base_state = self.osc_controller.snapshot_state()
@@ -3309,8 +3388,12 @@ class AIAutoFramingController:
 
             candidates = self.build_candidate_trajectory(base_state, cal, num_steps=steps)
             best_shot: Optional[AICandidateShot] = None
+            cancelled = False
 
             for idx, (cx, cy, cz, cpitch, cyaw, croll, czoom, cap_rad) in enumerate(candidates, 1):
+                if self._cancel_event.is_set():
+                    cancelled = True
+                    break
                 self.osc_controller.set_pose(
                     pos_x=cx,
                     pos_y=cy,
@@ -3337,6 +3420,7 @@ class AIAutoFramingController:
                 focal_mm = self.osc_controller.current_focal_length_mm
                 aperture_f = self.osc_controller.current_aperture_f
                 exposure_ev = self.osc_controller.current_exposure_ev
+                scan_state = self.osc_controller.snapshot_state()
                 pose_tuple = (cx, cy, cz, cpitch, cyaw, croll)
 
                 frame_rgb = self._latest_frame_after(
@@ -3367,6 +3451,12 @@ class AIAutoFramingController:
                     aperture_radial=cap_rad,
                     aperture_f=aperture_f,
                     evaluation=eval_res,
+                    exposure_radial=float(scan_state.exposure_radial),
+                    focus_mode=scan_state.focus_mode.value,
+                    focus_radial=float(scan_state.focus_radial),
+                    focus_x=float(scan_state.focus_x),
+                    focus_y=float(scan_state.focus_y),
+                    focus_box_active=bool(scan_state.focus_box_active),
                     elapsed_sec=elapsed_sec,
                 )
 
@@ -3389,7 +3479,7 @@ class AIAutoFramingController:
                 if on_progress is not None:
                     on_progress(idx, steps, shot, best_shot)
 
-            if best_shot is not None:
+            if best_shot is not None and not cancelled and not self._cancel_event.is_set():
                 # 鎖定最佳美學角度、焦距、光圈與主體對焦點
                 self.osc_controller.set_pose(
                     pos_x=best_shot.pos_x,
@@ -3412,6 +3502,10 @@ class AIAutoFramingController:
                 if shutter_settle_sec > 0.0:
                     time.sleep(shutter_settle_sec)
 
+                if self._cancel_event.is_set():
+                    cancelled = True
+                    return None
+
                 # 觸發 VRChat 原生快門拍照
                 self.osc_controller.trigger_vrchat_capture()
                 self.last_best_shot = best_shot
@@ -3424,7 +3518,7 @@ class AIAutoFramingController:
                 if on_completed is not None:
                     on_completed(best_shot)
 
-            return best_shot
+            return None if cancelled else best_shot
         finally:
             with self._lock:
                 self.is_scanning = False
@@ -4557,8 +4651,6 @@ def launch_desktop_gui(
 
     spout_receiver = Spout2FrameReceiver(sender_name=cfg_data.spout_sender_name, width=640, height=360)
     aesthetic_engine = AestheticPredictorEngine(model_dir=cfg_data.model_dir or None)
-    if cfg_data.ai_selected_model:
-        aesthetic_engine.select_model(cfg_data.ai_selected_model)
     ai_framer = AIAutoFramingController(
         osc_controller=osc_ctrl,
         spout_receiver=spout_receiver,
@@ -4773,7 +4865,10 @@ def launch_desktop_gui(
     ai_threshold_var = tk.DoubleVar(value=initial_ai_threshold)
     ai_threshold_label_var = tk.StringVar(value=f"保留 ≥ {initial_ai_threshold:.1f}")
     ai_timeline_meta_var = tk.StringVar(value="尚未開始掃描")
-    ai_timeline_records: List[AICandidateShot] = []
+    ai_timeline_records: List[CameraRestorePoint] = []
+    ai_timeline_selected_id: List[Optional[str]] = [None]
+    ai_timeline_server_frame_ids: List[int] = []
+    ai_timeline_last_server_ts = [0.0]
     ai_button_text_var = tk.StringVar(value=f"AI取景拍攝 ({initial_ai_duration} 秒 + 快門)")
     ai_framer.duration_sec = float(initial_ai_duration)
     ai_virtual_mode_var = tk.StringVar(value="Manual")
@@ -4864,7 +4959,7 @@ def launch_desktop_gui(
     # ---- 右側 AI 評分時間線：逐秒記錄、門檻篩選與相機姿態摘要 ----
     timeline_panel.columnconfigure(0, weight=1)
     timeline_panel.rowconfigure(0, weight=1)
-    timeline_shell = ttk.LabelFrame(timeline_panel, text="AI 評分時間線")
+    timeline_shell = ttk.LabelFrame(timeline_panel, text="AI 評分／鏡頭還原點")
     timeline_shell.grid(row=0, column=0, sticky="nsew", padx=(3, 2), pady=2)
     timeline_shell.columnconfigure(0, weight=1)
     timeline_shell.rowconfigure(4, weight=1)
@@ -4872,7 +4967,7 @@ def launch_desktop_gui(
     timeline_header = ttk.Frame(timeline_shell)
     timeline_header.grid(row=0, column=0, columnspan=2, sticky="ew", padx=5, pady=(4, 2))
     timeline_header.columnconfigure(0, weight=1)
-    ttk.Label(timeline_header, text="逐秒模型評分").grid(row=0, column=0, sticky="w")
+    ttk.Label(timeline_header, text="點擊卡片還原完整鏡頭").grid(row=0, column=0, sticky="w")
     ttk.Button(
         timeline_header,
         text="清除",
@@ -4882,7 +4977,7 @@ def launch_desktop_gui(
 
     ttk.Checkbutton(
         timeline_shell,
-        text="記錄每秒分數與相機姿態",
+        text="記錄達標鏡頭與完整相機狀態",
         variable=ai_record_var,
         command=lambda: _on_ai_timeline_toggle(),
     ).grid(row=1, column=0, columnspan=2, sticky="w", padx=6, pady=2)
@@ -4939,7 +5034,7 @@ def launch_desktop_gui(
             timeline_canvas.create_text(
                 width // 2,
                 42,
-                text="尚無達標記錄\n啟動 AI 取景後，每秒分數會顯示在這裡",
+                text="尚無還原點\nAI 取景或 AI server 達標後，點擊卡片即可還原鏡頭",
                 fill=startup_palette.fg_secondary,
                 justify=tk.CENTER,
                 font=timeline_font,
@@ -4951,14 +5046,17 @@ def launch_desktop_gui(
         card_h = 98
         line_x = 18
         text_x = 36
-        for idx, shot in enumerate(ai_timeline_records):
-            score = shot.evaluation.total_score
+        for idx, restore in enumerate(ai_timeline_records):
+            score = restore.score
+            camera = restore.camera
             if score >= 8.0:
                 score_color = "#4cc76e"
             elif score >= 7.0:
                 score_color = "#e2b84b"
             else:
                 score_color = startup_palette.accent_light
+            card_tag = f"restore_{idx}"
+            selected = restore.restore_id == ai_timeline_selected_id[0]
 
             next_y = y + (card_h + 8 if idx < len(ai_timeline_records) - 1 else 0)
             timeline_canvas.create_line(
@@ -4968,6 +5066,7 @@ def launch_desktop_gui(
                 max(y + 15, next_y + 15),
                 fill=startup_palette.border,
                 width=2,
+                tags=(card_tag,),
             )
             timeline_canvas.create_oval(
                 line_x - 5,
@@ -4976,6 +5075,7 @@ def launch_desktop_gui(
                 y + 20,
                 fill=score_color,
                 outline=score_color,
+                tags=(card_tag,),
             )
             timeline_canvas.create_rectangle(
                 text_x,
@@ -4983,16 +5083,18 @@ def launch_desktop_gui(
                 width - 7,
                 y + card_h,
                 fill=startup_palette.bg_dock,
-                outline=startup_palette.border,
-                width=1,
+                outline=startup_palette.accent_light if selected else startup_palette.border,
+                width=2 if selected else 1,
+                tags=(card_tag,),
             )
             timeline_canvas.create_text(
                 text_x + 9,
                 y + 10,
-                text=f"{shot.elapsed_sec:05.1f}s",
+                text=f"{restore.elapsed_sec:05.1f}s",
                 fill=startup_palette.fg_secondary,
                 anchor="nw",
                 font=timeline_font_bold,
+                tags=(card_tag,),
             )
             timeline_canvas.create_text(
                 width - 15,
@@ -5001,21 +5103,26 @@ def launch_desktop_gui(
                 fill=score_color,
                 anchor="ne",
                 font=timeline_font_score,
+                tags=(card_tag,),
             )
             timeline_canvas.create_text(
                 text_x + 9,
                 y + 31,
                 text=(
-                    f"P  {shot.pos_x:+.2f}, {shot.pos_y:+.2f}, {shot.pos_z:+.2f} m\n"
-                    f"R  P{shot.pitch_deg:+.1f}°  Y{shot.yaw_deg:+.1f}°  R{shot.roll_deg:+.1f}°\n"
-                    f"L  {shot.focal_mm:.1f} mm  f/{shot.aperture_f:.2f}"
+                    f"P  {camera.x:+.2f}, {camera.y:+.2f}, {camera.z:+.2f} m\n"
+                    f"R  P{camera.pitch_deg:+.1f}°  Y{camera.yaw_deg:+.1f}°  "
+                    f"R{camera.roll_deg:+.1f}°\n"
+                    f"L  zoom {camera.zoom_radial:.2f}  aperture {camera.aperture_radial:.2f}  "
+                    f"EV {camera.exposure_radial:.2f}"
                 ),
                 fill=startup_palette.fg_primary,
                 anchor="nw",
                 justify=tk.LEFT,
                 font=timeline_font,
+                tags=(card_tag,),
             )
-            model_short = shot.evaluation.model_name
+            source_label = "SCAN" if restore.source == "scan" else "SERVER"
+            model_short = f"{source_label} | {restore.model_name}"
             if len(model_short) > 30:
                 model_short = model_short[:27] + "..."
             timeline_canvas.create_text(
@@ -5025,23 +5132,147 @@ def launch_desktop_gui(
                 fill=startup_palette.fg_secondary,
                 anchor="nw",
                 font=timeline_font_small,
+                tags=(card_tag,),
             )
             y += card_h + 8
 
         timeline_canvas.configure(scrollregion=(0, 0, width, max(110, y + 4)))
 
-    def _append_ai_timeline_record(shot: AICandidateShot) -> None:
-        ai_timeline_records.append(shot)
+    def _camera_snapshot_from_shot(shot: AICandidateShot) -> CameraSnapshot:
+        return CameraSnapshot(
+            x=shot.pos_x,
+            y=shot.pos_y,
+            z=shot.pos_z,
+            pitch_deg=shot.pitch_deg,
+            yaw_deg=shot.yaw_deg,
+            roll_deg=shot.roll_deg,
+            zoom_radial=shot.zoom_radial,
+            aperture_radial=shot.aperture_radial,
+            exposure_radial=shot.exposure_radial,
+            focus_mode=shot.focus_mode,
+            focus_radial=shot.focus_radial,
+            focus_x=shot.focus_x,
+            focus_y=shot.focus_y,
+            focus_box_active=shot.focus_box_active,
+            camera_type=osc_ctrl.camera_type.value,
+        )
+
+    def _append_restore_point(restore: CameraRestorePoint) -> None:
+        ai_timeline_records.append(restore)
         if len(ai_timeline_records) > ai_timeline_max_entries:
             del ai_timeline_records[: len(ai_timeline_records) - ai_timeline_max_entries]
         ai_timeline_meta_var.set(
-            f"{len(ai_timeline_records)} 筆達標 | 最新 {shot.elapsed_sec:.1f}s / {shot.evaluation.total_score:.2f}"
+            f"{len(ai_timeline_records)} 個還原點 | 最新 "
+            f"{restore.source} / {restore.score:.2f} | 點擊卡片還原"
         )
         _draw_ai_timeline()
         timeline_canvas.yview_moveto(1.0)
 
+    def _append_ai_timeline_record(shot: AICandidateShot) -> None:
+        _append_restore_point(
+            CameraRestorePoint.create(
+                source="scan",
+                score=shot.evaluation.total_score,
+                model_name=shot.evaluation.model_name,
+                camera=_camera_snapshot_from_shot(shot),
+                elapsed_sec=shot.elapsed_sec,
+                caption=f"scan step {shot.step_index}",
+            )
+        )
+
+    def _append_server_restore_point(payload: Dict[str, Any]) -> None:
+        frame_id = int(payload.get("frame_id") or 0)
+        score = clamp(float(payload.get("aesthetic_score") or 1.0), 1.0, 10.0)
+        now = time.monotonic()
+        if not ai_record_var.get():
+            return
+        if score < clamp(float(ai_threshold_var.get()), 1.0, 10.0):
+            return
+        if frame_id and frame_id in ai_timeline_server_frame_ids:
+            return
+        if now - ai_timeline_last_server_ts[0] < 1.0:
+            return
+        camera_data = payload.get("camera")
+        if not isinstance(camera_data, dict):
+            return
+        camera = CameraSnapshot.from_dict(camera_data)
+        restore = CameraRestorePoint.create(
+            source="ai_server",
+            score=score,
+            model_name=str(payload.get("model_name") or "ai-server"),
+            camera=camera,
+            elapsed_sec=max(0.0, float(payload.get("latency_ms") or 0.0) / 1000.0),
+            frame_id=frame_id,
+            caption="AI server observation",
+        )
+        ai_timeline_server_frame_ids.append(frame_id)
+        if len(ai_timeline_server_frame_ids) > ai_timeline_max_entries:
+            del ai_timeline_server_frame_ids[: len(ai_timeline_server_frame_ids) - ai_timeline_max_entries]
+        ai_timeline_last_server_ts[0] = now
+        _append_restore_point(restore)
+
+    def _restore_timeline_entry(index: int) -> None:
+        if index < 0 or index >= len(ai_timeline_records):
+            return
+        restore = ai_timeline_records[index]
+        ai_framer.request_cancel()
+        if ai_command_arbiter is not None:
+            ai_command_arbiter.set_mode("manual")
+        ai_virtual_mode_var.set("Manual")
+        client = ai_virtual_client_slot[0]
+        if client is not None:
+            client.set_mode("manual")
+        camera = restore.camera
+        osc_ctrl.apply_camera_snapshot(camera, send_now=True)
+        ai_timeline_selected_id[0] = restore.restore_id
+        cam_type_var.set(osc_ctrl.camera_type.value)
+        zoom_radial_var.set(round(camera.zoom_radial, 4))
+        ap_slider_var.set(round(1.0 - camera.aperture_radial, 4))
+        exp_radial_var.set(round(camera.exposure_radial, 4))
+        focus_mode_var.set(osc_ctrl.state.focus_mode.value)
+        focus_radial_var.set(round(camera.focus_radial, 4))
+        focus_scale.configure(
+            state="normal" if camera.focus_mode == FocusMode.MANUAL_FOCUS.value else "disabled"
+        )
+        focal_label_var.set(f"{osc_ctrl.current_focal_length_mm:.1f} mm")
+        ap_label_var.set(f"f/{osc_ctrl.current_aperture_f:.2f}")
+        exp_label_var.set(f"{osc_ctrl.current_exposure_ev:+.2f} EV")
+        focus_label_var.set(
+            f"{camera.focus_radial * 100:.0f}%"
+            if camera.focus_mode == FocusMode.MANUAL_FOCUS.value
+            else "AF 自動"
+        )
+        pose_label_var.set(
+            f"座標: ({camera.x:+.2f}, {camera.y:+.2f}, {camera.z:+.2f})m | "
+            f"角度: ({camera.pitch_deg:+.0f}°, {camera.yaw_deg:+.0f}°, "
+            f"{camera.roll_deg:+.0f}°)"
+        )
+        status_var.set(
+            f"已從 {'AI 取景' if restore.source == 'scan' else 'AI server'} "
+            f"時間線還原鏡頭：{restore.score:.2f}/10"
+        )
+        _sync_and_save_config()
+        _draw_ai_timeline()
+
+    def _on_timeline_click(event: tk.Event) -> None:  # type: ignore[type-arg]
+        current = timeline_canvas.find_withtag("current")
+        if not current:
+            current = timeline_canvas.find_closest(event.x, event.y)
+        if not current:
+            return
+        for tag in timeline_canvas.gettags(current[0]):
+            if tag.startswith("restore_"):
+                try:
+                    _restore_timeline_entry(int(tag.split("_", 1)[1]))
+                except (TypeError, ValueError):
+                    pass
+                return
+
     def _clear_ai_timeline() -> None:
         ai_timeline_records.clear()
+        ai_timeline_server_frame_ids.clear()
+        ai_timeline_selected_id[0] = None
+        ai_timeline_last_server_ts[0] = 0.0
         ai_framer.clear_timeline_records()
         ai_timeline_meta_var.set("時間線已清除")
         _draw_ai_timeline()
@@ -5071,6 +5302,8 @@ def launch_desktop_gui(
 
     timeline_canvas.bind("<Configure>", _draw_ai_timeline)
     timeline_canvas.bind("<MouseWheel>", _on_timeline_mousewheel)
+    timeline_canvas.bind("<Button-1>", _on_timeline_click)
+    timeline_canvas.configure(cursor="hand2")
     _draw_ai_timeline()
 
     # ---- Dock 1：鏡頭參數設定 ----
@@ -5500,7 +5733,7 @@ def launch_desktop_gui(
         ai_model_var.set(_ai_model_display_name(wanted_key))
         if _on_ai_model_change():
             status_var.set(
-                f"已重新掃描 model/：{len(choices) - 1} 個外部模型 | 目前使用 {aesthetic_engine.model_display_name}"
+                "舊版 model/ 已停用；目前掃描使用內建 CV，完整模型由 models/ AI sidecar 管理"
             )
 
     def _set_ai_scan_controls_enabled(enabled: bool) -> None:
@@ -5548,6 +5781,14 @@ def launch_desktop_gui(
                 _set_ai_virtual_feedback(
                     f"AI 建議待確認：{getattr(event, 'message', '相機建議')}"
                 )
+            elif event_type == "recommendation_available":
+                _set_ai_virtual_feedback(
+                    f"Manual 建議預覽：{getattr(event, 'message', '相機建議')}"
+                )
+            elif event_type == "low_confidence_recommendation":
+                _set_ai_virtual_feedback(
+                    "低信心主體建議不會在 Auto 套用；請切換 Manual/Assist"
+                )
             elif event_type == "command_applied":
                 _set_ai_virtual_feedback(
                     f"AI 已套用相機動作：{getattr(event, 'message', '')}"
@@ -5583,9 +5824,11 @@ def launch_desktop_gui(
                 for status in backends.values()
                 if isinstance(status, dict) and status.get("ready")
             )
+            blockers = capabilities.get("blockers") or []
+            blocker_text = f" | blockers: {', '.join(str(v) for v in blockers[:3])}" if blockers else ""
             ai_virtual_status_var.set(
                 f"AI 服務已連線 | protocol {payload.get('protocol_version', '?')} | "
-                f"ready backend: {ready}"
+                f"ready backend: {ready}{blocker_text}"
             )
         elif message_type == "observation":
             ai_virtual_last_observation[0] = payload
@@ -5597,14 +5840,53 @@ def launch_desktop_gui(
                 f"AI 觀測 | faces={len(faces)} | score={score:.2f}/10 | "
                 f"latency={latency:.0f}ms" + (f" | {tags}" if tags else "")
             )
+            _append_server_restore_point(payload)
+            blockers = payload.get("suggestion_blockers") or []
+            if blockers:
+                _set_ai_virtual_feedback(
+                    "建議狀態：" + ", ".join(str(value) for value in blockers[:4])
+                )
             if payload.get("warnings"):
                 _set_ai_virtual_feedback(str((payload.get("warnings") or [""])[0]))
+        elif message_type == "camera_recommendation":
+            if CameraAction is None or ai_command_arbiter is None:
+                return
+            action = CameraAction.from_dict(payload.get("action"))
+            if action is None:
+                return
+            mode = ai_command_arbiter.mode
+            if mode == "assist":
+                ai_command_arbiter.propose(action)
+            else:
+                ai_command_arbiter.present_recommendation(action)
+            safety = "可 Auto" if action.auto_safe else "僅 Manual/Assist"
+            _set_ai_virtual_feedback(
+                f"AI 建議 ({safety}, confidence={action.confidence:.2f})：{action.reason}"
+            )
         elif message_type == "camera_action":
             if CameraAction is None or ai_command_arbiter is None:
                 return
             action = CameraAction.from_dict(payload.get("action"))
             if action is not None:
                 ai_command_arbiter.propose(action)
+        elif message_type == "deep_score_result":
+            if not payload.get("ok"):
+                ai_virtual_status_var.set(
+                    f"Deep Score 失敗：{str(payload.get('error') or 'unknown error')[:180]}"
+                )
+            else:
+                evaluation = payload.get("evaluation") or {}
+                uncertainty = evaluation.get("uncertainty")
+                uncertainty_text = (
+                    ""
+                    if uncertainty is None
+                    else f" | sigma={float(uncertainty):.4f}"
+                )
+                ai_virtual_status_var.set(
+                    f"Deep Score | {evaluation.get('provider', 'hps')} | "
+                    f"raw={float(evaluation.get('raw_score')):.4f}"
+                    f"{uncertainty_text} | {float(evaluation.get('latency_ms') or 0.0):.0f}ms"
+                )
         elif message_type == "error":
             error_text = str(payload.get("error") or "unknown AI service error")
             ai_virtual_status_var.set(f"AI 服務錯誤：{error_text[:180]}")
@@ -5698,7 +5980,12 @@ def launch_desktop_gui(
             return
         if client is not None:
             client.set_mode(selected)
-        ai_virtual_status_var.set(f"AI camera mode: {selected}")
+        mode_text = {
+            "manual": "Manual：只顯示建議，不控制相機",
+            "assist": "Assist：建議需按下套用才會控制相機",
+            "auto": "Auto：安全建議會自動控制相機，手動輸入可立即接管",
+        }.get(selected, selected)
+        ai_virtual_status_var.set(mode_text)
 
     def _apply_ai_virtual_suggestion() -> None:
         if ai_command_arbiter is None or not ai_command_arbiter.confirm_pending():
@@ -5724,6 +6011,16 @@ def launch_desktop_gui(
             f"已記錄偏好標註：{'喜歡' if rating == 'positive' else '不喜歡'} "
             f"(frame {frame_id})"
         )
+
+    def _request_ai_deep_score() -> None:
+        client = ai_virtual_client_slot[0]
+        if client is None or not client.is_connected:
+            _set_ai_virtual_feedback("請先連線 AI 服務")
+            return
+        if client.request_deep_score():
+            ai_virtual_status_var.set("Deep Score 已排程；HPS v3 NF4 載入可能需要數十秒")
+        else:
+            _set_ai_virtual_feedback("Deep Score 無法排程")
 
     def _start_ai_auto_framing() -> None:
         if ai_framer.is_scanning:
@@ -5793,8 +6090,12 @@ def launch_desktop_gui(
             ap_label_var.set(f"f/{osc_ctrl.current_aperture_f:.2f}")
             if best_shot is None:
                 ai_framer.status_overlay_text = ""
-                status_var.set(f"AI取景未完成: {error_text or '沒有取得有效畫面'}")
-                ai_timeline_meta_var.set("掃描未完成")
+                if ai_framer.cancel_requested:
+                    status_var.set("AI 取景掃描已取消；未觸發快門")
+                    ai_timeline_meta_var.set("掃描已取消")
+                else:
+                    status_var.set(f"AI取景未完成: {error_text or '沒有取得有效畫面'}")
+                    ai_timeline_meta_var.set("掃描未完成")
             else:
                 status_var.set(ai_framer.status_overlay_text)
                 ai_timeline_meta_var.set(
@@ -5868,9 +6169,14 @@ def launch_desktop_gui(
     ).grid(row=3, column=0, sticky="ew", padx=4, pady=2)
     ttk.Button(
         ai_virtual_shell,
-        text="不喜歡此幀",
+        text="不喜歡",
         command=lambda: _rate_ai_virtual_last("negative"),
-    ).grid(row=3, column=1, columnspan=2, sticky="ew", padx=2, pady=2)
+    ).grid(row=3, column=1, sticky="ew", padx=2, pady=2)
+    ttk.Button(
+        ai_virtual_shell,
+        text="Deep Score",
+        command=_request_ai_deep_score,
+    ).grid(row=3, column=2, sticky="ew", padx=(2, 4), pady=2)
 
     ttk.Button(
         ai_virtual_shell,
@@ -6251,6 +6557,7 @@ def launch_desktop_gui(
 
     def _on_close() -> None:
         worker_running[0] = False
+        ai_framer.request_cancel()
         _flush_save_config()
         photo_watcher.stop()
         osc_ctrl.stop()
@@ -6290,6 +6597,28 @@ def launch_desktop_gui(
             "yes",
             "on",
         }
+        smoke_timeline_enabled = os.environ.get("VRC_PSC_SMOKE_TIMELINE", "").strip().lower() in {
+            "1",
+            "true",
+            "yes",
+            "on",
+        }
+        if smoke_timeline_enabled:
+            def _smoke_timeline_restore() -> None:
+                camera = osc_ctrl.build_ai_camera_snapshot()
+                if camera is None:
+                    return
+                _append_restore_point(
+                    CameraRestorePoint.create(
+                        source="scan",
+                        score=8.0,
+                        model_name="smoke-test",
+                        camera=camera,
+                    )
+                )
+                _restore_timeline_entry(0)
+
+            root.after(100, _smoke_timeline_restore)
         if smoke_ai_enabled:
             root.after(100, _toggle_ai_virtual_service)
             root.after(3000, _on_close)

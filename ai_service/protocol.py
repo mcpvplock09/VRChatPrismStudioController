@@ -17,7 +17,10 @@ MESSAGE_TYPES = frozenset(
         "frame",
         "frame_ack",
         "observation",
+        "camera_recommendation",
         "camera_action",
+        "deep_score_request",
+        "deep_score_result",
         "event",
         "ping",
         "pong",
@@ -54,8 +57,11 @@ class CameraSnapshot:
     zoom_radial: float = 0.38
     aperture_radial: float = 0.62
     exposure_radial: float = 0.5
+    focus_mode: str = "Point AF"
+    focus_radial: float = 0.25
     focus_x: float = 0.0
     focus_y: float = 0.0
+    focus_box_active: bool = False
     camera_type: str = "VRCLens"
 
     def to_dict(self) -> Dict[str, Any]:
@@ -65,7 +71,10 @@ class CameraSnapshot:
             "zoom_radial": self.zoom_radial,
             "aperture_radial": self.aperture_radial,
             "exposure_radial": self.exposure_radial,
+            "focus_mode": self.focus_mode,
+            "focus_radial": self.focus_radial,
             "focus_xy": [self.focus_x, self.focus_y],
+            "focus_box_active": self.focus_box_active,
             "camera_type": self.camera_type,
         }
 
@@ -91,8 +100,11 @@ class CameraSnapshot:
             zoom_radial=clamp(finite_float(data.get("zoom_radial"), 0.38), 0.0, 1.0),
             aperture_radial=clamp(finite_float(data.get("aperture_radial"), 0.62), 0.0, 1.0),
             exposure_radial=clamp(finite_float(data.get("exposure_radial"), 0.5), 0.0, 1.0),
+            focus_mode=str(data.get("focus_mode") or "Point AF"),
+            focus_radial=clamp(finite_float(data.get("focus_radial"), 0.25), 0.0, 1.0),
             focus_x=clamp(finite_float(focus[0]), -1.0, 1.0),
             focus_y=clamp(finite_float(focus[1]), -1.0, 1.0),
+            focus_box_active=bool(data.get("focus_box_active", False)),
             camera_type=str(data.get("camera_type") or "VRCLens"),
         )
 
@@ -167,6 +179,7 @@ class CameraAction:
     aperture_delta: float = 0.0
     exposure_delta: float = 0.0
     focus_uv: Optional[Tuple[float, float]] = None
+    auto_safe: bool = True
     confidence: float = 0.0
     reason: str = ""
     source: str = "deterministic"
@@ -180,6 +193,7 @@ class CameraAction:
             "aperture_delta": float(self.aperture_delta),
             "exposure_delta": float(self.exposure_delta),
             "focus_uv": list(self.focus_uv) if self.focus_uv is not None else None,
+            "auto_safe": bool(self.auto_safe),
             "confidence": float(self.confidence),
             "reason": self.reason,
             "source": self.source,
@@ -211,6 +225,7 @@ class CameraAction:
                 aperture_delta=finite_float(value.get("aperture_delta")),
                 exposure_delta=finite_float(value.get("exposure_delta")),
                 focus_uv=focus_uv,
+                auto_safe=bool(value.get("auto_safe", True)),
                 confidence=clamp(finite_float(value.get("confidence")), 0.0, 1.0),
                 reason=str(value.get("reason") or ""),
                 source=str(value.get("source") or "deterministic"),
@@ -218,6 +233,71 @@ class CameraAction:
             )
         except (TypeError, ValueError):
             return None
+
+
+@dataclass(frozen=True)
+class CameraRestorePoint:
+    restore_id: str
+    source: str
+    created_at: float
+    score: float
+    model_name: str
+    camera: CameraSnapshot
+    elapsed_sec: float = 0.0
+    frame_id: int = 0
+    caption: str = ""
+
+    @classmethod
+    def create(
+        cls,
+        source: str,
+        score: float,
+        model_name: str,
+        camera: CameraSnapshot,
+        elapsed_sec: float = 0.0,
+        frame_id: int = 0,
+        caption: str = "",
+    ) -> "CameraRestorePoint":
+        return cls(
+            restore_id=uuid.uuid4().hex,
+            source=str(source),
+            created_at=time.time(),
+            score=clamp(finite_float(score, 1.0), 1.0, 10.0),
+            model_name=str(model_name),
+            camera=camera,
+            elapsed_sec=finite_float(elapsed_sec),
+            frame_id=int(frame_id),
+            caption=str(caption),
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "restore_id": self.restore_id,
+            "source": self.source,
+            "created_at": self.created_at,
+            "score": self.score,
+            "model_name": self.model_name,
+            "camera": self.camera.to_dict(),
+            "elapsed_sec": self.elapsed_sec,
+            "frame_id": self.frame_id,
+            "caption": self.caption,
+        }
+
+    @classmethod
+    def from_dict(cls, value: Any) -> "CameraRestorePoint":
+        if not isinstance(value, dict):
+            raise ValueError("restore point must be an object")
+        return cls(
+            restore_id=str(value.get("restore_id") or uuid.uuid4().hex),
+            source=str(value.get("source") or "unknown"),
+            created_at=finite_float(value.get("created_at"), time.time()),
+            score=clamp(finite_float(value.get("score"), 1.0), 1.0, 10.0),
+            model_name=str(value.get("model_name") or "unknown"),
+            camera=CameraSnapshot.from_dict(value.get("camera")),
+            elapsed_sec=finite_float(value.get("elapsed_sec")),
+            frame_id=int(value.get("frame_id") or 0),
+            caption=str(value.get("caption") or ""),
+        )
 
 
 def make_message(message_type: str, **payload: Any) -> Dict[str, Any]:

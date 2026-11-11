@@ -50,6 +50,7 @@ class CameraCommandArbiter:
         self._lease_id = ""
         self._baseline = None
         self._pending_action: Optional[CameraAction] = None
+        self._last_recommendation: Optional[CameraAction] = None
         self._pending_created_at = 0.0
         self._last_command_at = 0.0
 
@@ -98,6 +99,7 @@ class CameraCommandArbiter:
                 self._lease_id = ""
                 self._baseline = None
                 self._pending_action = None
+                self._last_recommendation = None
                 self._pending_created_at = 0.0
             else:
                 if self._mode == "manual" or not self._lease_id:
@@ -123,6 +125,18 @@ class CameraCommandArbiter:
         self.set_mode("manual")
         self._emit("emergency_stop", "AI camera control stopped; manual control restored")
 
+    def present_recommendation(self, action: Optional[CameraAction]) -> bool:
+        if action is None:
+            return False
+        with self._lock:
+            self._last_recommendation = action
+        self._emit(
+            "recommendation_available",
+            action.reason or "AI camera recommendation ready",
+            action,
+        )
+        return True
+
     def propose(self, action: Optional[CameraAction]) -> bool:
         if action is None or action.confidence < 0.20:
             return False
@@ -132,6 +146,13 @@ class CameraCommandArbiter:
         with self._lock:
             mode = self._mode
         if mode == "manual":
+            return False
+        if mode == "auto" and not action.auto_safe:
+            self._emit(
+                "low_confidence_recommendation",
+                "low-confidence recommendation is only available in Manual or Assist",
+                action,
+            )
             return False
         if mode == "assist":
             with self._lock:
@@ -270,4 +291,5 @@ class CameraCommandArbiter:
                 "mode": self._mode,
                 "lease_id": self._lease_id,
                 "has_pending_suggestion": self._pending_action is not None,
+                "has_recommendation": self._last_recommendation is not None,
             }

@@ -12,6 +12,10 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from .anime_faces import AnimeFaceDetectorRegistry
+from .model_registry import ModelRegistry
+from .onnx_runtime import resolve_onnx_providers
+from .preferences import PreferenceEvaluator
 from .protocol import CameraAction, CameraSnapshot, clamp, finite_float
 
 
@@ -65,6 +69,7 @@ class InsightFaceAdapter:
         self._app: Any = None
         self._attempted = False
         self._error = ""
+        self.provider_info: Dict[str, Any] = {}
         self.enabled = _env_flag("VRC_PSC_ENABLE_INSIGHTFACE", False)
         self.model_name = os.environ.get("VRC_PSC_INSIGHTFACE_MODEL", "buffalo_s")
         self.model_root = os.environ.get("VRC_PSC_INSIGHTFACE_ROOT", "")
@@ -78,6 +83,7 @@ class InsightFaceAdapter:
             "ready": self._app is not None,
             "error": self._error,
             "model": self.model_name,
+            "provider": self.provider_info,
         }
 
     def _ensure_ready(self) -> bool:
@@ -88,15 +94,21 @@ class InsightFaceAdapter:
         self._attempted = True
         try:
             from insightface.app import FaceAnalysis
+            import onnxruntime
 
             root = self.model_root or str(Path.home() / ".insightface")
+            self.provider_info = resolve_onnx_providers()
+            providers = list(self.provider_info["providers"])
             app = FaceAnalysis(
                 name=self.model_name,
                 root=root,
                 allowed_modules=["detection", "landmark_2d_106", "landmark_3d_68"],
-                providers=["CUDAExecutionProvider", "CPUExecutionProvider"],
+                providers=providers,
             )
-            app.prepare(ctx_id=0, det_size=(640, 640))
+            app.prepare(
+                ctx_id=0 if "CUDAExecutionProvider" in providers else -1,
+                det_size=(640, 640),
+            )
             self._app = app
         except Exception as exc:
             self._error = f"{type(exc).__name__}: {exc}"
@@ -130,20 +142,27 @@ class InsightFaceAdapter:
                 0.0,
                 1.0,
             ) * confidence
+            bbox = [
+                clamp(x1 / max(1.0, width), 0.0, 1.0),
+                clamp(y1 / max(1.0, height), 0.0, 1.0),
+                clamp(x2 / max(1.0, width), 0.0, 1.0),
+                clamp(y2 / max(1.0, height), 0.0, 1.0),
+            ]
+            area = max(0.0, bbox[2] - bbox[0]) * max(0.0, bbox[3] - bbox[1])
             results.append(
                 {
-                    "bbox": [
-                        clamp(x1 / max(1.0, width), 0.0, 1.0),
-                        clamp(y1 / max(1.0, height), 0.0, 1.0),
-                        clamp(x2 / max(1.0, width), 0.0, 1.0),
-                        clamp(y2 / max(1.0, height), 0.0, 1.0),
-                    ],
+                    "bbox": bbox,
                     "confidence": confidence,
                     "pitch_deg": pitch,
                     "yaw_deg": yaw,
                     "roll_deg": roll,
                     "eye_contact_score": eye_contact,
                     "source": "insightface",
+                    "auto_safe": bool(
+                        confidence >= 0.50
+                        and area >= 0.02
+                        and all(value > 0.01 and value < 0.99 for value in bbox)
+                    ),
                 }
             )
         results.sort(key=lambda item: item["confidence"], reverse=True)
@@ -512,12 +531,15 @@ class FeaturePipeline:
     """Combines optional models with a deterministic, conservative planner."""
 
     def __init__(self) -> None:
+        self.model_registry = ModelRegistry()
+        self.model_registry.apply_to_environment()
         self.insightface = InsightFaceAdapter()
         self.opencv_faces = OpenCVFaceAdapter()
+        self.anime_faces = AnimeFaceDetectorRegistry(self.model_registry)
         self.siglip2 = SigLIP2Adapter()
         self.pickscore = PickScoreAdapter()
-        self.hpsv2 = HpsV2Adapter()
         self.sac = SACPolicyAdapter()
+        self.preference_evaluator = PreferenceEvaluator(self.model_registry)
         self.prompt = os.environ.get(
             "VRC_PSC_AI_PROMPT",
             "a well-composed VRChat portrait photograph",
@@ -527,17 +549,51 @@ class FeaturePipeline:
         self._analysis_lock = threading.Lock()
 
     def backend_status(self) -> Dict[str, Dict[str, Any]]:
-        return {
+        status = {
             item.name: item.status
             for item in (
                 self.insightface,
                 self.opencv_faces,
                 self.siglip2,
                 self.pickscore,
-                self.hpsv2,
                 self.sac,
             )
         }
+        preference_status = self.preference_evaluator.status()
+        status["hpsv2"] = {
+            **preference_status["hpsv2"],
+            "name": "hpsv2",
+            "enabled": _env_flag("VRC_PSC_ENABLE_HPSV2", False),
+        }
+        status["hpsv3_nf4"] = {
+            **preference_status["hpsv3_nf4"],
+            "name": "hpsv3_nf4",
+        }
+        status.update(self.anime_faces.status())
+        registry = {
+            name: diagnostic.to_dict()
+            for name, diagnostic in self.model_registry.diagnostics().items()
+        }
+        for name, diagnostic in registry.items():
+            adapter_key = "sac_actor" if name == "sac" else name
+            adapter = status.get(adapter_key, {})
+            adapter_error = str(adapter.get("error") or "")
+            status[adapter_key] = {
+                **adapter,
+                "installed": bool(adapter.get("installed") and diagnostic["installed"]),
+                "model_present": diagnostic["model_present"],
+                "model": diagnostic["model"],
+                "ready": bool(
+                    adapter.get("ready")
+                    and diagnostic["ready"]
+                    and not adapter_error
+                ),
+                "blockers": [
+                    *list(diagnostic.get("blockers") or []),
+                    *(["inference_error"] if adapter_error else []),
+                ],
+            }
+        return status
 
     def _analyze_geometry(self, frame_rgb: np.ndarray) -> Dict[str, Any]:
         rgb = _downscale_rgb(frame_rgb, max_width=320, max_height=180)
@@ -609,7 +665,8 @@ class FeaturePipeline:
             "face_width": max(0.0, x2 - x1),
             "face_height": max(0.0, y2 - y1),
             "confidence": face["confidence"],
-            "eye_contact_score": face["eye_contact_score"],
+            "eye_contact_score": face.get("eye_contact_score"),
+            "auto_safe": bool(face.get("auto_safe", False)),
         }
 
     def _deterministic_action(
@@ -618,12 +675,20 @@ class FeaturePipeline:
         face_metrics: Optional[Dict[str, Any]],
         camera: CameraSnapshot,
     ) -> Optional[CameraAction]:
-        if face_metrics is None:
-            return None
-        u, v = face_metrics["subject_uv"]
+        fallback = face_metrics is None
+        if fallback:
+            u, v = geometry["subject_uv"]
+            face_height = 0.20
+            auto_safe = False
+        else:
+            u, v = face_metrics["subject_uv"]
+            face_height = face_metrics["face_height"]
+            auto_safe = bool(
+                face_metrics.get("auto_safe")
+                and face_metrics["confidence"] >= 0.35
+            )
         horizontal_error = u - 0.5
         vertical_error = v - 0.46
-        face_height = face_metrics["face_height"]
         desired_face_height = 0.30
         yaw_delta = (
             0.0
@@ -635,7 +700,7 @@ class FeaturePipeline:
             if abs(vertical_error) < 0.02
             else clamp(vertical_error * 12.0, -2.5, 2.5)
         )
-        zoom_error = desired_face_height - face_height
+        zoom_error = desired_face_height - face_height if not fallback else 0.0
         zoom_delta = (
             0.0
             if abs(zoom_error) < 0.015
@@ -652,23 +717,33 @@ class FeaturePipeline:
             for value in (yaw_delta, pitch_delta, zoom_delta, exposure_delta)
         ):
             return None
-        confidence = clamp(
-            face_metrics["confidence"] * 0.7
-            + face_metrics["eye_contact_score"] * 0.3,
-            0.0,
-            1.0,
+        confidence = (
+            0.22
+            if fallback
+            else clamp(
+                face_metrics["confidence"] * 0.7
+                + float(face_metrics.get("eye_contact_score") or 0.0) * 0.3,
+                0.0,
+                1.0,
+            )
         )
         return CameraAction(
             delta_rotation_deg=(pitch_delta, yaw_delta, 0.0),
             zoom_delta=zoom_delta,
             exposure_delta=exposure_delta,
             focus_uv=(u, v),
+            auto_safe=auto_safe,
             confidence=confidence,
             reason=(
-                f"face u={u:.2f}, v={v:.2f}, height={face_height:.2f}, "
+                f"{'saliency' if fallback else 'face'} u={u:.2f}, v={v:.2f}, "
+                f"height={face_height:.2f}, "
                 f"luma={geometry['mean_luma']:.1f}"
             ),
-            source="deterministic_visual_servo",
+            source=(
+                "saliency_visual_servo"
+                if fallback
+                else "deterministic_visual_servo"
+            ),
         )
 
     def _policy_action(
@@ -705,6 +780,10 @@ class FeaturePipeline:
             aperture_delta=output[7],
             exposure_delta=output[8],
             focus_uv=(face_metrics["subject_uv"][0], face_metrics["subject_uv"][1]),
+            auto_safe=bool(
+                face_metrics.get("auto_safe")
+                and face_metrics["confidence"] >= 0.35
+            ),
             confidence=clamp(face_metrics["confidence"], 0.0, 1.0),
             reason="TorchScript SAC actor proposal",
             source=self.sac.name,
@@ -730,6 +809,25 @@ class FeaturePipeline:
         geometry = self._analyze_geometry(frame_rgb)
         faces, insight_error = self.insightface.detect(frame_rgb)
         if not faces:
+            anime_faces = self.anime_faces.detect(frame_rgb)
+            if anime_faces:
+                faces = [
+                    {
+                        "bbox": list(face.bbox),
+                        "confidence": face.confidence,
+                        "pitch_deg": 0.0,
+                        "yaw_deg": 0.0,
+                        "roll_deg": 0.0,
+                        "eye_contact_score": face.eye_contact_score,
+                        "source": face.detector,
+                        "detector": face.detector,
+                        "keypoints": face.keypoints,
+                        "head_pose": None if face.head_pose is None else list(face.head_pose),
+                        "auto_safe": face.auto_safe,
+                    }
+                    for face in anime_faces
+                ]
+        if not faces:
             fallback_faces, fallback_error = self.opencv_faces.detect(frame_rgb)
             if fallback_faces:
                 faces = fallback_faces
@@ -746,9 +844,6 @@ class FeaturePipeline:
             pick = self.pickscore.score(frame_rgb, self.prompt)
             if pick is not None:
                 preferences["pickscore"] = pick
-            hps = self.hpsv2.score(frame_rgb, self.prompt)
-            if hps is not None:
-                preferences["hpsv2"] = hps
 
         subject_uv = (
             face_metrics["subject_uv"]
@@ -776,6 +871,18 @@ class FeaturePipeline:
         if action is None:
             action = self._deterministic_action(geometry, face_metrics, camera)
 
+        suggestion_blockers: List[str] = []
+        if not faces:
+            suggestion_blockers.append("no_face")
+            if not self.insightface.enabled or self.insightface.status.get("error"):
+                suggestion_blockers.append("insightface_unavailable")
+            elif not self.model_registry.model_exists("insightface"):
+                suggestion_blockers.append("insightface_model_missing")
+        if action is None:
+            suggestion_blockers.append("at_target")
+        elif not action.auto_safe:
+            suggestion_blockers.append("low_confidence_subject_fallback")
+
         aesthetic_candidates = [
             geometry["composition_score"],
             geometry["sharpness_score"],
@@ -793,9 +900,26 @@ class FeaturePipeline:
             "scene_tags": scene_tags,
             "scene_embedding": scene_embedding,
             "preference_scores": preferences,
+            "preference_backend": self.preference_evaluator.status(),
             "backend_status": self.backend_status(),
             "warnings": [insight_error] if insight_error else [],
+            "suggestion_blockers": sorted(set(suggestion_blockers)),
             "prompt": self.prompt,
             "action_source": action.source if action is not None else "",
+            "model_name": action.source if action is not None else "builtin-cv",
         }
         return observation, action
+
+    def score_deep_preference(
+        self,
+        frame_rgb: np.ndarray,
+        prompt: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        return self.preference_evaluator.score_deep(
+            frame_rgb,
+            prompt or self.prompt,
+        ).to_dict()
+
+    def close(self) -> None:
+        self.preference_evaluator.close()
+        self.anime_faces.close()
