@@ -27,6 +27,13 @@
 * **本地設定保存與外觀自適應**：
   * 啟動時自動偵測系統深色模式 / 淺色模式。
   * 自動於程式（或打包後 `.exe`）同級目錄下建立並讀寫 `config.json`。
+* **AI Virtual Photographer 本地 Sidecar（選用）**：
+  * 原有 AI 取景、手動相機與照片流程保持獨立；AI 服務未啟動時不影響既有功能。
+  * 主程式以 Spout2 原始幀建立帶時間戳的 frame broker，並透過共享記憶體傳送低頻 RGB 影格。
+  * WebSocket 僅傳送相機狀態、觀測、事件與小型控制訊息，不傳送原始影像。
+  * `Manual`、`Assist`、`Auto` 三種模式共用同一個 Camera Command Arbiter；手動輸入會立即收回 AI 控制權。
+  * Assist 模式只產生待確認建議；Auto 模式受 translation、rotation、鏡頭變化與 baseline travel 上限保護。
+  * 第一版預設使用 OpenCV 臉部 fallback 與 deterministic visual-servo planner；SigLIP2、InsightFace、PickScore、HPS v2 與 SAC Actor 為可選本地後端。
 
 ## 操作說明
 
@@ -61,6 +68,63 @@ pip install torch
 
 ```bash
 python vrc_psc.py
+```
+
+## AI Virtual Photographer Sidecar
+
+AI 功能預設關閉。可直接在程式中按「啟動/連線 AI 服務」，開發環境會以隱藏子程序啟動本地 sidecar；也可以先手動啟動：
+
+```bash
+pip install -r ai_service/requirements.txt
+python -m ai_service.service
+python vrc_psc.py
+```
+
+若主程式已用 PyInstaller 打包，sidecar 自動啟動會停用；請以同一 Python 環境另啟 `ai_service.service`，或在後續打包流程把 sidecar 作為獨立程式發佈。
+
+預設位址是 `ws://127.0.0.1:8765`。Sidecar 只接受 loopback 連線；若需要簡單的本機認證，請在啟動主程式與 sidecar 前設定相同的 `VRC_PSC_AI_TOKEN`。
+
+### 控制模式
+
+| 模式 | 行為 |
+| :--- | :--- |
+| `Manual` | 只進行被動觀測；不套用 AI 相機動作 |
+| `Assist` | 顯示建議；按下「套用 AI 建議」後才發送動作 |
+| `Auto` | 在安全限制與有效 lease 內自動套用動作；任何手動輸入立即 preempt |
+
+「停止並交還手動控制」、AI WebSocket 斷線、sidecar crash 或 frame 超時都會回到 Manual。現有「AI取景拍攝」按鈕保留，仍使用主程式內建的候選掃描流程。
+
+### 可選模型後端
+
+重模型不會自動下載。服務預設只使用已安裝的 OpenCV；其他後端需提供本地模型並明確啟用：
+
+| 後端 | 環境設定 |
+| :--- | :--- |
+| InsightFace | `VRC_PSC_ENABLE_INSIGHTFACE=1`、`VRC_PSC_INSIGHTFACE_MODEL=buffalo_s`、可選 `VRC_PSC_INSIGHTFACE_ROOT` |
+| SigLIP2 | `VRC_PSC_ENABLE_SIGLIP2=1`、`VRC_PSC_SIGLIP2_MODEL=<本地模型目錄>` |
+| PickScore | `VRC_PSC_ENABLE_PICKSCORE=1`、`VRC_PSC_PICKSCORE_MODEL=<本地模型目錄>` |
+| HPS v2 | `VRC_PSC_ENABLE_HPSV2=1`、需安裝 `hpsv2` 與已快取模型 |
+| SAC Actor | `VRC_PSC_ENABLE_SAC=1`、`VRC_PSC_SAC_POLICY=<TorchScript 路徑>` |
+
+常見附加設定：
+
+```text
+VRC_PSC_AI_WS_URL=ws://127.0.0.1:8765
+VRC_PSC_AI_FRAME_HZ=5
+VRC_PSC_AI_PROMPT=a well-composed VRChat portrait photograph
+VRC_PSC_AI_DATA_DIR=<自訂軌跡資料夾>
+VRC_PSC_AI_LOG_TRAJECTORIES=1
+```
+
+AI 服務啟用後會預設把觀測、相機動作、錯誤與「喜歡／不喜歡此幀」標註寫成每日 JSONL，位置為 `~/.vrc_psc/ai_trajectories/`。設定 `VRC_PSC_AI_LOG_TRAJECTORIES=0` 可停用；這些資料可供後續離線人工偏好校準與 SAC 訓練，不會上傳。
+
+InsightFace model zoo 僅供非商業研究；既有 `model/aesthetic_predictor_v2_5.pth` 是 SigLIP v1 encoder 的 scoring head，且其上游專案採 AGPL-3.0。正式散布前必須完成模型授權審查。
+
+### 驗證
+
+```bash
+python -m unittest discover -s tests -v
+python vrc_psc.py --headless-self-test
 ```
 
 ## 打包為獨立執行檔

@@ -16,6 +16,10 @@ VRChatPrismStudioController (VRC PSC)
     * 掃描同目錄 `model/` 資料夾下的輕量級美學評分模型 (支援 `NIMA` / `Aesthetic-Predictor` 的 `.onnx`、`.pt`、`.pth` 權重)，由 UI 選擇模型或內建評估器，優先使用 `onnxruntime`、OpenCV `cv2.dnn` 或 TorchScript。
     * 玩家可設定 1~60 秒掃描時間；按下「AI取景拍攝」後每秒評估一個環繞候選點，搜尋最佳美學角度、構圖位置與焦距，鎖定最高分畫面後自動對焦並觸發快門拍照。
     * 可啟用逐秒評分時間線，記錄時間、分數、相機座標、Pitch/Yaw/Roll、焦距與光圈；低於可調分數門檻的樣本會被篩除。
+  - AI Virtual Photographer sidecar：
+    * 原始 Spout 幀會以時間戳、序號、相機快照與共享記憶體傳給本地 sidecar，WebSocket 不承載原始影像。
+    * Manual / Assist / Auto 共用 CameraCommandArbiter；手動輸入可立即收回控制權，AI 動作受位移、旋轉與鏡頭變化上限保護。
+    * SigLIP2、InsightFace、PickScore、HPS v2 與 TorchScript SAC Actor 皆為可選後端，缺少模型時回退 OpenCV deterministic visual servo。
   - 背景獨立擷取執行緒 (`_video_worker_loop`)、Windows 10/11 EcoQoS 背景防凍結機制、PyInstaller `--onefile` 同目錄 `config.json` 自動建立、VRChat API 世界同步與 IFD0 / EXIF / XMP 寫入。
 
 依賴套件安裝：
@@ -80,6 +84,23 @@ try:
     HAS_ORT = True
 except ImportError:
     HAS_ORT = False
+
+try:
+    from ai_service.camera_control import CameraCommandArbiter
+    from ai_service.client import AIServiceClient
+    from ai_service.process_manager import AIServiceProcessManager
+    from ai_service.protocol import CameraAction, CameraSnapshot
+
+    HAS_AI_VIRTUAL_PHOTOGRAPHER = True
+    AI_VIRTUAL_PHOTOGRAPHER_IMPORT_ERROR = ""
+except Exception as ai_import_exc:
+    CameraCommandArbiter = None  # type: ignore[assignment]
+    AIServiceClient = None  # type: ignore[assignment]
+    AIServiceProcessManager = None  # type: ignore[assignment]
+    CameraAction = None  # type: ignore[assignment]
+    CameraSnapshot = None  # type: ignore[assignment]
+    HAS_AI_VIRTUAL_PHOTOGRAPHER = False
+    AI_VIRTUAL_PHOTOGRAPHER_IMPORT_ERROR = f"{type(ai_import_exc).__name__}: {ai_import_exc}"
 
 
 # ============================================================================
@@ -1145,6 +1166,52 @@ class VRCPrismOSCController:
         self._recv_forward_vec = [0.0, 0.0, 50.0]
         self._recv_up_vec = [0.0, 1.0, 0.0]
 
+    def snapshot_state(self) -> PrismCameraState:
+        """Return a detached camera-state snapshot safe for worker threads."""
+        with self._lock:
+            return dataclasses.replace(self.state)
+
+    def snapshot_calibration(self) -> LensCalibrationConfig:
+        with self._lock:
+            return dataclasses.replace(self.calibration)
+
+    def build_ai_camera_snapshot(self) -> Optional[CameraSnapshot]:
+        if CameraSnapshot is None:
+            return None
+        state = self.snapshot_state()
+        return CameraSnapshot(
+            x=float(state.pos_x),
+            y=float(state.pos_y),
+            z=float(state.pos_z),
+            pitch_deg=float(state.pitch_deg),
+            yaw_deg=float(state.yaw_deg),
+            roll_deg=float(state.roll_deg),
+            zoom_radial=float(state.zoom_radial),
+            aperture_radial=float(state.aperture_radial),
+            exposure_radial=float(state.exposure_radial),
+            focus_x=float(state.focus_x),
+            focus_y=float(state.focus_y),
+            camera_type=self.camera_type.value,
+        )
+
+    def set_normalized_properties(
+        self,
+        zoom_radial: Optional[float] = None,
+        aperture_radial: Optional[float] = None,
+        exposure_radial: Optional[float] = None,
+        send_now: bool = True,
+    ) -> None:
+        """Update normalized lens values through one public, lock-safe entry point."""
+        with self._lock:
+            if zoom_radial is not None:
+                self.state.zoom_radial = clamp01(zoom_radial)
+            if aperture_radial is not None:
+                self.state.aperture_radial = clamp01(aperture_radial)
+            if exposure_radial is not None:
+                self.state.exposure_radial = clamp01(exposure_radial)
+        if send_now:
+            self.send_camera_properties(immediate=True)
+
     @property
     def current_focal_length_mm(self) -> float:
         with self._lock:
@@ -1891,12 +1958,21 @@ class Spout2FrameReceiver:
         self._hwnd: Optional[int] = None
         self._last_sender_scan_ts: float = 0.0
         self._grid_cache: Optional[Tuple[int, int, np.ndarray, np.ndarray]] = None
+        self._receive_lock = threading.RLock()
+        self._source_update_ts = 0.0
+        self._frame_generation = 0
 
         self._init_spout()
 
     def bind_window_handle(self, hwnd: int) -> None:
         self._hwnd = hwnd
         self._gl_ctx.ensure_current(hwnd)
+
+    def latest_frame_age_sec(self) -> float:
+        with self._receive_lock:
+            if self._source_update_ts <= 0.0:
+                return float("inf")
+            return max(0.0, time.monotonic() - self._source_update_ts)
 
     def _init_spout(self) -> None:
         if not HAS_SPOUTGL:
@@ -1940,12 +2016,13 @@ class Spout2FrameReceiver:
         return senders[0]
 
     def set_sender_name(self, sender_name: str) -> None:
-        self.sender_name = sender_name.strip()
-        self.connected_sender = ""
-        self._rgba_buf = None
-        self.is_receiving_live = False
-        self._last_sender_scan_ts = 0.0
-        self._init_spout()
+        with self._receive_lock:
+            self.sender_name = sender_name.strip()
+            self.connected_sender = ""
+            self._rgba_buf = None
+            self.is_receiving_live = False
+            self._last_sender_scan_ts = 0.0
+            self._init_spout()
 
     def receive_frame(
         self,
@@ -1953,6 +2030,24 @@ class Spout2FrameReceiver:
         aperture_f: float = 2.8,
         camera_pose: Tuple[float, float, float, float, float, float] = (0.0, 1.5, 2.0, 0.0, 180.0, 0.0),
         exposure_ev: float = 0.0,
+        copy_frame: bool = False,
+    ) -> np.ndarray:
+        with self._receive_lock:
+            return self._receive_frame_locked(
+                focal_mm=focal_mm,
+                aperture_f=aperture_f,
+                camera_pose=camera_pose,
+                exposure_ev=exposure_ev,
+                copy_frame=copy_frame,
+            )
+
+    def _receive_frame_locked(
+        self,
+        focal_mm: float = 50.0,
+        aperture_f: float = 2.8,
+        camera_pose: Tuple[float, float, float, float, float, float] = (0.0, 1.5, 2.0, 0.0, 180.0, 0.0),
+        exposure_ev: float = 0.0,
+        copy_frame: bool = False,
     ) -> np.ndarray:
         if self._spout is not None:
             try:
@@ -1981,7 +2076,8 @@ class Spout2FrameReceiver:
                 gl_rgba = getattr(SpoutGL.enums, "GL_RGBA", 0x1908)
                 ok = self._spout.receiveImage(memoryview(self._rgba_buf), gl_rgba, False, 0)
                 if ok:
-                    if self._spout.isUpdated():
+                    source_updated = bool(self._spout.isUpdated())
+                    if source_updated:
                         new_w = int(self._spout.getSenderWidth())
                         new_h = int(self._spout.getSenderHeight())
                         if new_w > 0 and new_h > 0 and (new_w != self.width or new_h != self.height):
@@ -1990,12 +2086,22 @@ class Spout2FrameReceiver:
                             self._spout.receiveImage(memoryview(self._rgba_buf), gl_rgba, False, 0)
 
                     if bool(np.any(self._rgba_buf[::16, ::16, :3])):
-                        rgb_view = self._rgba_buf[:, :, :3]
+                        if source_updated:
+                            self._source_update_ts = time.monotonic()
+                            self._frame_generation += 1
+                        rgb_source = self._rgba_buf[:, :, :3]
+                        rgb_view = (
+                            np.array(rgb_source, dtype=np.uint8, copy=True, order="C")
+                            if copy_frame
+                            else rgb_source
+                        )
                         self._last_valid_frame = rgb_view
                         self.is_receiving_live = True
                         return rgb_view
 
                 if self._last_valid_frame is not None and self.is_receiving_live:
+                    if copy_frame:
+                        return np.array(self._last_valid_frame, dtype=np.uint8, copy=True, order="C")
                     return self._last_valid_frame
             except Exception:
                 self.is_receiving_live = False
@@ -3027,6 +3133,40 @@ class AIAutoFramingController:
         self.filtered_count = 0
         self._lock = threading.Lock()
         self._timeline_lock = threading.Lock()
+        self._frame_lock = threading.Lock()
+        self._latest_frame: Optional[np.ndarray] = None
+        self._latest_frame_ts = 0.0
+
+    def submit_frame(self, frame_rgb: np.ndarray) -> bool:
+        """Publish a display-independent frame snapshot for the background scan."""
+        if not self.is_scanning:
+            return False
+        now = time.monotonic()
+        with self._frame_lock:
+            if now - self._latest_frame_ts < 0.10:
+                return False
+        small = frame_rgb
+        if small.shape[1] > 960:
+            target_h = max(1, int(round(small.shape[0] * 960.0 / small.shape[1])))
+            small = _fast_resize_rgb(small[:, :, :3], 960, target_h)
+        snapshot = np.array(small[:, :, :3], dtype=np.uint8, copy=True, order="C")
+        with self._frame_lock:
+            self._latest_frame = snapshot
+            self._latest_frame_ts = now
+        return True
+
+    def _latest_frame_after(
+        self,
+        since_ts: float,
+        timeout_sec: float,
+    ) -> Optional[np.ndarray]:
+        deadline = time.monotonic() + max(0.05, float(timeout_sec))
+        while time.monotonic() < deadline:
+            with self._frame_lock:
+                if self._latest_frame is not None and self._latest_frame_ts >= since_ts:
+                    return np.array(self._latest_frame, dtype=np.uint8, copy=True, order="C")
+            time.sleep(0.02)
+        return None
 
     def _timeline_accepts(self, shot: AICandidateShot) -> bool:
         return bool(self.record_each_second and shot.evaluation.total_score >= self.score_threshold)
@@ -3148,8 +3288,8 @@ class AIAutoFramingController:
             self.is_scanning = True
 
         try:
-            base_state = dataclasses.replace(self.osc_controller.state)
-            cal = dataclasses.replace(self.osc_controller.calibration)
+            base_state = self.osc_controller.snapshot_state()
+            cal = self.osc_controller.snapshot_calibration()
             steps = (
                 max(1, int(num_steps))
                 if num_steps is not None
@@ -3180,25 +3320,37 @@ class AIAutoFramingController:
                     roll_deg=croll,
                     send_now=False,
                 )
-                with self.osc_controller._lock:
-                    self.osc_controller.state.zoom_radial = clamp01(czoom)
-                    self.osc_controller.state.aperture_radial = clamp01(cap_rad)
+                self.osc_controller.set_normalized_properties(
+                    zoom_radial=czoom,
+                    aperture_radial=cap_rad,
+                    send_now=False,
+                )
                 self.osc_controller.send_all(immediate=True)
+                command_sent_at = time.monotonic()
 
                 if dwell > 0.0:
-                    time.sleep(dwell)
+                    target_time = command_sent_at + dwell
+                    remaining = target_time - time.monotonic()
+                    if remaining > 0.0:
+                        time.sleep(remaining)
 
                 focal_mm = self.osc_controller.current_focal_length_mm
                 aperture_f = self.osc_controller.current_aperture_f
                 exposure_ev = self.osc_controller.current_exposure_ev
                 pose_tuple = (cx, cy, cz, cpitch, cyaw, croll)
 
-                frame_rgb = self.spout_receiver.receive_frame(
-                    focal_mm=focal_mm,
-                    aperture_f=aperture_f,
-                    camera_pose=pose_tuple,
-                    exposure_ev=exposure_ev,
+                frame_rgb = self._latest_frame_after(
+                    since_ts=command_sent_at + max(0.0, dwell - 0.05),
+                    timeout_sec=max(0.5, min(2.0, dwell + 0.5)),
                 )
+                if frame_rgb is None:
+                    frame_rgb = self.spout_receiver.receive_frame(
+                        focal_mm=focal_mm,
+                        aperture_f=aperture_f,
+                        camera_pose=pose_tuple,
+                        exposure_ev=exposure_ev,
+                        copy_frame=True,
+                    )
                 eval_res = self.aesthetic_engine.evaluate_frame(frame_rgb)
                 elapsed_sec = time.perf_counter() - scan_started_at
 
@@ -3248,9 +3400,11 @@ class AIAutoFramingController:
                     roll_deg=best_shot.roll_deg,
                     send_now=False,
                 )
-                with self.osc_controller._lock:
-                    self.osc_controller.state.zoom_radial = clamp01(best_shot.zoom_radial)
-                    self.osc_controller.state.aperture_radial = clamp01(best_shot.aperture_radial)
+                self.osc_controller.set_normalized_properties(
+                    zoom_radial=best_shot.zoom_radial,
+                    aperture_radial=best_shot.aperture_radial,
+                    send_now=False,
+                )
                 u_best, v_best = best_shot.evaluation.subject_uv
                 self.osc_controller.set_focus_point_uv(u_best, v_best, send_now=False)
                 self.osc_controller.send_all(immediate=True)
@@ -4307,7 +4461,10 @@ def apply_obs_ttk_theme(
         status_bar.configure(style="StatusBar.TLabel")
 
 
-def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
+def launch_desktop_gui(
+    config_path: Optional[str | Path] = None,
+    smoke_test: bool = False,
+) -> None:
     """啟動 VRChatPrismStudioController (VRC PSC) 桌面應用程式。"""
     import tkinter as tk
     from tkinter import filedialog, font as tkfont, messagebox, simpledialog, ttk
@@ -4322,6 +4479,8 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
 
     root = tk.Tk()
     root.title(f"VRChatPrismStudioController (VRC PSC) - {startup_palette.name}")
+    if smoke_test:
+        root.withdraw()
     try:
         root.geometry(cfg_data.window_geometry or "1120x820")
     except tk.TclError:
@@ -4382,6 +4541,11 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
     osc_ctrl.state.pitch_deg = clamp(float(cfg_data.pitch_deg), -89.9, 89.9)
     osc_ctrl.state.yaw_deg = wrap_angle_180(float(cfg_data.yaw_deg))
     osc_ctrl.state.roll_deg = wrap_angle_180(float(cfg_data.roll_deg))
+    ai_command_arbiter = CameraCommandArbiter(osc_ctrl) if CameraCommandArbiter is not None else None
+
+    def _note_manual_camera_input() -> None:
+        if ai_command_arbiter is not None:
+            ai_command_arbiter.note_manual_input()
 
     api_client = VRChatAPIClient(config_manager=cfg_manager)
     world_tracker = VRChatLogWorldTracker(
@@ -4612,6 +4776,12 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
     ai_timeline_records: List[AICandidateShot] = []
     ai_button_text_var = tk.StringVar(value=f"AI取景拍攝 ({initial_ai_duration} 秒 + 快門)")
     ai_framer.duration_sec = float(initial_ai_duration)
+    ai_virtual_mode_var = tk.StringVar(value="Manual")
+    ai_virtual_status_var = tk.StringVar(
+        value="AI Virtual Photographer 未連線；目前採用手動相機控制"
+    )
+    ai_virtual_feedback_var = tk.StringVar(value="尚無 AI 觀測或相機建議")
+    ai_virtual_connect_button_var = tk.StringVar(value="啟動/連線 AI 服務")
 
     save_timer_id: List[Optional[str]] = [None]
 
@@ -4942,12 +5112,14 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
     vl2_res_combo.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=2)
 
     def _on_cam_type_change(*_: Any) -> None:
+        _note_manual_camera_input()
         osc_ctrl.camera_type = ClientCameraType(cam_type_var.get())
         osc_ctrl.send_all(immediate=True)
         _sync_and_save_config()
         status_var.set(f"已切換相機模組 (照片 IFD0 Model): {osc_ctrl.camera_type.value}")
 
     def _on_vl2_res_change(*_: Any) -> None:
+        _note_manual_camera_input()
         resolved = osc_ctrl.set_vl2_resolution(vl2_res_var.get(), send_now=True)
         _sync_and_save_config()
         status_var.set(
@@ -4958,17 +5130,20 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
     vl2_res_combo.bind("<<ComboboxSelected>>", _on_vl2_res_change)
 
     def _on_zoom_slider(val: str) -> None:
+        _note_manual_camera_input()
         osc_ctrl.state.zoom_radial = clamp01(float(val))
         focal_label_var.set(f"{osc_ctrl.current_focal_length_mm:.1f} mm")
         osc_ctrl.send_camera_properties(immediate=True)
         _sync_and_save_config()
 
     def _on_ap_slider(val: str) -> None:
+        _note_manual_camera_input()
         f_num = osc_ctrl.set_aperture_slider_pos(float(val), send_now=True)
         ap_label_var.set(f"f/{f_num:.2f}")
         _sync_and_save_config()
 
     def _on_exp_slider(val: str) -> None:
+        _note_manual_camera_input()
         osc_ctrl.state.exposure_radial = clamp01(float(val))
         exp_label_var.set(f"{osc_ctrl.current_exposure_ev:+.2f} EV")
         osc_ctrl.send_camera_properties(immediate=True)
@@ -5003,6 +5178,7 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
     focus_mode_combo.grid(row=5, column=1, columnspan=2, sticky="ew", padx=4, pady=2)
 
     def _on_focus_slider(val: str) -> None:
+        _note_manual_camera_input()
         if osc_ctrl.state.focus_mode != FocusMode.MANUAL_FOCUS:
             return
         osc_ctrl.set_focus_radial(float(val), send_now=True)
@@ -5015,6 +5191,7 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
     ttk.Label(dock_lens, textvariable=focus_label_var, width=10, anchor="e").grid(row=6, column=2, sticky="e", padx=4)
 
     def _update_focus_slider_state(*_: Any) -> None:
+        _note_manual_camera_input()
         mode = FocusMode(focus_mode_var.get())
         osc_ctrl.set_focus_mode(mode, send_now=True)
         if mode == FocusMode.MANUAL_FOCUS:
@@ -5054,6 +5231,7 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
     )
 
     def _on_reset_camera_pose() -> None:
+        _note_manual_camera_input()
         px, py, pz, pitch, yaw, roll = osc_ctrl.reset_camera_pose(send_now=True)
         pose_label_var.set(
             f"座標: ({px:+.2f}, {py:+.2f}, {pz:+.2f})m | 角度: ({pitch:+.0f}°, {yaw:+.0f}°, {roll:+.0f}°)"
@@ -5333,11 +5511,226 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
         except tk.TclError:
             pass
 
+    # ---- AI Virtual Photographer sidecar, control lease and safety loop ----
+    ai_service_url = os.environ.get("VRC_PSC_AI_WS_URL", "ws://127.0.0.1:8765")
+    try:
+        ai_service_port = int(urllib.parse.urlparse(ai_service_url).port or 8765)
+    except (TypeError, ValueError):
+        ai_service_port = 8765
+    ai_service_process = (
+        AIServiceProcessManager(port=ai_service_port)
+        if AIServiceProcessManager is not None
+        else None
+    )
+    ai_virtual_client_slot: List[Optional[AIServiceClient]] = [None]
+    ai_virtual_last_observation: List[Dict[str, Any]] = [{}]
+    ai_virtual_apply_button: List[Any] = [None]
+
+    def _set_ai_virtual_feedback(text: str) -> None:
+        ai_virtual_feedback_var.set(text[:240])
+
+    def _handle_arbiter_event(event: Any) -> None:
+        def _apply_event() -> None:
+            event_type = str(getattr(event, "event_type", ""))
+            if event_type == "manual_preempt":
+                ai_virtual_mode_var.set("Manual")
+                client = ai_virtual_client_slot[0]
+                if client is not None:
+                    client.set_mode("manual")
+                _set_ai_virtual_feedback("手動輸入已接管相機；AI 控制權已釋放")
+            elif event_type == "emergency_stop":
+                ai_virtual_mode_var.set("Manual")
+                client = ai_virtual_client_slot[0]
+                if client is not None:
+                    client.set_mode("manual")
+                _set_ai_virtual_feedback("AI 安全停止；相機控制已交還手動模式")
+            elif event_type == "suggestion_ready":
+                _set_ai_virtual_feedback(
+                    f"AI 建議待確認：{getattr(event, 'message', '相機建議')}"
+                )
+            elif event_type == "command_applied":
+                _set_ai_virtual_feedback(
+                    f"AI 已套用相機動作：{getattr(event, 'message', '')}"
+                )
+            button = ai_virtual_apply_button[0]
+            if button is not None:
+                try:
+                    pending = (
+                        ai_command_arbiter is not None
+                        and ai_command_arbiter.pending_action is not None
+                    )
+                    button.configure(state="normal" if pending else "disabled")
+                except tk.TclError:
+                    pass
+
+        try:
+            root.after(0, _apply_event)
+        except Exception:
+            pass
+
+    if ai_command_arbiter is not None:
+        ai_command_arbiter.on_event = _handle_arbiter_event
+
+    def _process_ai_service_message(message: Dict[str, Any]) -> None:
+        message_type = str(message.get("type") or "")
+        payload = message.get("payload")
+        payload = payload if isinstance(payload, dict) else {}
+        if message_type == "hello_ack":
+            capabilities = payload.get("capabilities") or {}
+            backends = capabilities.get("backends") or {}
+            ready = sum(
+                1
+                for status in backends.values()
+                if isinstance(status, dict) and status.get("ready")
+            )
+            ai_virtual_status_var.set(
+                f"AI 服務已連線 | protocol {payload.get('protocol_version', '?')} | "
+                f"ready backend: {ready}"
+            )
+        elif message_type == "observation":
+            ai_virtual_last_observation[0] = payload
+            faces = payload.get("faces") or []
+            score = float(payload.get("aesthetic_score") or 1.0)
+            latency = float(payload.get("latency_ms") or 0.0)
+            tags = ", ".join(str(v) for v in (payload.get("scene_tags") or [])[:3])
+            ai_virtual_status_var.set(
+                f"AI 觀測 | faces={len(faces)} | score={score:.2f}/10 | "
+                f"latency={latency:.0f}ms" + (f" | {tags}" if tags else "")
+            )
+            if payload.get("warnings"):
+                _set_ai_virtual_feedback(str((payload.get("warnings") or [""])[0]))
+        elif message_type == "camera_action":
+            if CameraAction is None or ai_command_arbiter is None:
+                return
+            action = CameraAction.from_dict(payload.get("action"))
+            if action is not None:
+                ai_command_arbiter.propose(action)
+        elif message_type == "error":
+            error_text = str(payload.get("error") or "unknown AI service error")
+            ai_virtual_status_var.set(f"AI 服務錯誤：{error_text[:180]}")
+        elif message_type == "event":
+            event_name = str(payload.get("event") or "")
+            if event_name == "mode_changed":
+                ai_virtual_feedback_var.set(f"AI service mode: {payload.get('mode', 'manual')}")
+
+    def _on_ai_service_message(message: Dict[str, Any]) -> None:
+        try:
+            root.after(0, lambda msg=message: _process_ai_service_message(msg))
+        except Exception:
+            pass
+
+    def _on_ai_service_status(message: str, connected: bool) -> None:
+        def _apply_status() -> None:
+            ai_virtual_status_var.set(
+                ("AI 服務已連線 | " if connected else "AI 服務離線 | ") + message
+            )
+            if connected:
+                client = ai_virtual_client_slot[0]
+                if client is not None:
+                    client.set_mode(ai_virtual_mode_var.get().lower())
+            else:
+                if ai_command_arbiter is not None and ai_command_arbiter.mode != "manual":
+                    ai_command_arbiter.set_mode("manual")
+                    ai_virtual_mode_var.set("Manual")
+
+        try:
+            root.after(0, _apply_status)
+        except Exception:
+            pass
+
+    def _get_ai_virtual_client() -> Optional[AIServiceClient]:
+        if not HAS_AI_VIRTUAL_PHOTOGRAPHER or AIServiceClient is None:
+            return None
+        client = ai_virtual_client_slot[0]
+        if client is None:
+            client = AIServiceClient(
+                url=ai_service_url,
+                on_message=_on_ai_service_message,
+                on_status=_on_ai_service_status,
+            )
+            ai_virtual_client_slot[0] = client
+        return client
+
+    def _toggle_ai_virtual_service() -> None:
+        if not HAS_AI_VIRTUAL_PHOTOGRAPHER:
+            ai_virtual_status_var.set(
+                f"AI 模組不可用：{AI_VIRTUAL_PHOTOGRAPHER_IMPORT_ERROR}"
+            )
+            return
+        client = _get_ai_virtual_client()
+        if client is None:
+            return
+        if client.is_running:
+            client.stop()
+            if ai_service_process is not None:
+                ai_service_process.stop()
+            if ai_command_arbiter is not None:
+                ai_command_arbiter.set_mode("manual")
+            ai_virtual_mode_var.set("Manual")
+            ai_virtual_connect_button_var.set("啟動/連線 AI 服務")
+            ai_virtual_status_var.set("AI 服務已停止；手動相機控制保持可用")
+            return
+        manager_error = ""
+        if ai_service_process is not None and not ai_service_process.is_running:
+            ai_service_process.start()
+            manager_error = ai_service_process.last_error
+        client.start()
+        ai_virtual_connect_button_var.set("停止 AI 服務")
+        ai_virtual_status_var.set(
+            "正在連線 AI 服務..."
+            + (f" | sidecar start: {manager_error}" if manager_error else "")
+        )
+
+    def _on_ai_virtual_mode_change(*_: Any) -> None:
+        if ai_command_arbiter is None:
+            return
+        selected = ai_virtual_mode_var.get().strip().lower()
+        client = ai_virtual_client_slot[0]
+        if selected != "manual" and (client is None or not client.is_connected):
+            ai_virtual_mode_var.set("Manual")
+            ai_command_arbiter.set_mode("manual")
+            ai_virtual_status_var.set("請先啟動並連線 AI 服務，才能進入 Assist 或 Auto")
+            return
+        try:
+            ai_command_arbiter.set_mode(selected)
+        except ValueError:
+            ai_virtual_mode_var.set("Manual")
+            return
+        if client is not None:
+            client.set_mode(selected)
+        ai_virtual_status_var.set(f"AI camera mode: {selected}")
+
+    def _apply_ai_virtual_suggestion() -> None:
+        if ai_command_arbiter is None or not ai_command_arbiter.confirm_pending():
+            _set_ai_virtual_feedback("目前沒有可套用的 AI 相機建議")
+
+    def _emergency_stop_ai_virtual() -> None:
+        if ai_command_arbiter is not None:
+            ai_command_arbiter.emergency_stop()
+        ai_virtual_mode_var.set("Manual")
+        client = ai_virtual_client_slot[0]
+        if client is not None:
+            client.set_mode("manual")
+
+    def _rate_ai_virtual_last(rating: str) -> None:
+        observation = ai_virtual_last_observation[0]
+        frame_id = int(observation.get("frame_id") or 0)
+        client = ai_virtual_client_slot[0]
+        if frame_id <= 0 or client is None or not client.is_connected:
+            _set_ai_virtual_feedback("尚無可標註的 AI 觀測幀")
+            return
+        client.send_event("preference", frame_id=frame_id, rating=rating)
+        _set_ai_virtual_feedback(
+            f"已記錄偏好標註：{'喜歡' if rating == 'positive' else '不喜歡'} "
+            f"(frame {frame_id})"
+        )
+
     def _start_ai_auto_framing() -> None:
         if ai_framer.is_scanning:
             status_var.set("AI取景拍攝正在進行中，請稍候...")
             return
 
+        _note_manual_camera_input()
         _on_ai_duration_change()
         ai_framer.record_each_second = bool(ai_record_var.get())
         ai_framer.score_threshold = clamp(float(ai_threshold_var.get()), 1.0, 10.0)
@@ -5422,6 +5815,76 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
         command=_start_ai_auto_framing,
     )
     ai_btn.grid(row=5, column=0, columnspan=3, sticky="ew", padx=4, pady=(4, 2))
+
+    ai_virtual_shell = ttk.LabelFrame(dock_meta, text="AI Virtual Photographer")
+    ai_virtual_shell.grid(row=6, column=0, columnspan=3, sticky="ew", padx=2, pady=(4, 2))
+    ai_virtual_shell.columnconfigure(0, weight=1)
+
+    ttk.Label(
+        ai_virtual_shell,
+        textvariable=ai_virtual_status_var,
+        wraplength=560,
+        style="Secondary.TLabel",
+        anchor="w",
+    ).grid(row=0, column=0, columnspan=3, sticky="ew", padx=4, pady=(3, 2))
+    ttk.Label(
+        ai_virtual_shell,
+        textvariable=ai_virtual_feedback_var,
+        wraplength=560,
+        style="Secondary.TLabel",
+        anchor="w",
+    ).grid(row=1, column=0, columnspan=3, sticky="ew", padx=4, pady=(0, 3))
+
+    ai_virtual_mode_combo = ttk.Combobox(
+        ai_virtual_shell,
+        textvariable=ai_virtual_mode_var,
+        values=["Manual", "Assist", "Auto"],
+        state="readonly",
+        width=10,
+    )
+    ai_virtual_mode_combo.grid(row=2, column=0, sticky="w", padx=4, pady=2)
+    ai_virtual_mode_combo.bind("<<ComboboxSelected>>", _on_ai_virtual_mode_change)
+
+    ttk.Button(
+        ai_virtual_shell,
+        textvariable=ai_virtual_connect_button_var,
+        command=_toggle_ai_virtual_service,
+        width=19,
+    ).grid(row=2, column=1, sticky="ew", padx=2, pady=2)
+
+    ai_virtual_apply_button[0] = ttk.Button(
+        ai_virtual_shell,
+        text="套用 AI 建議",
+        command=_apply_ai_virtual_suggestion,
+        state="disabled",
+        width=13,
+    )
+    ai_virtual_apply_button[0].grid(row=2, column=2, sticky="e", padx=4, pady=2)
+
+    ttk.Button(
+        ai_virtual_shell,
+        text="喜歡此幀",
+        command=lambda: _rate_ai_virtual_last("positive"),
+    ).grid(row=3, column=0, sticky="ew", padx=4, pady=2)
+    ttk.Button(
+        ai_virtual_shell,
+        text="不喜歡此幀",
+        command=lambda: _rate_ai_virtual_last("negative"),
+    ).grid(row=3, column=1, columnspan=2, sticky="ew", padx=2, pady=2)
+
+    ttk.Button(
+        ai_virtual_shell,
+        text="停止並交還手動控制",
+        command=_emergency_stop_ai_virtual,
+    ).grid(row=4, column=0, columnspan=3, sticky="ew", padx=4, pady=(2, 4))
+
+    if not HAS_AI_VIRTUAL_PHOTOGRAPHER:
+        ai_virtual_mode_combo.configure(state="disabled")
+        ai_virtual_apply_button[0].configure(state="disabled")
+        ai_virtual_status_var.set(
+            f"AI 模組不可用：{AI_VIRTUAL_PHOTOGRAPHER_IMPORT_ERROR}"
+        )
+
     dock_meta.columnconfigure(1, weight=1)
 
     for v in (
@@ -5475,6 +5938,7 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
         pressed_keys.discard(ks)
 
     def _on_lmb_click_focus(event: tk.Event) -> None:  # type: ignore[type-arg]
+        _note_manual_camera_input()
         video_label.focus_set()
         if osc_ctrl.state.focus_mode not in (FocusMode.POINT_AF, FocusMode.MANUAL_FOCUS):
             status_var.set(
@@ -5520,6 +5984,7 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
         steps = _extract_wheel_steps(event)
         if abs(steps) <= 1e-6:
             return None
+        _note_manual_camera_input()
 
         if _is_ctrl_pressed(event):
             new_sens = osc_ctrl.apply_ctrl_wheel_sensitivity(steps)
@@ -5538,6 +6003,7 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
         return None
 
     def _on_rmb_press(event: tk.Event) -> None:  # type: ignore[type-arg]
+        _note_manual_camera_input()
         video_label.focus_set()
         rmb_State["active"] = True
         rmb_State["last_x"] = event.x_root
@@ -5656,6 +6122,25 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
                     osc_ctrl.state.roll_deg,
                 )
                 raw_frame = spout_receiver.receive_frame(focal_mm, aperture_f, pose, exposure_ev=exposure_ev)
+                if ai_framer.is_scanning:
+                    try:
+                        ai_framer.submit_frame(raw_frame)
+                    except Exception:
+                        pass
+                ai_virtual_client = ai_virtual_client_slot[0]
+                if (
+                    ai_virtual_client is not None
+                    and ai_virtual_client.is_connected
+                    and spout_receiver.is_receiving_live
+                    and spout_receiver.latest_frame_age_sec() <= 0.50
+                ):
+                    camera_snapshot = osc_ctrl.build_ai_camera_snapshot()
+                    if camera_snapshot is not None:
+                        ai_virtual_client.publish_frame(
+                            raw_frame,
+                            camera_snapshot,
+                            sender=spout_receiver.connected_sender or spout_receiver.sender_name,
+                        )
                 if seq % 45 == 0 and spout_receiver._spout is not None and not spout_receiver.is_receiving_live:
                     try:
                         detected_senders_cache[:] = spout_receiver.list_available_senders()
@@ -5706,6 +6191,7 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
         last_tick[0] = t_frame_start
 
         if pressed_keys and not _is_typing_in_entry() and not ai_framer.is_scanning:
+            _note_manual_camera_input()
             osc_ctrl.apply_keyboard_controls(pressed_keys, dt, send_now=True)
 
         if _is_user_dragging_window(t_frame_start):
@@ -5770,6 +6256,14 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
         osc_ctrl.stop()
         if video_worker_thread.is_alive():
             video_worker_thread.join(timeout=0.5)
+        client = ai_virtual_client_slot[0]
+        if client is not None:
+            try:
+                client.close()
+            except Exception:
+                pass
+        if ai_service_process is not None:
+            ai_service_process.stop()
         spout_receiver.close()
         root.destroy()
 
@@ -5789,6 +6283,18 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
 
     root.protocol("WM_DELETE_WINDOW", _on_close)
     root.after(50, _pin_docks_to_bottom_initial)
+    if smoke_test:
+        smoke_ai_enabled = os.environ.get("VRC_PSC_SMOKE_AI", "").strip().lower() in {
+            "1",
+            "true",
+            "yes",
+            "on",
+        }
+        if smoke_ai_enabled:
+            root.after(100, _toggle_ai_virtual_service)
+            root.after(3000, _on_close)
+        else:
+            root.after(1200, _on_close)
     _update_frame()
     root.mainloop()
 
@@ -5807,5 +6313,13 @@ if __name__ == "__main__":
             f"Exposure(0.0={cal.radial_to_exposure_ev(0.0):+.1f}EV, 0.5={cal.radial_to_exposure_ev(0.5):+.1f}EV, 1.0={cal.radial_to_exposure_ev(1.0):+.1f}EV), "
             f"AIModel={eng.model_display_name}"
         )
+    elif "--gui-smoke-test" in sys.argv:
+        import tempfile
+
+        with tempfile.TemporaryDirectory(prefix="vrc-psc-smoke-") as temp_dir:
+            launch_desktop_gui(
+                config_path=Path(temp_dir) / "config.json",
+                smoke_test=True,
+            )
     else:
         launch_desktop_gui()
