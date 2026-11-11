@@ -3,31 +3,23 @@
 """
 VRChatPrismStudioController (VRC PSC)
 =====================================
-獨立運行的桌面端 VRChat 攝影控制與監看中心，完整相容並可替代 VRCPrismStudio Unity 專案：
-  - OBS Studio 官方主題配色 (OBS Yami Dark / OBS Light) 與系統深色模式自動偵測：
-    * 內建跨平台系統深淺色自動偵測 (`detect_system_dark_mode`)：支援 Windows 登錄檔 (`AppsUseLightTheme`)、macOS (`AppleInterfaceStyle`) 與 Linux (`gsettings` / `GTK_THEME`)，並支援 Windows DWM 原生深色標題列。
-    * 自動依據系統深色/淺色狀態切換為 **OBS Yami 深色主題** (`#1d1f26` 視窗底色、`#272a33` Dock 面板、`#3c404d` 控制項、`#284cb8` OBS 標誌性海軍藍強調色) 或 **OBS Light 淺色主題** (`#e4e6ec` 視窗底色、`#f2f4f8` Dock 面板、`#dfe3ec` 控制項)，亦可在介面隨時手動切換並自動記憶於 `config.json`。
-  - UTF-8 中文字型 OSD 渲染與不重疊排版：
-    * 自動載入系統 UTF-8 / CJK TrueType 字型 (Windows 微軟正黑體 `msjh.ttc` / 雅黑 `msyh.ttc`、Linux `NotoSansCJK`、macOS `PingFang`)，
-      徹底解決上方監看畫面 OSD 狀態列中文亂碼 (`□`) 與字體擠壓重疊問題。
-  - 滑鼠左鍵點擊對焦 (Point AF / Manual Focus) 與監看畫面對焦方框顯示：
-    * 當處於手動指定對焦模式 (`Point AF` 或 `Manual Focus`) 時，用滑鼠左鍵點擊上方監看畫面 (無論點在 0° 橫向視窗或 90° 直向視窗)，
-      立即將點擊座標轉換為 `[-1.0, 1.0]` 的 `(ps_fx, ps_fy)` 與 `VirtualLens2_TouchOverrideX/Y` 發送至 VRChat，
-      並在監看畫面上留下清晰的相機對焦方框 (AF Focus Box)；若切換為 `Face Detection` 或 `Selfie AF` 則自動隱藏對焦方框。
-  - 鏡頭光學控制與對焦/曝光系統：
-    * 光圈反向線性插值：`0% (0.0)` 對應最大 f-stop (`max_aperture_f`，小光圈)，`100% (1.0)` 對應最小 f-stop (`min_aperture_f`，大光圈)。
-    * 曝光補償 (Exposure EV) 控制：以 `50% (0.5)` 為基準 `0.0 EV`、`0% (0.0)` 為 `-3.0 EV`、`100% (1.0)` 為 `+3.0 EV`，
-      透過 OSC 即時同步並自動寫入照片 EXIF (`0x9204 ExposureBiasValue`) 與 XMP 標籤。
-    * 對焦模式 (Focus Modes) 控制：支援 `Point AF`、`Face Detection`、`Selfie AF`、`Manual Focus` 四種模式；
-      當且僅當選擇 `Manual Focus` 時自動激活下方的 `Focus` 對焦控制條。
-    * VirtualLens2 內部解析度 (`VirtualLens2_Resolution`) 控制：支援透過 OSC `/avatar/parameters/VirtualLens2_Resolution`
-      直接切換 `0: FHD (1080p)`、`1: QHD (1440p)`、`2: 4K (2160p)`、`3: 8K (4320p)` 四種解析度並雙向同步。
-  - 一鍵重置相機位置與角度 (`reset_camera_pose`)：
-    * 控制中心新增「重置相機位置 (Home)」按鈕與即時座標/角度顯示，點擊 (或按 `Home` 鍵) 即可將相機 3D 座標 (`ps_x`, `ps_y`, `ps_z`) 與旋轉角度 (`Pitch`, `Yaw`, `Roll`) 歸零重置並透過 OSC 立即同步至 VRChat。
-  - 相機規格 IFD0 / EXIF / XMP 照片 Metadata 寫入、VRChat API 世界資訊同步與 `config.json` 自動持久化。
+獨立運行的桌面端 VRChat 攝影控制、Spout2 雙視角監看與 AI 美學自動取景中心，完整相容並可替代 VRCPrismStudio Unity 專案：
+  - 啟動時單次偵測系統深色模式 / 淺色模式並套用配色。
+  - 跨平台 UTF-8 / CJK 字形真實性驗證 (`font_supports_cjk` & `char_has_glyph`) 與分層隔離 OSD 渲染，徹底消除 `□` 正方框與文字重疊。
+  - 滑鼠左鍵點擊對焦 (`Point AF` / `Manual Focus`) 與監看畫面對焦方框顯示。
+  - 鏡頭光學對數(指數)曲線與對焦/曝光/靈敏度系統：
+    * 焦距 (`12 ~ 300 mm`) 與光圈 (`f/1.2 ~ f/22`) 採用與遊戲內一致的對數(指數)插值曲線 (`log_lerp`)；UI 光圈滑條越靠前光圈值越少。
+    * 曝光補償 (Exposure EV) 控制：範圍 `-3.0 EV` ~ `+3.0 EV` (`50%` 為 `0.0 EV`)，自動寫入照片 EXIF (`0x9204 ExposureBiasValue`)。
+    * 對焦模式 (`Point AF`、`Face Detection`、`Selfie AF`、`Manual Focus`) 與 VirtualLens2 解析度 (`1080p` / `1440p` / `4K` / `8K`) 控制。
+    * 運鏡靈敏度控制條 (`0.05x ~ 3.00x`) 與全視窗任意位置 `Ctrl + 滾輪` 快捷增減靈敏度。
+  - AI 取景拍攝 (`AestheticPredictorEngine` + `AIAutoFramingController`)：
+    * 自動讀取同目錄 `model/` 資料夾下的輕量級美學評分模型 (支援 `NIMA` / `Aesthetic-Predictor` 的 `.onnx`、`.pt`、`.pth` 權重，優先使用 `onnxruntime` 或 OpenCV `cv2.dnn`，並內建多維度視覺美學評估備援)。
+    * 按下「AI取景拍攝」時，自動在主體周圍環繞旋轉移動鏡頭約 1~2 秒，同步搜尋最佳美學角度、構圖位置與焦距，鎖定最高分畫面後自動對焦並觸發快門拍照。
+  - 背景獨立擷取執行緒 (`_video_worker_loop`)、Windows 10/11 EcoQoS 背景防凍結機制、PyInstaller `--onefile` 同目錄 `config.json` 自動建立、VRChat API 世界同步與 IFD0 / EXIF / XMP 寫入。
 
 依賴套件安裝：
   pip install numpy opencv-python Pillow SpoutGL
+  (可選安裝 onnxruntime 以加速 model/ 資料夾下的 ONNX 美學模型推論)
 """
 
 from __future__ import annotations
@@ -58,12 +50,6 @@ import urllib.request
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, PngImagePlugin
 
-try:
-    import cv2
-    HAS_CV2 = True
-except ImportError:
-    HAS_CV2 = False
-
 # 保護 PyInstaller --noconsole 模式下 sys.stdout / sys.stderr 為 None 的情況
 if sys.stdout is None:
     try:
@@ -77,21 +63,34 @@ if sys.stderr is None:
         pass
 
 try:
+    import cv2
+    HAS_CV2 = True
+except ImportError:
+    HAS_CV2 = False
+
+try:
     import SpoutGL  # type: ignore
     HAS_SPOUTGL = True
 except ImportError:
     HAS_SPOUTGL = False
 
+try:
+    import onnxruntime as ort  # type: ignore
+    HAS_ORT = True
+except ImportError:
+    HAS_ORT = False
+
 
 # ============================================================================
-# 0. 跨平台 UTF-8 / CJK 字形真實性驗證載入器與多字型回退渲染引擎 (徹底消除 □ 正方框)
+# 0. 跨平台 UTF-8 / CJK 字形真實性驗證載入器與無重疊渲染引擎
 # ============================================================================
 
 _FONT_CACHE: Dict[int, ImageFont.FreeTypeFont | ImageFont.ImageFont] = {}
 _FONT_CHAIN_CACHE: Dict[int, List[ImageFont.FreeTypeFont]] = {}
 _DISCOVERED_CJK_PATHS: Optional[List[str]] = None
+_CHAR_GLYPH_CACHE: Dict[Tuple[int, str], bool] = {}
+_NOTDEF_MASKS_CACHE: Dict[int, Tuple[bytes, ...]] = {}
 
-# 優先順序：繁體中文 -> 簡體中文 -> 日韓漢字/泛 CJK 字型 (絕不將純英文 segoeui.ttf 排在前面)
 _WIN_CJK_FONT_FILENAMES: Tuple[str, ...] = (
     "msjh.ttc",      # 微軟正黑體 (Microsoft JhengHei)
     "msjhbd.ttc",    # 微軟正黑體 Bold
@@ -113,7 +112,6 @@ _WIN_CJK_FONT_FILENAMES: Tuple[str, ...] = (
 )
 
 _POSIX_CJK_FONT_PATHS: Tuple[str, ...] = (
-    # Linux Noto CJK / 文泉驛 / Droid Fallback
     "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
     "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
     "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
@@ -123,7 +121,6 @@ _POSIX_CJK_FONT_PATHS: Tuple[str, ...] = (
     "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf",
     "/usr/share/fonts/truetype/arphic/uming.ttc",
     "/usr/share/fonts/truetype/arphic/ukai.ttc",
-    # macOS 繁簡日韓系統字型
     "/System/Library/Fonts/PingFang.ttc",
     "/System/Library/Fonts/STHeiti Medium.ttc",
     "/System/Library/Fonts/STHeiti Light.ttc",
@@ -131,18 +128,9 @@ _POSIX_CJK_FONT_PATHS: Tuple[str, ...] = (
     "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
 )
 
-# 監看畫面 OSD 必備字元集，用於驗證字型是否具備真實字形而非 .notdef 正方框 (□)
-_OSD_REQUIRED_CJK_SAMPLE = "橫向直向視角焦距光圈曝光對焦世界座標角度操作設定重置位置"
-
-
-_CHAR_GLYPH_CACHE: Dict[Tuple[int, str], bool] = {}
-_NOTDEF_MASKS_CACHE: Dict[int, Tuple[bytes, ...]] = {}
-
 
 def char_has_glyph(font: ImageFont.FreeTypeFont | ImageFont.ImageFont, ch: str) -> bool:
-    """
-    檢查字型 `font` 是否具備字元 `ch` 的真實字形，而非回退為 `.notdef` 正方框 (`□`)，並快取結果達到 O(1) 查詢。
-    """
+    """檢查字型 `font` 是否具備字元 `ch` 的真實字形，而非回退為 `.notdef` 正方框 (`□`)，並快取結果達到 O(1) 查詢。"""
     if not ch or ch.isspace():
         return True
     fid = id(font)
@@ -174,26 +162,20 @@ def font_supports_cjk(
     font: ImageFont.FreeTypeFont | ImageFont.ImageFont,
     sample_chars: str = "視角焦距光圈對焦橫直",
 ) -> bool:
-    """
-    嚴格檢查字型是否真正支援繁體/簡體中文字形 (防止載入 `segoeui.ttf` 或 `DejaVuSans.ttf` 等僅有英文字形的字型導致中文顯示為 `□`)。
-    """
+    """嚴格檢查字型是否真正支援繁體/簡體中文字形 (防止載入 `segoeui.ttf` 或 `DejaVuSans.ttf` 等無中文字形的字型)。"""
     try:
         masks: List[bytes] = []
         for ch in sample_chars:
             if not char_has_glyph(font, ch):
                 return False
             masks.append(bytes(font.getmask(ch)))
-        # 確保不同中文字渲染出的點陣彼此不同 (非同一個替代方框)
         return len(set(masks)) >= min(3, len(sample_chars))
     except Exception:
         return False
 
 
 def _discover_cjk_font_paths(extra_dirs: Optional[List[str | Path]] = None) -> List[str]:
-    """
-    跨平台探索系統中所有可用的 CJK 字型檔案路徑 (支援 Windows `C:\Windows\Fonts`、
-    使用者字型目錄 `%LOCALAPPDATA%\Microsoft\Windows\Fonts`、Windows 登錄檔以及 Linux/macOS 字型目錄)。
-    """
+    """跨平台探索系統中所有可用的 CJK 字型檔案路徑。"""
     candidates: List[str] = []
     seen: Set[str] = set()
 
@@ -221,23 +203,20 @@ def _discover_cjk_font_paths(extra_dirs: Optional[List[str | Path]] = None) -> L
 
     font_dirs.append(Path.home() / "AppData" / "Local" / "Microsoft" / "Windows" / "Fonts")
 
-    # 1. 按優先順序檢查 Windows CJK 字型檔名 (不反轉順序，確保 msjh.ttc / msyh.ttc 排最前)
     for fdir in font_dirs:
         for fname in _WIN_CJK_FONT_FILENAMES:
             _add_path(fdir / fname)
 
-    # 2. 檢查 Windows 標準路徑與 Linux / macOS 路徑
     for fname in _WIN_CJK_FONT_FILENAMES:
         _add_path(Path(r"C:\Windows\Fonts") / fname)
     for posix_p in _POSIX_CJK_FONT_PATHS:
         _add_path(posix_p)
 
-    # 3. 從 Windows 登錄檔尋找包含 JhengHei / YaHei / MingLiU / SimSun / Gothic / CJK / Noto 的字型
     if sys.platform == "win32":
         try:
             import winreg  # type: ignore
             reg_keywords = (
-                "jhenghei", "正黑", "yahei", "雅黑", "雅黑", "mingliu", "細明",
+                "jhenghei", "正黑", "yahei", "雅黑", "mingliu", "細明",
                 "simsun", "宋", "simhei", "黑體", "kaiu", "標楷", "dengxian",
                 "yugoth", "meiryo", "msgothic", "malgun", "noto", "cjk", "unicode",
             )
@@ -263,7 +242,6 @@ def _discover_cjk_font_paths(extra_dirs: Optional[List[str | Path]] = None) -> L
         except Exception:
             pass
 
-    # 4. 掃描字型資料夾中的 .ttc 字型集合 (Windows/Linux 的中日韓系統字型幾乎皆為 .ttc)
     for fdir in font_dirs:
         if fdir.is_dir():
             try:
@@ -279,9 +257,7 @@ def get_utf8_font_chain(
     size: int = 13,
     extra_dirs: Optional[List[str | Path]] = None,
 ) -> List[ImageFont.FreeTypeFont]:
-    """
-    取得指定像素大小、且通過 `font_supports_cjk()` 驗證的 CJK TrueType 字型鏈 (用於主字型與罕見字回退)。
-    """
+    """取得指定像素大小、且通過 `font_supports_cjk()` 驗證的 CJK TrueType 字型鏈。"""
     global _DISCOVERED_CJK_PATHS
     sz = max(9, int(size))
     if extra_dirs is None and sz in _FONT_CHAIN_CACHE and _FONT_CHAIN_CACHE[sz]:
@@ -314,10 +290,7 @@ def get_utf8_font(
     size: int = 13,
     extra_dirs: Optional[List[str | Path]] = None,
 ) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
-    """
-    取得支援 UTF-8 繁體中文/簡體中文/日文/英文的 TrueType 字型並快取。
-    強制透過 `font_supports_cjk()` 驗證字形，絕不誤載入 `segoeui.ttf` 或 `DejaVuSans.ttf` 等無中文字形的字型。
-    """
+    """取得支援 UTF-8 繁體中文/簡體中文/日文/英文的 TrueType 字型並快取。"""
     sz = max(9, int(size))
     if extra_dirs is None and sz in _FONT_CACHE:
         return _FONT_CACHE[sz]
@@ -342,10 +315,7 @@ def _render_text_win32_gdi(
     font_size: int,
     fill_rgb: Tuple[int, int, int],
 ) -> Optional[Image.Image]:
-    """
-    Windows 原生 GDI (`CreateFontW` + `TextOutW`) 文字渲染備援：
-    當極端精簡版 Windows 找不到對應字型檔時，由 Windows GDI 自動啟用系統級 Font Linking 渲染透明背景文字圖層。
-    """
+    """Windows 原生 GDI (`CreateFontW` + `TextOutW`) 文字渲染備援。"""
     if sys.platform != "win32" or not text:
         return None
     try:
@@ -357,10 +327,9 @@ def _render_text_win32_gdi(
             return None
         hdc_mem = gdi32.CreateCompatibleDC(hdc_screen)
 
-        # 建立支援系統自動字型連結的微軟正黑體 / 系統預設 CJK 字型
         hfont = gdi32.CreateFontW(
-            -int(font_size * 1.3), 0, 0, 0, 400, 0, 0, 0,
-            1,  # DEFAULT_CHARSET (啟用 GDI 自動跨字型回退)
+            -int(font_size * 1.25), 0, 0, 0, 400, 0, 0, 0,
+            1,  # DEFAULT_CHARSET
             0, 0,
             4,  # ANTIALIASED_QUALITY
             0,
@@ -394,7 +363,7 @@ def _render_text_win32_gdi(
         bmi = BITMAPINFOHEADER()
         bmi.biSize = ctypes.sizeof(BITMAPINFOHEADER)
         bmi.biWidth = tw
-        bmi.biHeight = -th  # top-down DIB
+        bmi.biHeight = -th
         bmi.biPlanes = 1
         bmi.biBitCount = 32
         bmi.biCompression = 0
@@ -403,9 +372,9 @@ def _render_text_win32_gdi(
         hbmp = gdi32.CreateDIBSection(hdc_mem, ctypes.byref(bmi), 0, ctypes.byref(pv_bits), None, 0)
         old_bmp = gdi32.SelectObject(hdc_mem, hbmp)
 
-        gdi32.SetBkMode(hdc_mem, 2)  # OPAQUE black background
+        gdi32.SetBkMode(hdc_mem, 2)
         gdi32.SetBkColor(hdc_mem, 0x00000000)
-        gdi32.SetTextColor(hdc_mem, 0x00FFFFFF)  # White text as alpha mask
+        gdi32.SetTextColor(hdc_mem, 0x00FFFFFF)
         gdi32.TextOutW(hdc_mem, 0, 0, text, len(text))
         gdi32.GdiFlush()
 
@@ -438,12 +407,10 @@ def draw_utf8_text(
     text: str,
     fill: Tuple[int, int, int] = (240, 248, 255),
     size: int = 13,
+    max_width: Optional[int] = None,
 ) -> None:
     """
-    在 `pil_img` 上繪製 UTF-8 多國語言文字 (繁中/簡中/日文/韓文/英文)，保證不出現 `.notdef` 正方框 (`□`)：
-      1. 優先使用經過 `font_supports_cjk()` 驗證的主 CJK 字型；
-      2. 若文字中包含罕見日韓漢字或特殊字元導致主字型缺字，自動逐字回退至 `get_utf8_font_chain()` 中的其他 CJK 字型；
-      3. 若在 Windows 環境下仍有缺字，自動呼叫 `_render_text_win32_gdi()` 由作業系統 GDI Font Linking 渲染。
+    在 `pil_img` 上單次繪製 UTF-8 多國語言文字，嚴格保證不重疊、不雙重繪製且不出現 `.notdef` 正方框 (`□`)。
     """
     if not text:
         return
@@ -456,32 +423,61 @@ def draw_utf8_text(
             draw.text(xy, text, fill=fill, font=primary)
             return
 
-        # 逐字回退繪製：針對每個字元挑選字型鏈中第一個擁有該字形的字型
-        cur_x, cur_y = float(xy[0]), float(xy[1])
-        unresolved = False
+        resolved_pairs: List[Tuple[str, ImageFont.FreeTypeFont]] = []
+        all_resolved = True
         for ch in text:
-            chosen_font = primary
-            found = False
+            if ch.isspace():
+                resolved_pairs.append((ch, primary))
+                continue
+            picked: Optional[ImageFont.FreeTypeFont] = None
             for cand_font in chain:
                 if char_has_glyph(cand_font, ch):
-                    chosen_font = cand_font
-                    found = True
+                    picked = cand_font
                     break
-            if not found and not ch.isspace():
-                unresolved = True
+            if picked is None:
+                all_resolved = False
                 break
-            draw.text((int(round(cur_x)), int(round(cur_y))), ch, fill=fill, font=chosen_font)
-            try:
-                adv = chosen_font.getlength(ch)
-            except Exception:
-                bbox = chosen_font.getbbox(ch)
-                adv = float((bbox[2] - bbox[0]) if bbox else size)
-            cur_x += max(1.0, float(adv))
+            resolved_pairs.append((ch, picked))
 
-        if not unresolved:
+        if all_resolved and resolved_pairs:
+            cur_x = float(xy[0])
+            cur_y = int(round(xy[1]))
+            limit_x = (float(xy[0]) + float(max_width)) if max_width is not None else float("inf")
+
+            run_chars = [resolved_pairs[0][0]]
+            run_font = resolved_pairs[0][1]
+
+            def _flush_run(r_str: str, r_fnt: ImageFont.FreeTypeFont, x_pos: float) -> float:
+                if not r_str or x_pos >= limit_x:
+                    return x_pos
+                draw.text((int(round(x_pos)), cur_y), r_str, fill=fill, font=r_fnt)
+                try:
+                    adv = float(draw.textlength(r_str, font=r_fnt))
+                except Exception:
+                    bbox = r_fnt.getbbox(r_str)
+                    adv = float((bbox[2] - bbox[0]) if bbox else len(r_str) * size)
+                return x_pos + max(1.0, adv)
+
+            for ch, fnt in resolved_pairs[1:]:
+                if fnt is run_font:
+                    run_chars.append(ch)
+                else:
+                    cur_x = _flush_run("".join(run_chars), run_font, cur_x)
+                    run_chars = [ch]
+                    run_font = fnt
+            _flush_run("".join(run_chars), run_font, cur_x)
             return
 
-    # Windows GDI Font Linking 最終回退
+        if sys.platform == "win32":
+            gdi_layer = _render_text_win32_gdi(text, size, fill)
+            if gdi_layer is not None:
+                pil_img.paste(gdi_layer, (int(xy[0]), int(xy[1])), gdi_layer)
+                return
+
+        sanitized = "".join(ch if (ch.isspace() or char_has_glyph(primary, ch)) else " " for ch in text)
+        draw.text(xy, sanitized, fill=fill, font=primary)
+        return
+
     if sys.platform == "win32":
         gdi_layer = _render_text_win32_gdi(text, size, fill)
         if gdi_layer is not None:
@@ -493,7 +489,7 @@ def draw_utf8_text(
 
 
 # ============================================================================
-# 0.5 OBS Studio 主題配色系統 (Yami Dark / Light) 與系統深淺色自動偵測
+# 0.5 深色模式 / 淺色模式配色系統與系統自動偵測
 # ============================================================================
 
 class ThemeMode(str, Enum):
@@ -505,9 +501,7 @@ class ThemeMode(str, Enum):
 
 @dataclass(frozen=True)
 class OBSThemePalette:
-    """
-    OBS Studio 標準配色結構 (參考 OBS Studio 28+ 預設 Yami 深色主題與 Light 淺色主題)。
-    """
+    """深色模式與淺色模式標準配色結構。"""
     name: str
     is_dark: bool
     bg_window: str
@@ -533,7 +527,6 @@ class OBSThemePalette:
     view90_border_rgb: Tuple[int, int, int]
 
 
-# OBS Studio 28+ 預設 Yami 深色主題 (Navy-tinted Dark Studio Palette)
 OBS_YAMI_DARK_PALETTE = OBSThemePalette(
     name="深色模式",
     is_dark=True,
@@ -560,7 +553,6 @@ OBS_YAMI_DARK_PALETTE = OBSThemePalette(
     view90_border_rgb=(235, 175, 75),
 )
 
-# OBS Studio Light 淺色主題 (Inverted Yami Palette for Light Desktops)
 OBS_LIGHT_PALETTE = OBSThemePalette(
     name="淺色模式",
     is_dark=False,
@@ -589,14 +581,7 @@ OBS_LIGHT_PALETTE = OBSThemePalette(
 
 
 def detect_system_dark_mode() -> bool:
-    """
-    自動偵測作業系統目前是否處於深色模式 (Dark Mode)：
-      - Windows：讀取登錄檔 `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize` 的 `AppsUseLightTheme` (`0` = 深色, `1` = 淺色)
-      - macOS：執行 `defaults read -g AppleInterfaceStyle` 檢查是否為 `Dark`
-      - Linux：檢查環境變數 (`GTK_THEME`, `QT_STYLE_OVERRIDE`) 與 `gsettings get org.gnome.desktop.interface color-scheme`
-      - 若在無桌面環境下無法判斷，預設回傳 `True` (OBS Yami 深色模式)。
-    """
-    # 支援環境變數覆寫 (方便自動化測試與自訂環境)
+    """自動偵測作業系統目前是否處於深色模式 (Dark Mode)。"""
     env_override = os.environ.get("VRC_PSC_SYSTEM_DARK_MODE", "").strip().lower()
     if env_override in ("1", "true", "dark", "yes"):
         return True
@@ -630,7 +615,6 @@ def detect_system_dark_mode() -> bool:
         except Exception:
             return True
 
-    # Linux / FreeBSD / XDG Desktop
     for env_key in ("GTK_THEME", "QT_STYLE_OVERRIDE"):
         env_val = os.environ.get(env_key, "").strip().lower()
         if env_val:
@@ -680,7 +664,6 @@ def apply_win32_titlebar_dark_mode(hwnd: int, is_dark: bool) -> None:
     try:
         dwmapi = ctypes.windll.dwmapi
         val = ctypes.c_int(1 if is_dark else 0)
-        # DWMWA_USE_IMMERSIVE_DARK_MODE = 20 (Windows 11 / Win10 20H1+), fallback 19
         res = dwmapi.DwmSetWindowAttribute(ctypes.c_void_p(hwnd), 20, ctypes.byref(val), ctypes.sizeof(val))
         if res != 0:
             dwmapi.DwmSetWindowAttribute(ctypes.c_void_p(hwnd), 19, ctypes.byref(val), ctypes.sizeof(val))
@@ -689,13 +672,7 @@ def apply_win32_titlebar_dark_mode(hwnd: int, is_dark: bool) -> None:
 
 
 def disable_windows_background_throttling() -> bool:
-    """
-    解除 Windows 10/11 對背景執行緒與 OpenGL / Spout2 的節流策略 (EcoQoS / Power Throttling / Timer Coalescing)：
-      1. 呼叫 `winmm.timeBeginPeriod(1)` 將系統計時器解析度鎖定為 1ms，防止切換至 VRChat 視窗時背景排程被合併降頻；
-      2. 呼叫 `SetPriorityClass(..., ABOVE_NORMAL_PRIORITY_CLASS)` 提升程序排程優先權，防止被前景 3D 遊戲餓死；
-      3. 呼叫 `SetProcessInformation(..., ProcessPowerThrottling)` 關閉 `EXECUTION_SPEED` 與 `IGNORE_TIMER_RESOLUTION` 省電節流；
-      4. 設定 `__GL_Yield=0` 避免顯卡驅動在背景休眠 OpenGL 執行緒。
-    """
+    """解除 Windows 10/11 對背景執行緒與 OpenGL / Spout2 的節流策略 (EcoQoS / Power Throttling / Timer Coalescing)。"""
     os.environ.setdefault("__GL_Yield", "0")
     if sys.platform != "win32":
         return False
@@ -707,7 +684,6 @@ def disable_windows_background_throttling() -> bool:
             pass
 
         current_proc = kernel32.GetCurrentProcess()
-        # ABOVE_NORMAL_PRIORITY_CLASS = 0x00008000
         kernel32.SetPriorityClass(current_proc, 0x00008000)
 
         class PROCESS_POWER_THROTTLING_STATE(ctypes.Structure):
@@ -717,12 +693,10 @@ def disable_windows_background_throttling() -> bool:
                 ("StateMask", ctypes.c_uint32),
             ]
 
-        # PROCESS_POWER_THROTTLING_EXECUTION_SPEED (0x1) | PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION (0x4)
         ppt = PROCESS_POWER_THROTTLING_STATE()
         ppt.Version = 1
         ppt.ControlMask = 0x1 | 0x4
-        ppt.StateMask = 0x0  # 0 代表明確停用背景節流 (Disable Throttling)
-        # ProcessPowerThrottling = 4
+        ppt.StateMask = 0x0
         kernel32.SetProcessInformation(
             current_proc,
             4,
@@ -735,33 +709,28 @@ def disable_windows_background_throttling() -> bool:
 
 
 # ============================================================================
-# 1. 數學與線性插值換算模組 (Focal Length / Inverted Aperture / Exposure EV / 3D Math)
+# 1. 數學與對數(指數)插值換算模組 (Focal Length / Aperture / Exposure EV / 3D Math)
 # ============================================================================
 
 def clamp(value: float, low: float, high: float) -> float:
-    """將數值限制在 [low, high] 範圍內。"""
     return max(float(low), min(float(high), float(value)))
 
 
 def clamp01(value: float) -> float:
-    """將數值限制在 [0.0, 1.0] 範圍內。"""
     return clamp(value, 0.0, 1.0)
 
 
 def wrap_angle_180(angle_deg: float) -> float:
-    """將角度正規化至 [-180.0, 180.0] 區間。"""
     a = (float(angle_deg) + 180.0) % 360.0 - 180.0
     return 180.0 if a == -180.0 and angle_deg > 0 else a
 
 
 def lerp(min_val: float, max_val: float, t: float) -> float:
-    """線性插值：根據歸一化參數 t (0.0~1.0) 計算對應的物理數值。"""
     t_clamped = clamp01(t)
     return float(min_val) + (float(max_val) - float(min_val)) * t_clamped
 
 
 def inverse_lerp(min_val: float, max_val: float, value: float) -> float:
-    """反向線性插值：根據物理數值計算歸一化參數 t (0.0~1.0)。"""
     span = float(max_val) - float(min_val)
     if abs(span) < 1e-9:
         return 0.0
@@ -924,7 +893,6 @@ def vectors_to_euler_unity(
 # ============================================================================
 
 class ClientCameraType(str, Enum):
-    """對應 VRCPrismStudio `CameraProperty.cs` 支援的鏡頭模式 (同時作為照片 IFD0 Model 名稱)。"""
     VRCLENS = "VRCLens"
     VIRTUALLENS2 = "VirtualLens2"
     INTEGRAL = "Integral"
@@ -933,13 +901,6 @@ class ClientCameraType(str, Enum):
 
 
 class FocusMode(str, Enum):
-    """
-    相機對焦模式 (Focus Modes)：
-      - `Point AF`：單點對焦 (支援滑鼠左鍵點擊畫面設定對焦點 `ps_fx`/`ps_fy` 並顯示對焦方框)
-      - `Face Detection`：人臉偵測自動對焦 (`VirtualLens2_AFMode = 1`)
-      - `Selfie AF`：自拍自動對焦 (`VirtualLens2_AFMode = 2`)
-      - `Manual Focus`：手動對焦 (激活下方 Focus 對焦距離控制條，亦支援點擊畫面輔助顯示對焦框)
-    """
     POINT_AF = "Point AF"
     FACE_DETECTION = "Face Detection"
     SELFIE_AF = "Selfie AF"
@@ -947,13 +908,6 @@ class FocusMode(str, Enum):
 
 
 class VL2Resolution(str, Enum):
-    """
-    VirtualLens2 內部渲染解析度 (`/avatar/parameters/VirtualLens2_Resolution`，Non-synchronized Read/Write)：
-      - `0` -> FHD (1080p, 1920x1080)
-      - `1` -> QHD (1440p, 2560x1440)
-      - `2` -> 4K (2160p, 3840x2160)
-      - `3` -> 8K (4320p, 7680x4320)
-    """
     FHD_1080P = "FHD (1080p, 1920x1080)"
     QHD_1440P = "QHD (1440p, 2560x1440)"
     UHD_4K_2160P = "4K (2160p, 3840x2160)"
@@ -961,7 +915,6 @@ class VL2Resolution(str, Enum):
 
 
 class TransmitMode(str, Enum):
-    """對應 VRCPrismStudio `StudioSystem.cs` 的發送頻率模式。"""
     VALUE_CHANGED = "ValueChanged"
     EVERY_FRAME = "EveryFrame"
     VALUE_CHANGED_WITH_EVERY_SECOND = "ValueChangedWithEverySecond"
@@ -1060,16 +1013,15 @@ def decode_osc_packet(packet: bytes) -> List[Tuple[str, List[Any]]]:
 
 @dataclass
 class PrismCameraState:
-    """保存 VRCPrismStudio 相機當前的完整狀態。"""
     zoom_radial: float = 0.38
     aperture_radial: float = 0.62
     focus_mode: FocusMode = FocusMode.POINT_AF
     vl2_resolution: VL2Resolution = VL2Resolution.FHD_1080P
     focus_radial: float = 0.25
-    exposure_radial: float = 0.50  # 50% 對應 0.0 EV
-    focus_x: float = 0.0           # 對焦點 X 座標 (-1.0 左 ~ +1.0 右)
-    focus_y: float = 0.0           # 對焦點 Y 座標 (-1.0 下 ~ +1.0 上)
-    focus_box_active: bool = False # 是否已在監看畫面上透過滑鼠點擊留下對焦方框
+    exposure_radial: float = 0.50
+    focus_x: float = 0.0
+    focus_y: float = 0.0
+    focus_box_active: bool = False
     incognito: bool = False
 
     pos_x: float = 0.0
@@ -1204,14 +1156,10 @@ class VRCPrismOSCController:
 
     @property
     def current_aperture_slider_pos(self) -> float:
-        """UI 顯示用的光圈滑條位置 (0.0 靠前 = 最小 f 值 min_aperture_f，1.0 靠後 = 最大 f 值 max_aperture_f)。"""
         with self._lock:
             return clamp01(1.0 - self.state.aperture_radial)
 
     def set_aperture_slider_pos(self, slider_pos: float, send_now: bool = True) -> float:
-        """
-        從 UI 光圈滑條位置 (0.0 靠前 = 最小 f 值，1.0 靠後 = 最大 f 值) 更新內部反向 OSC `aperture_radial` (`1.0 - slider_pos`)。
-        """
         with self._lock:
             s_pos = clamp01(slider_pos)
             self.state.aperture_radial = clamp01(1.0 - s_pos)
@@ -1257,10 +1205,6 @@ class VRCPrismOSCController:
         return radial
 
     def set_focus_mode(self, mode: FocusMode | str, send_now: bool = True) -> FocusMode:
-        """
-        切換對焦模式：
-          - 若切換至自動偵測模式 (`Face Detection` 或 `Selfie AF`)，自動關閉手動點擊對焦方框 (`focus_box_active = False`)。
-        """
         resolved = FocusMode(mode) if not isinstance(mode, FocusMode) else mode
         with self._lock:
             self.state.focus_mode = resolved
@@ -1271,13 +1215,6 @@ class VRCPrismOSCController:
         return resolved
 
     def set_vl2_resolution(self, resolution: VL2Resolution | str | int, send_now: bool = True) -> VL2Resolution:
-        """
-        設定 VirtualLens2 的內部渲染解析度 (`/avatar/parameters/VirtualLens2_Resolution`)：
-          - `0` / `FHD (1080p, 1920x1080)`
-          - `1` / `QHD (1440p, 2560x1440)`
-          - `2` / `4K (2160p, 3840x2160)`
-          - `3` / `8K (4320p, 7680x4320)`
-        """
         if isinstance(resolution, VL2Resolution):
             resolved = resolution
         elif isinstance(resolution, int):
@@ -1299,12 +1236,6 @@ class VRCPrismOSCController:
         return val
 
     def set_focus_point_uv(self, u: float, v: float, send_now: bool = True) -> Optional[Tuple[float, float]]:
-        """
-        當處於手動指定對焦模式 (`Point AF` 或 `Manual Focus`) 時，
-        根據監看畫面上的點擊位置 `u, v` (範圍 0.0~1.0，左上角為 0,0) 設定對焦點並留下對焦方框：
-          - 換算為 VRCPrismStudio / VirtualLens2 的 `focus_x` (`-1.0 ~ +1.0`) 與 `focus_y` (`-1.0 ~ +1.0`)
-          - 若當前為 `Face Detection` 或 `Selfie AF`，則忽略點擊 (回傳 `None`)。
-        """
         with self._lock:
             if self.state.focus_mode not in (FocusMode.POINT_AF, FocusMode.MANUAL_FOCUS):
                 return None
@@ -1321,7 +1252,6 @@ class VRCPrismOSCController:
         return (fx, fy)
 
     def clear_focus_point(self, send_now: bool = True) -> None:
-        """清除監看畫面上的對焦方框並將對焦點歸零。"""
         with self._lock:
             self.state.focus_x = 0.0
             self.state.focus_y = 0.0
@@ -1365,10 +1295,6 @@ class VRCPrismOSCController:
         roll_deg: float = 0.0,
         send_now: bool = True,
     ) -> Tuple[float, float, float, float, float, float]:
-        """
-        一鍵重置相機 3D 位置 (`ps_x`, `ps_y`, `ps_z`) 與旋轉角度 (`Pitch`, `Yaw`, `Roll`) 至初始預設位置，
-        並立即透過 OSC 發送相機座標與旋轉向量 (`ps_rx/ry/rz`, `ps_ux/uy/uz`) 至 VRChat。
-        """
         with self._lock:
             self.state.pos_x = float(pos_x)
             self.state.pos_y = float(pos_y)
@@ -1406,14 +1332,12 @@ class VRCPrismOSCController:
             )
 
     def set_sensitivity(self, sensitivity: float) -> float:
-        """設定運鏡與視角靈敏度倍率 (範圍 `min_sensitivity` ~ `max_sensitivity`)。"""
         with self._lock:
             cfg = self.hotkey_config
             cfg.sensitivity = round(clamp(float(sensitivity), cfg.min_sensitivity, cfg.max_sensitivity), 3)
             return cfg.sensitivity
 
     def apply_ctrl_wheel_sensitivity(self, wheel_steps: float) -> float:
-        """透過 `Ctrl + 滑鼠滾輪` 增加或減少靈敏度。"""
         with self._lock:
             cfg = self.hotkey_config
             new_val = cfg.sensitivity + float(wheel_steps) * cfg.wheel_sensitivity_step
@@ -1526,7 +1450,6 @@ class VRCPrismOSCController:
         return messages
 
     def build_camera_property_messages(self) -> List[Tuple[str, Tuple[Any, ...]]]:
-        """依據 `CameraProperty.cs` 建立焦距、光圈、曝光、對焦模式與對焦點 (`ps_fx`/`ps_fy`) OSC 訊息列表。"""
         with self._lock:
             s = dataclasses.replace(self.state)
             cam_type = self.camera_type
@@ -1763,7 +1686,6 @@ class VRCPrismOSCController:
 # ============================================================================
 
 class GuideLineType(str, Enum):
-    """攝影構圖參考線類型。"""
     NONE = "無參考線 (Off)"
     RULE_OF_THIRDS = "三分法九宮格 (Rule of Thirds)"
     GOLDEN_RATIO = "黃金分割線 (Phi 1:0.618:1)"
@@ -1774,7 +1696,6 @@ class GuideLineType(str, Enum):
 
 @dataclass
 class OverlaySettings:
-    """畫面疊加輸出開關設定。"""
     show_histogram: bool = True
     guide_type: GuideLineType = GuideLineType.RULE_OF_THIRDS
     show_safe_area: bool = False
@@ -1786,18 +1707,11 @@ class OverlaySettings:
 
 @dataclass
 class ViewportSubRects:
-    """記錄當前預覽畫布中 0° 視窗與 90° 視窗的像素邊界，供滑鼠左鍵點擊對焦精準換算座標。"""
-    rect_0: Tuple[int, int, int, int] = (0, 0, 0, 0)   # (x, y, w, h)
-    rect_90: Tuple[int, int, int, int] = (0, 0, 0, 0)  # (x, y, w, h)
+    rect_0: Tuple[int, int, int, int] = (0, 0, 0, 0)
+    rect_90: Tuple[int, int, int, int] = (0, 0, 0, 0)
     dual_mode: bool = True
 
     def map_click_to_uv(self, click_x: int, click_y: int) -> Optional[Tuple[float, float]]:
-        """
-        將畫布上的滑鼠點擊像素座標 `(click_x, click_y)` 轉換為原始 0° 畫面的正規化 `(u, v)` 座標 (`[0.0, 1.0]`)：
-          - 若點擊在 0° 橫向視窗內：`u = (x - x0) / w0`, `v = (y - y0) / h0`
-          - 若點擊在 90° 逆時針旋轉視窗內：`u_90 = (x - x90) / w90`, `v_90 = (y - y90) / h90`
-            反推回 0° 畫面：`u = 1.0 - v_90`, `v = u_90`
-        """
         x0, y0, w0, h0 = self.rect_0
         if w0 > 0 and h0 > 0 and x0 <= click_x <= x0 + w0 and y0 <= click_y <= y0 + h0:
             u = clamp01((click_x - x0) / float(w0))
@@ -1820,12 +1734,7 @@ LAST_VIEWPORT_RECTS = ViewportSubRects()
 
 
 class _Win32GLContext:
-    """
-    在 Windows 環境下建立獨立的 1x1 隱藏背景視窗與 OpenGL Context 供 `SpoutGL` 使用：
-      - 徹底與 Tkinter 可見視窗 (`video_label` / `root`) 的 GDI `HDC` 隔離，
-        避免拖曳視窗或將視窗從螢幕外移入中間時引發 OpenGL 雙緩衝區與 GDI 重繪的剪裁區 (Clip Region) 鎖定卡頓。
-      - 僅在當前執行緒尚未綁定 Context 時呼叫 `wglMakeCurrent`，消除每幀重複切換 Context 的管線停頓。
-    """
+    """在 Windows 環境下建立位於螢幕 (0, 0) 的 1x1 極透明穿透 ToolWindow 與 OpenGL Context 供 `SpoutGL` 使用。"""
 
     def __init__(self, hwnd: Optional[int] = None) -> None:
         self.hwnd = hwnd
@@ -1853,9 +1762,6 @@ class _Win32GLContext:
                 self.initialized = True
                 return True
 
-            # 建立位於螢幕 (0, 0) 的 1x1 極透明穿透 ToolWindow 作為 OpenGL Context 載體：
-            # 1) 不使用 (-32000, -32000) 最小化座標，防止切換至 VRChat 前景時顯卡驅動判定視窗被遮擋/最小化而凍結 WGL_NV_DX_interop (Spout2)；
-            # 2) 與 Tkinter 主視窗完全獨立，拖動主視窗時絕不觸發 OpenGL / GDI 剪裁區互鎖。
             WS_POPUP = 0x80000000
             WS_VISIBLE = 0x10000000
             WS_EX_TOPMOST = 0x00000008
@@ -1880,7 +1786,6 @@ class _Win32GLContext:
             )
             if dummy_hwnd:
                 try:
-                    # LWA_ALPHA = 0x2, alpha = 1 (肉眼完全不可見且滑鼠完全穿透，但 GPU 驅動視為螢幕前景常駐可見表面)
                     user32.SetLayeredWindowAttributes(dummy_hwnd, 0, 1, 0x2)
                 except Exception:
                     pass
@@ -1922,7 +1827,7 @@ class _Win32GLContext:
             pfd = PIXELFORMATDESCRIPTOR()
             pfd.nSize = ctypes.sizeof(PIXELFORMATDESCRIPTOR)
             pfd.nVersion = 1
-            pfd.dwFlags = 0x00000004 | 0x00000020  # PFD_DRAW_TO_WINDOW | PFD_SUPPORT_OPENGL (單緩衝離屏讀取最快)
+            pfd.dwFlags = 0x00000004 | 0x00000020
             pfd.iPixelType = 0
             pfd.cColorBits = 32
             pfd.cAlphaBits = 8
@@ -1966,12 +1871,7 @@ class _Win32GLContext:
 
 
 class Spout2FrameReceiver:
-    """
-    高效能零拷貝 Spout2 畫面捕獲器：
-      - 連線穩定後不再每幀呼叫 `getSenderList()` 鎖定共享記憶體 (僅於未連線時每 1.5 秒掃描一次)
-      - 直接使用預先配置的連續 `np.ndarray (H, W, 4)` 緩衝區接收 OpenGL RGBA 紋理，並以 `::16` 稀疏抽樣取代全緩衝區掃描
-      - 直接回傳 `rgba[:, :, :3]` 視圖供 OpenCV SIMD 縮放使用，消除每幀數 MB 的多餘記憶體複製。
-    """
+    """高效能零拷貝 Spout2 畫面捕獲器。"""
 
     PREFERRED_VRC_SENDERS = ("VRCSender1", "VRCSender2", "VRCSender3", "VRCSender4", "VRChat", "VL2_Spout")
 
@@ -2057,7 +1957,6 @@ class Spout2FrameReceiver:
             try:
                 self._gl_ctx.ensure_current(self._hwnd)
 
-                # 僅在尚未成功接收畫面時，每 1.5 秒探測一次發送端列表 (避免每幀呼叫 getSenderList 造成卡頓)
                 now = time.perf_counter()
                 if not self.is_receiving_live and (now - self._last_sender_scan_ts) >= 1.5:
                     self._last_sender_scan_ts = now
@@ -2089,7 +1988,6 @@ class Spout2FrameReceiver:
                             self._rgba_buf = np.empty((self.height, self.width, 4), dtype=np.uint8)
                             self._spout.receiveImage(memoryview(self._rgba_buf), gl_rgba, False, 0)
 
-                    # 以 16x16 稀疏取樣快速判斷緩衝區非全黑 (僅檢查 <0.4% 像素，耗時 <0.02ms)
                     if bool(np.any(self._rgba_buf[::16, ::16, :3])):
                         rgb_view = self._rgba_buf[:, :, :3]
                         self._last_valid_frame = rgb_view
@@ -2160,7 +2058,6 @@ def _draw_focus_reticle_box(
     u: float,
     v: float,
 ) -> None:
-    """在 `view_rgb` 的正規化位置 `(u, v)` 繪製相機風格的對焦方框 (AF Focus Reticle Box)。"""
     h, w, _ = view_rgb.shape
     if h < 20 or w < 20:
         return
@@ -2174,17 +2071,14 @@ def _draw_focus_reticle_box(
     y0 = max(1, cy - half)
     y1 = min(h - 2, cy + half)
 
-    # 先畫深色外陰影確保在亮部清晰可見，再畫翠綠色對焦框線與中心準星點
     shadow = (15, 25, 15)
     fg = (40, 255, 120)
 
-    # 上下左右外框暗線
     view_rgb[y0 - 1:y0 + 1, x0:x1 + 1] = shadow
     view_rgb[y1:y1 + 2, x0:x1 + 1] = shadow
     view_rgb[y0:y1 + 1, x0 - 1:x0 + 1] = shadow
     view_rgb[y0:y1 + 1, x1:x1 + 2] = shadow
 
-    # 四角加粗L型對焦框
     for dy in (0, 1):
         if y0 + dy < h:
             view_rgb[y0 + dy, x0:min(x1, x0 + corner)] = fg
@@ -2201,7 +2095,6 @@ def _draw_focus_reticle_box(
             view_rgb[y0:min(y1, y0 + corner), x1 - dx] = fg
             view_rgb[max(y0, y1 - corner):y1 + 1, x1 - dx] = fg
 
-    # 中心十字小點
     c_arm = max(2, half // 5)
     view_rgb[cy, max(0, cx - c_arm):min(w, cx + c_arm + 1)] = fg
     view_rgb[max(0, cy - c_arm):min(h, cy + c_arm + 1), cx] = fg
@@ -2212,7 +2105,6 @@ _OSD_STRIP_CACHE: Dict[Tuple[int, int, str, str, Tuple[int, int, int], Tuple[int
 
 
 def _fast_resize_rgb(img_rgb: np.ndarray, new_w: int, new_h: int) -> np.ndarray:
-    """優先使用 OpenCV SIMD (`cv2.resize`) 進行高速影像縮放，速度較 PIL 快約 8~10 倍。"""
     if HAS_CV2:
         return cv2.resize(img_rgb, (new_w, new_h), interpolation=cv2.INTER_LINEAR)
     return np.array(
@@ -2223,7 +2115,6 @@ def _fast_resize_rgb(img_rgb: np.ndarray, new_w: int, new_h: int) -> np.ndarray:
 
 
 def _fast_rotate_90_ccw(img_rgb: np.ndarray) -> np.ndarray:
-    """優先使用 OpenCV `cv2.rotate` 對縮放後的小圖進行逆時針 90° 旋轉。"""
     if HAS_CV2:
         return cv2.rotate(img_rgb, cv2.ROTATE_90_COUNTERCLOCKWISE)
     return np.ascontiguousarray(np.rot90(img_rgb, k=1))
@@ -2236,7 +2127,6 @@ def _draw_guides_on_view(
     focus_uv: Optional[Tuple[float, float]] = None,
     in_place: bool = False,
 ) -> np.ndarray:
-    """在單一視角畫面上使用純整數向量化運算繪製攝影參考線、對焦方框與高速直方圖。"""
     out = view_rgb if in_place else view_rgb.copy()
     h, w, _ = out.shape
     if h < 16 or w < 16:
@@ -2287,7 +2177,6 @@ def _draw_guides_on_view(
         out[my:h - my, mx] = ((out[my:h - my, mx].astype(np.uint16) * w_old + c_safe * w_new) >> 8).astype(np.uint8)
         out[my:h - my, w - 1 - mx] = ((out[my:h - my, w - 1 - mx].astype(np.uint16) * w_old + c_safe * w_new) >> 8).astype(np.uint8)
 
-    # 繪製對焦方框 (AF Focus Box)
     if focus_uv is not None:
         _draw_focus_reticle_box(out, focus_uv[0], focus_uv[1])
 
@@ -2342,21 +2231,34 @@ def _get_cached_header_strip(
     start_x90: int,
     bg_rgb: Tuple[int, int, int],
 ) -> np.ndarray:
-    """快取頂部『0° 橫向視角 / 90° 直向視角』20px 標題列點陣，避免每幀重複渲染 TrueType 字型。"""
     key = (target_width, start_x0, start_x90, bg_rgb)
     cached = _HEADER_STRIP_CACHE.get(key)
     if cached is not None:
         return cached
     if len(_HEADER_STRIP_CACHE) > 16:
         _HEADER_STRIP_CACHE.clear()
-    strip = np.empty((20, target_width, 3), dtype=np.uint8)
+    strip = np.empty((22, target_width, 3), dtype=np.uint8)
     strip[:, :] = bg_rgb
-    pil_strip = Image.fromarray(strip)
-    draw_utf8_text(pil_strip, (start_x0 + 2, 2), "0° 橫向視角 (Landscape)", fill=(150, 210, 255), size=12)
-    draw_utf8_text(pil_strip, (start_x90 + 2, 2), "90° 直向視角 (Portrait)", fill=(255, 215, 130), size=12)
-    res = np.array(pil_strip, dtype=np.uint8, copy=True)
-    _HEADER_STRIP_CACHE[key] = res
-    return res
+
+    span_0 = max(20, start_x90 - start_x0 - 6)
+    span_90 = max(20, target_width - start_x90 - 4)
+    label_0 = "0° 橫向視角 (Landscape)" if span_0 >= 165 else ("0° 橫向視角" if span_0 >= 85 else "0°")
+    label_90 = "90° 直向視角 (Portrait)" if span_90 >= 160 else ("90° 直向視角" if span_90 >= 85 else "90°")
+
+    pil_0 = Image.fromarray(np.full((22, span_0, 3), bg_rgb, dtype=np.uint8))
+    draw_utf8_text(pil_0, (2, 2), label_0, fill=(150, 210, 255), size=12, max_width=span_0 - 2)
+    arr_0 = np.array(pil_0, dtype=np.uint8)
+    x0_end = min(target_width, start_x0 + span_0)
+    strip[:, start_x0:x0_end] = arr_0[:, :x0_end - start_x0]
+
+    pil_90 = Image.fromarray(np.full((22, span_90, 3), bg_rgb, dtype=np.uint8))
+    draw_utf8_text(pil_90, (2, 2), label_90, fill=(255, 215, 130), size=12, max_width=span_90 - 2)
+    arr_90 = np.array(pil_90, dtype=np.uint8)
+    x90_end = min(target_width, start_x90 + span_90)
+    strip[:, start_x90:x90_end] = arr_90[:, :x90_end - start_x90]
+
+    _HEADER_STRIP_CACHE[key] = strip
+    return strip
 
 
 def _get_cached_osd_strip(
@@ -2368,7 +2270,6 @@ def _get_cached_osd_strip(
     text_rgb: Tuple[int, int, int],
     subtext_rgb: Tuple[int, int, int],
 ) -> np.ndarray:
-    """快取底部 OSD 狀態列點陣，當文字與寬度未變動時直接 0 成本貼上。"""
     key = (out_w, bar_h, line1, line2, bg_rgb, text_rgb, subtext_rgb)
     cached = _OSD_STRIP_CACHE.get(key)
     if cached is not None:
@@ -2377,15 +2278,27 @@ def _get_cached_osd_strip(
         _OSD_STRIP_CACHE.clear()
     strip = np.empty((bar_h, out_w, 3), dtype=np.uint8)
     strip[:, :] = bg_rgb
-    pil_strip = Image.fromarray(strip)
-    sz_main = 13 if out_w >= 560 else 11
-    sz_sub = 12 if out_w >= 560 else 10
-    draw_utf8_text(pil_strip, (10, 6), line1, fill=text_rgb, size=sz_main)
-    if bar_h >= 48 and line2:
-        draw_utf8_text(pil_strip, (10, 28), line2, fill=subtext_rgb, size=sz_sub)
-    res = np.array(pil_strip, dtype=np.uint8, copy=True)
-    _OSD_STRIP_CACHE[key] = res
-    return res
+
+    sz_main = 12 if out_w >= 560 else 10
+    sz_sub = 11 if out_w >= 560 else 9
+
+    if bar_h >= 50 and line2:
+        row1_h = 26
+        row2_h = bar_h - row1_h
+        pil_r1 = Image.fromarray(np.full((row1_h, out_w, 3), bg_rgb, dtype=np.uint8))
+        draw_utf8_text(pil_r1, (10, 4), line1, fill=text_rgb, size=sz_main, max_width=out_w - 16)
+        strip[:row1_h, :] = np.array(pil_r1, dtype=np.uint8)
+
+        pil_r2 = Image.fromarray(np.full((row2_h, out_w, 3), bg_rgb, dtype=np.uint8))
+        draw_utf8_text(pil_r2, (10, 3), line2, fill=subtext_rgb, size=sz_sub, max_width=out_w - 16)
+        strip[row1_h:, :] = np.array(pil_r2, dtype=np.uint8)
+    else:
+        pil_single = Image.fromarray(strip)
+        draw_utf8_text(pil_single, (10, 4), line1, fill=text_rgb, size=sz_main, max_width=out_w - 16)
+        strip = np.array(pil_single, dtype=np.uint8, copy=True)
+
+    _OSD_STRIP_CACHE[key] = strip
+    return strip
 
 
 def build_dual_0_and_90_canvas(
@@ -2396,19 +2309,14 @@ def build_dual_0_and_90_canvas(
     focus_uv_0: Optional[Tuple[float, float]] = None,
     palette: Optional[OBSThemePalette] = None,
 ) -> np.ndarray:
-    """
-    高速將 Spout2 畫面分成「0° 橫向」與「90° 直向」兩個視窗並排顯示：
-      - 先將原圖縮放至預覽尺寸 `fit_w0 x fit_h`，再從小圖縮放並旋轉為 90° 視角 (減少 97% 旋轉像素量)
-      - 直接在 NumPy 陣列上繪製邊框與貼上快取標題列，省去全畫布 `Image.fromarray` 轉換。
-    """
     target_width = max(160, int(target_width))
     target_height = max(100, int(target_height))
 
     pal = palette or OBS_YAMI_DARK_PALETTE
     canvas = np.empty((target_height, target_width, 3), dtype=np.uint8)
     canvas[:, :] = pal.preview_canvas_rgb
-    header_h = 24 if target_height >= 180 else 4
-    footer_h = (52 if target_height >= 240 else 28) if settings.show_hud_info else 4
+    header_h = 26 if target_height >= 180 else 4
+    footer_h = (54 if target_height >= 240 else 28) if settings.show_hud_info else 4
     avail_h = max(32, target_height - header_h - footer_h - 4)
     gap = max(6, min(14, target_width // 70))
     avail_w = max(64, target_width - gap * 3)
@@ -2422,7 +2330,6 @@ def build_dual_0_and_90_canvas(
     fit_w0 = max(24, int(round(fit_h * aspect_0)))
     fit_w90 = max(24, int(round(fit_h * aspect_90)))
 
-    # 先縮放 0° 視角，再由已縮放的小圖產生 90° 直向視角 (大幅消除 1080p/4K 原圖旋轉瓶頸)
     resized_0 = _fast_resize_rgb(frame_rgb, fit_w0, fit_h)
     pre_90 = _fast_resize_rgb(resized_0, fit_h, fit_w90)
     resized_90 = _fast_rotate_90_ccw(pre_90)
@@ -2439,12 +2346,11 @@ def build_dual_0_and_90_canvas(
     start_x90 = start_x0 + fit_w0 + gap
     start_y = header_h + max(0, (avail_h - fit_h) // 2)
 
-    if header_h >= 20 and start_y >= 20:
+    if header_h >= 22 and start_y >= 24:
         hdr_strip = _get_cached_header_strip(target_width, start_x0, start_x90, pal.preview_canvas_rgb)
-        hy = max(0, start_y - 20)
-        canvas[hy:hy + 20, :] = hdr_strip
+        hy = max(0, start_y - 24)
+        canvas[hy:hy + 22, :] = hdr_strip
 
-    # 直接在 NumPy 畫布上繪製 1px 邊框並填入兩個視角畫面
     b0 = pal.view0_border_rgb
     b90 = pal.view90_border_rgb
     y_top = max(0, start_y - 1)
@@ -2490,10 +2396,8 @@ def render_camera_overlays(
     target_width: Optional[int] = None,
     target_height: Optional[int] = None,
     palette: Optional[OBSThemePalette] = None,
+    ai_status_text: str = "",
 ) -> np.ndarray:
-    """
-    在 RGB 畫面上高速繪製 0°/90° 雙視角、對焦方框、直方圖、構圖參考線與快取式 UTF-8 底部 OSD 狀態列。
-    """
     h_in, w_in, _ = frame_rgb.shape
     out_w = max(160, int(target_width)) if target_width is not None else max(860, w_in)
     out_h = max(100, int(target_height)) if target_height is not None else max(500, h_in)
@@ -2516,7 +2420,7 @@ def render_camera_overlays(
             palette=pal,
         )
     else:
-        footer_h = (52 if out_h >= 240 else 28) if settings.show_hud_info else 0
+        footer_h = (54 if out_h >= 240 else 28) if settings.show_hud_info else 0
         avail_h = max(32, out_h - footer_h)
         aspect = w_in / max(1.0, float(h_in))
         fit_h = min(avail_h, int(round(out_w / max(0.1, aspect))))
@@ -2534,7 +2438,7 @@ def render_camera_overlays(
 
     h, w, _ = out.shape
     if settings.show_hud_info:
-        bar_h = 52 if h >= 240 else 28
+        bar_h = 54 if h >= 240 else 28
         if h > bar_h:
             pose_text = ""
             if camera_pose is not None and w >= 640:
@@ -2545,10 +2449,13 @@ def render_camera_overlays(
                 f"[{spout_status}]  焦距: {focal_mm:.1f}mm   光圈: f/{aperture_f:.2f}   "
                 f"曝光: {exposure_ev:+.1f}EV   對焦: {focus_mode_str}  |  世界: {world_name} ({world_id}){pose_text}"
             )
-            line2 = (
-                "操作：左鍵點擊 = 對焦點  |  按住右鍵 = 視角旋轉  |  WASD = 移動  |  "
-                "R/F = 升降  |  Q/E = 翻滾  |  滾輪 = 焦距  |  Ctrl+滾輪 = 靈敏度  |  Home = 重置位置"
-            ) if bar_h >= 48 else ""
+            if ai_status_text:
+                line2 = ai_status_text
+            else:
+                line2 = (
+                    "操作：左鍵點擊 = 對焦點  |  按住右鍵 = 視角旋轉  |  WASD = 移動  |  "
+                    "R/F = 升降  |  Q/E = 翻滾  |  滾輪 = 焦距  |  Ctrl+滾輪 = 靈敏度  |  Home = 重置位置"
+                ) if bar_h >= 48 else ""
 
             osd_strip = _get_cached_osd_strip(
                 w, bar_h, line1, line2, pal.osd_bar_rgb, pal.osd_text_rgb, pal.osd_subtext_rgb
@@ -2559,15 +2466,14 @@ def render_camera_overlays(
 
 
 # ============================================================================
-# 4. 設定檔自動記錄與載入管理器 (支援 PyInstaller --onefile 同目錄自動建立 config.json)
+# 4. 設定檔自動記錄與載入管理器 (支援 PyInstaller --onefile 同目錄自動建立 config.json 與 model 資料夾)
 # ============================================================================
 
 def get_app_base_dir() -> Path:
     """
     取得應用程式真實所在目錄 (完整支援 PyInstaller `--onefile` / `--onedir` 打包與直接執行腳本)：
       - 當透過 PyInstaller `--onefile` 打包執行時 (`getattr(sys, 'frozen', False)` 為 `True` 或存在 `sys._MEIPASS`)，
-        `__file__` 會指向 `%TEMP%\_MEIxxxxxx` 臨時解壓縮目錄 (關閉程式即被刪除)；
-        此時必須使用 `Path(sys.executable).resolve().parent` 取得 `.exe` 執行檔所在的真實資料夾。
+        使用 `Path(sys.executable).resolve().parent` 取得 `.exe` 執行檔所在的真實資料夾。
       - 當直接以 Python 腳本執行時，回傳 `vrc_psc.py` 所在的資料夾 `Path(__file__).resolve().parent`。
     """
     if getattr(sys, "frozen", False) or hasattr(sys, "_MEIPASS"):
@@ -2578,6 +2484,16 @@ def get_app_base_dir() -> Path:
 def get_default_config_path() -> Path:
     """動態取得與 `.exe` 執行檔 (或 `.py` 腳本) 同目錄下的 `config.json` 絕對路徑。"""
     return get_app_base_dir() / "config.json"
+
+
+def get_default_model_dir() -> Path:
+    """動態取得與 `.exe` 執行檔 (或 `.py` 腳本) 同目錄下的 `model` 資料夾路徑，若不存在則自動建立。"""
+    mdir = get_app_base_dir() / "model"
+    try:
+        mdir.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        pass
+    return mdir
 
 
 DEFAULT_CONFIG_PATH = get_default_config_path()
@@ -2627,12 +2543,16 @@ class AppConfigData:
     wheel_zoom_step_radial: float = 0.04
     mouse_sensitivity: float = 0.22
 
+    ai_scan_duration_sec: float = 1.5
+    ai_orbit_radius_m: float = 2.0
+    model_dir: str = ""
+
     vrchat_api_enabled: bool = True
     vrchat_username: str = ""
     vrchat_password: str = ""
     vrchat_auth_cookie: str = ""
     vrchat_twofactor_cookie: str = ""
-    vrchat_user_agent: str = "VRCPrismStudioController/1.7 (https://github.com/github-harunadev/VRCPrismStudio)"
+    vrchat_user_agent: str = "VRCPrismStudioController/1.9 (https://github.com/github-harunadev/VRCPrismStudio)"
     vrchat_api_poll_interval_sec: float = 15.0
     last_known_world_id: str = "wrld_unknown"
     last_known_world_name: str = "Unknown World"
@@ -2640,7 +2560,7 @@ class AppConfigData:
 
     photo_dir: str = field(default_factory=lambda: str(Path.home() / "Pictures" / "VRChat"))
     vrchat_log_dir: str = ""
-    window_geometry: str = "1120x800"
+    window_geometry: str = "1120x820"
     theme_mode: str = ThemeMode.AUTO.value
 
 
@@ -2680,7 +2600,6 @@ class AppConfigManager:
                 self.config_path.parent.mkdir(parents=True, exist_ok=True)
                 self.config_path.write_text(payload_text, encoding="utf-8")
             except OSError:
-                # 若執行檔所在目錄無寫入權限，自動回退至當前工作目錄建立 config.json
                 try:
                     fallback_path = Path.cwd().resolve() / "config.json"
                     fallback_path.write_text(payload_text, encoding="utf-8")
@@ -2690,12 +2609,563 @@ class AppConfigManager:
 
 
 # ============================================================================
+# 4.5 AI 美學評分模型引擎 (NIMA / Aesthetic-Predictor in `./model`) 與自動環繞取景拍攝控制器
+# ============================================================================
+
+@dataclass
+class AestheticEvaluationResult:
+    """單幀畫面的美學評分與視覺顯著性主體分析結果 (分數範圍 1.0 ~ 10.0)。"""
+    total_score: float
+    neural_score: Optional[float]
+    composition_thirds_score: float
+    sharpness_dof_score: float
+    exposure_color_score: float
+    subject_uv: Tuple[float, float]
+    model_name: str
+
+
+@dataclass
+class AICandidateShot:
+    """AI 環繞取景過程中的單一候選鏡頭參數與評分記錄。"""
+    step_index: int
+    pos_x: float
+    pos_y: float
+    pos_z: float
+    pitch_deg: float
+    yaw_deg: float
+    roll_deg: float
+    zoom_radial: float
+    focal_mm: float
+    aperture_radial: float
+    aperture_f: float
+    evaluation: AestheticEvaluationResult
+
+
+class AestheticPredictorEngine:
+    """
+    輕量級美學評分模型推論與構圖評估引擎：
+      - 自動搜尋 `model/` 資料夾下的模型檔案：
+        1. `.onnx` 模型 (如 `nima.onnx`, `nima_mobilenetv2.onnx`, `aesthetic_predictor.onnx`, `clip_aesthetic.onnx`)：
+           優先使用 `onnxruntime` (支援 DirectML / CUDA / CPU)，若未安裝 `onnxruntime` 則自動使用 OpenCV `cv2.dnn.readNetFromONNX`。
+           自動識別 10 維 AVA 分佈輸出 (`sum(i * p_i)`, i=1..10) 或單一純量美學分數輸出。
+        2. `.pt` / `.pth` / `.ts` TorchScript 或 PyTorch 權重檔 (若系統已安裝 `torch`)。
+      - 結合構圖美學特徵 (三分法顯著性主體落點、主體清晰度與景深分離度、動態範圍曝光平衡、色彩和諧度)，
+        同時計算出畫面中主體的正規化座標 `subject_uv = (u, v)` 供自動對焦使用。
+    """
+
+    SUPPORTED_EXTENSIONS = (".onnx", ".pt", ".pth", ".ts")
+
+    def __init__(self, model_dir: Optional[str | Path] = None) -> None:
+        self.model_dir = Path(model_dir).resolve() if model_dir else get_default_model_dir()
+        try:
+            self.model_dir.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            pass
+
+        self.loaded_model_path: Optional[Path] = None
+        self.backend_type: str = "builtin_cv"
+        self._ort_session: Any = None
+        self._ort_input_name: str = ""
+        self._ort_input_size: Tuple[int, int] = (224, 224)
+        self._cv_net: Any = None
+        self._torch_model: Any = None
+        self._lock = threading.Lock()
+
+        self.reload_model()
+
+    @property
+    def model_display_name(self) -> str:
+        if self.loaded_model_path is not None:
+            return f"{self.backend_type.upper()}:{self.loaded_model_path.name}"
+        return "Builtin-NIMA-CV (model資料夾內建多維美學評估)"
+
+    def discover_model_files(self) -> List[Path]:
+        if not self.model_dir.exists() or not self.model_dir.is_dir():
+            return []
+        found: List[Path] = []
+        for ext in self.SUPPORTED_EXTENSIONS:
+            found.extend(sorted(self.model_dir.glob(f"*{ext}")))
+        # 優先排列名稱含有 nima 或 aesthetic 的模型
+        found.sort(
+            key=lambda p: (
+                0 if ("nima" in p.name.lower() or "aesthetic" in p.name.lower()) else 1,
+                p.name.lower(),
+            )
+        )
+        return found
+
+    def reload_model(self) -> bool:
+        """重新掃描 `model/` 資料夾並載入找到的第一個可用 NIMA / Aesthetic-Predictor 模型。"""
+        with self._lock:
+            self._ort_session = None
+            self._cv_net = None
+            self._torch_model = None
+            self.loaded_model_path = None
+            self.backend_type = "builtin_cv"
+
+            candidates = self.discover_model_files()
+            for cand in candidates:
+                ext = cand.suffix.lower()
+                if ext == ".onnx":
+                    if HAS_ORT:
+                        try:
+                            providers = ["CPUExecutionProvider"]
+                            avail = ort.get_available_providers()
+                            for pref in ("DmlExecutionProvider", "CUDAExecutionProvider"):
+                                if pref in avail:
+                                    providers.insert(0, pref)
+                            sess = ort.InferenceSession(str(cand), providers=providers)
+                            inp = sess.get_inputs()[0]
+                            self._ort_input_name = inp.name
+                            shape = inp.shape
+                            if len(shape) == 4 and isinstance(shape[2], int) and isinstance(shape[3], int):
+                                self._ort_input_size = (int(shape[3]), int(shape[2]))
+                            else:
+                                self._ort_input_size = (224, 224)
+                            self._ort_session = sess
+                            self.loaded_model_path = cand
+                            self.backend_type = "onnxruntime"
+                            return True
+                        except Exception:
+                            pass
+
+                    if HAS_CV2 and hasattr(cv2, "dnn"):
+                        try:
+                            net = cv2.dnn.readNetFromONNX(str(cand))
+                            self._cv_net = net
+                            self._ort_input_size = (224, 224)
+                            self.loaded_model_path = cand
+                            self.backend_type = "opencv_dnn"
+                            return True
+                        except Exception:
+                            pass
+
+                elif ext in (".pt", ".pth", ".ts"):
+                    try:
+                        import torch  # type: ignore
+                        jit_m = torch.jit.load(str(cand), map_location="cpu")
+                        jit_m.eval()
+                        self._torch_model = jit_m
+                        self.loaded_model_path = cand
+                        self.backend_type = "torchscript"
+                        return True
+                    except Exception:
+                        pass
+
+            return False
+
+    @staticmethod
+    def _parse_neural_output_to_score(raw_out: np.ndarray) -> float:
+        """
+        將 NIMA 或 Aesthetic-Predictor 的輸出張量轉換為 `1.0 ~ 10.0` 美學分數：
+          - 若輸出元素數為 10 (NIMA AVA 1~10 分機率或 Logits)：計算期望值 `sum(i * p_i, i=1..10)`
+          - 若輸出為純量 (Aesthetic-Predictor 直接預測分數)：直接限制於 `[1.0, 10.0]`
+        """
+        arr = np.asarray(raw_out, dtype=np.float64).ravel()
+        if arr.size == 0:
+            return 5.0
+        if arr.size == 10:
+            # 判斷是否已經是總和為 1 的機率分佈，否則套用 Softmax
+            if np.any(arr < 0.0) or not (0.95 <= float(np.sum(arr)) <= 1.05):
+                shifted = arr - np.max(arr)
+                exp_v = np.exp(shifted)
+                probs = exp_v / max(1e-9, float(np.sum(exp_v)))
+            else:
+                probs = arr / max(1e-9, float(np.sum(arr)))
+            weights = np.arange(1.0, 11.0, dtype=np.float64)
+            score = float(np.sum(probs * weights))
+            return clamp(score, 1.0, 10.0)
+        if arr.size == 1:
+            val = float(arr[0])
+            # 若模型輸出為 0.0~1.0 歸一化值，映射至 1.0~10.0
+            if 0.0 <= val <= 1.0:
+                return clamp(1.0 + val * 9.0, 1.0, 10.0)
+            return clamp(val, 1.0, 10.0)
+        # 多維度特徵輸出時取加權期望
+        probs = np.exp(arr - np.max(arr))
+        probs /= max(1e-9, float(np.sum(probs)))
+        grid = np.linspace(1.0, 10.0, arr.size, dtype=np.float64)
+        return clamp(float(np.sum(probs * grid)), 1.0, 10.0)
+
+    def _infer_neural_model(self, frame_rgb: np.ndarray) -> Optional[float]:
+        """若 `model/` 資料夾已載入神經網路模型，執行前向推論回傳 `1.0 ~ 10.0` 分數。"""
+        with self._lock:
+            if self.backend_type == "builtin_cv":
+                return None
+            tw, th = self._ort_input_size
+            resized = _fast_resize_rgb(frame_rgb, tw, th).astype(np.float32) / 255.0
+            # ImageNet / CLIP 標準化
+            mean = np.array([0.485, 0.456, 0.406], dtype=np.float32)
+            std = np.array([0.229, 0.224, 0.225], dtype=np.float32)
+            norm = (resized - mean) / std
+            chw = np.transpose(norm, (2, 0, 1))[None, :, :, :]  # (1, 3, H, W)
+
+            try:
+                if self.backend_type == "onnxruntime" and self._ort_session is not None:
+                    outputs = self._ort_session.run(None, {self._ort_input_name: chw})
+                    return self._parse_neural_output_to_score(outputs[0])
+                if self.backend_type == "opencv_dnn" and self._cv_net is not None:
+                    self._cv_net.setInput(chw)
+                    out = self._cv_net.forward()
+                    return self._parse_neural_output_to_score(out)
+                if self.backend_type == "torchscript" and self._torch_model is not None:
+                    import torch  # type: ignore
+                    with torch.no_grad():
+                        t_in = torch.from_numpy(chw)
+                        out = self._torch_model(t_in).cpu().numpy()
+                        return self._parse_neural_output_to_score(out)
+            except Exception:
+                return None
+        return None
+
+    def evaluate_frame(self, frame_rgb: np.ndarray) -> AestheticEvaluationResult:
+        """
+        評估單幀畫面的美學品質與主體位置：
+          1. 計算視覺顯著性圖 (Visual Saliency Map) 與主體重心 `subject_uv = (u, v)`
+          2. 評估三分法構圖得分 (`composition_thirds_score`)、主體清晰度與景深分離度 (`sharpness_dof_score`)、曝光與色彩平衡 (`exposure_color_score`)
+          3. 若 `model/` 中載入了 NIMA / Aesthetic-Predictor 模型，將神經網路美學得分 (權重 75%) 與構圖評估 (權重 25%) 融合。
+        """
+        small = _fast_resize_rgb(frame_rgb, 160, 90).astype(np.float32)
+        h, w, _ = small.shape
+
+        r = small[:, :, 0]
+        g = small[:, :, 1]
+        b = small[:, :, 2]
+        luma = 0.299 * r + 0.587 * g + 0.114 * b
+
+        # 1. 計算邊緣梯度與局部對比度顯著性 (Saliency Map)
+        gx = np.abs(np.diff(luma, axis=1, prepend=luma[:, :1]))
+        gy = np.abs(np.diff(luma, axis=0, prepend=luma[:1, :]))
+        grad_mag = np.sqrt(gx * gx + gy * gy)
+
+        max_ch = np.maximum(np.maximum(r, g), b)
+        min_ch = np.minimum(np.minimum(r, g), b)
+        sat = (max_ch - min_ch) / np.maximum(1.0, max_ch)
+
+        # 中央與三分點先驗權重 (避免背景邊緣雜訊搶走主體中心)
+        yy = np.linspace(0.0, 1.0, h, dtype=np.float32)[:, None]
+        xx = np.linspace(0.0, 1.0, w, dtype=np.float32)[None, :]
+        center_prior = np.exp(-((xx - 0.5) ** 2 + (yy - 0.5) ** 2) / 0.28)
+        saliency = (grad_mag * 0.7 + sat * 45.0 * 0.3) * (0.35 + 0.65 * center_prior)
+
+        total_sal = float(np.sum(saliency))
+        if total_sal > 1e-5:
+            u_sal = float(np.sum(xx * saliency) / total_sal)
+            v_sal = float(np.sum(yy * saliency) / total_sal)
+        else:
+            u_sal, v_sal = 0.5, 0.5
+        u_sal = clamp(u_sal, 0.12, 0.88)
+        v_sal = clamp(v_sal, 0.12, 0.88)
+
+        # 2. 三分法與黃金構圖得分 (檢查顯著性峰值與 4 個三分交點的距離，以及三分線上能量集中度)
+        thirds_pts = ((1.0 / 3.0, 1.0 / 3.0), (2.0 / 3.0, 1.0 / 3.0), (1.0 / 3.0, 2.0 / 3.0), (2.0 / 3.0, 2.0 / 3.0))
+        min_dist_thirds = min(math.hypot(u_sal - tx, v_sal - ty) for tx, ty in thirds_pts)
+        # 距離三分點越近 (理想 <= 0.18) 得分越高
+        thirds_align = math.exp(-(min_dist_thirds ** 2) / 0.045)
+
+        # 檢查主體區域能量佔比 (Subject Prominence)
+        rx0 = max(0, int((u_sal - 0.18) * w))
+        rx1 = min(w, int((u_sal + 0.18) * w))
+        ry0 = max(0, int((v_sal - 0.22) * h))
+        ry1 = min(h, int((v_sal + 0.22) * h))
+        subj_sal_mean = float(np.mean(saliency[ry0:ry1, rx0:rx1])) if (rx1 > rx0 and ry1 > ry0) else 1.0
+        global_sal_mean = max(1e-4, float(np.mean(saliency)))
+        prominence = clamp((subj_sal_mean / global_sal_mean - 0.8) / 1.4, 0.0, 1.0)
+        comp_score = clamp(1.0 + 9.0 * (0.55 * thirds_align + 0.45 * prominence), 1.0, 10.0)
+
+        # 3. 主體清晰度與景深分離度得分 (Subject Sharpness vs Border Bokeh Separation)
+        subj_grad = float(np.mean(grad_mag[ry0:ry1, rx0:rx1])) if (rx1 > rx0 and ry1 > ry0) else float(np.mean(grad_mag))
+        border_mask = np.ones((h, w), dtype=bool)
+        border_mask[int(h * 0.15):int(h * 0.85), int(w * 0.15):int(w * 0.85)] = False
+        border_grad = max(0.5, float(np.mean(grad_mag[border_mask])))
+        dof_ratio = clamp((subj_grad / border_grad - 0.7) / 1.8, 0.0, 1.0)
+        sharp_norm = clamp(subj_grad / 18.0, 0.0, 1.0)
+        sharp_dof_score = clamp(1.0 + 9.0 * (0.55 * sharp_norm + 0.45 * dof_ratio), 1.0, 10.0)
+
+        # 4. 曝光平衡、動態範圍與色彩豐富度得分
+        mean_luma = float(np.mean(luma))
+        std_luma = float(np.std(luma))
+        over_exposed = float(np.mean(luma > 248.0))
+        under_exposed = float(np.mean(luma < 7.0))
+        # 理想平均亮度約在 105 ~ 140 之間
+        luma_balance = math.exp(-((mean_luma - 122.0) ** 2) / (2.0 * (48.0 ** 2)))
+        contrast_norm = clamp(std_luma / 58.0, 0.0, 1.0)
+        sat_mean = float(np.mean(sat))
+        color_harmony = math.exp(-((sat_mean - 0.42) ** 2) / (2.0 * (0.25 ** 2)))
+        clip_penalty = clamp(1.0 - 2.5 * (over_exposed + under_exposed), 0.1, 1.0)
+        exp_color_score = clamp(
+            1.0 + 9.0 * clip_penalty * (0.45 * luma_balance + 0.30 * contrast_norm + 0.25 * color_harmony),
+            1.0,
+            10.0,
+        )
+
+        cv_total = clamp(
+            0.40 * comp_score + 0.32 * sharp_dof_score + 0.28 * exp_color_score,
+            1.0,
+            10.0,
+        )
+
+        neural_val = self._infer_neural_model(frame_rgb)
+        if neural_val is not None:
+            final_score = clamp(0.75 * neural_val + 0.25 * cv_total, 1.0, 10.0)
+        else:
+            final_score = cv_total
+
+        return AestheticEvaluationResult(
+            total_score=round(final_score, 3),
+            neural_score=round(neural_val, 3) if neural_val is not None else None,
+            composition_thirds_score=round(comp_score, 3),
+            sharpness_dof_score=round(sharp_dof_score, 3),
+            exposure_color_score=round(exp_color_score, 3),
+            subject_uv=(round(u_sal, 4), round(v_sal, 4)),
+            model_name=self.model_display_name,
+        )
+
+
+class AIAutoFramingController:
+    """
+    「AI取景拍攝」自動環繞取景與快門觸發控制器：
+      - 當玩家按下「AI取景拍攝」時，以當前鏡頭前方的目標主體為中心，
+        在 `duration_sec` (預設 1.5 秒，可設 1~2 秒) 內自動在主體周圍平滑旋轉移動鏡頭、
+        測試不同視角 (橫向環繞角、俯仰角、三分法構圖偏移) 與人像/特寫焦距及光圈。
+      - 即時讀取 Spout2 畫面並透過 `AestheticPredictorEngine` (支援 `model/` 資料夾下的 NIMA / Aesthetic-Predictor) 計算美學分數。
+      - 掃描完成後自動將鏡頭移動至美學分數最高的位置、角度與焦距，自動設定主體對焦點，並觸發 VRChat 快門拍照 (`/usercamera/Capture`)。
+    """
+
+    def __init__(
+        self,
+        osc_controller: VRCPrismOSCController,
+        spout_receiver: Spout2FrameReceiver,
+        aesthetic_engine: Optional[AestheticPredictorEngine] = None,
+        duration_sec: float = 1.5,
+        orbit_radius_m: float = 2.0,
+    ) -> None:
+        self.osc_controller = osc_controller
+        self.spout_receiver = spout_receiver
+        self.aesthetic_engine = aesthetic_engine or AestheticPredictorEngine()
+        self.duration_sec = clamp(float(duration_sec), 0.5, 4.0)
+        self.orbit_radius_m = max(0.5, float(orbit_radius_m))
+        self.is_scanning = False
+        self.status_overlay_text: str = ""
+        self.last_best_shot: Optional[AICandidateShot] = None
+        self._lock = threading.Lock()
+
+    def build_candidate_trajectory(
+        self,
+        base_state: PrismCameraState,
+        calibration: LensCalibrationConfig,
+        num_steps: int = 10,
+    ) -> List[Tuple[float, float, float, float, float, float, float, float]]:
+        """
+        以當前相機正前方 `orbit_radius_m` 處的主體中心為支點，
+        生成環繞主體的候選 `(pos_x, pos_y, pos_z, pitch_deg, yaw_deg, roll_deg, zoom_radial, aperture_radial)` 列表。
+        """
+        n = max(4, int(num_steps))
+        px0, py0, pz0 = base_state.pos_x, base_state.pos_y, base_state.pos_z
+        pitch0, yaw0 = base_state.pitch_deg, base_state.yaw_deg
+        base_focal = calibration.radial_to_focal_mm(base_state.zoom_radial)
+
+        # 1. 計算當前鏡頭正前方距離 R 的主體錨點座標 P_subject
+        _, _, (fx, fy, fz) = euler_unity_basis_vectors(pitch0, yaw0, 0.0)
+        r0 = self.orbit_radius_m
+        subj_x = px0 + fx * r0
+        subj_y = py0 + fy * r0
+        subj_z = pz0 + fz * r0
+
+        # 2. 設計環繞角度、高度俯仰與焦距組合 (包含當前基準、三分法左右側角、微仰角人像、微俯角特寫與不同焦段)
+        # 候選焦距：圍繞當前焦距與經典人像焦段 (35mm, 50mm, 85mm, 105mm)
+        candidate_focals = [
+            base_focal,
+            clamp(base_focal * 0.80, calibration.min_focal_mm, calibration.max_focal_mm),
+            clamp(50.0, calibration.min_focal_mm, calibration.max_focal_mm),
+            clamp(85.0, calibration.min_focal_mm, calibration.max_focal_mm),
+            clamp(base_focal * 1.25, calibration.min_focal_mm, calibration.max_focal_mm),
+            clamp(35.0, calibration.min_focal_mm, calibration.max_focal_mm),
+            clamp(105.0, calibration.min_focal_mm, calibration.max_focal_mm),
+        ]
+        # 候選光圈 f 值 (大光圈景深至適中銳利光圈)
+        candidate_apertures = [2.0, 2.8, 1.8, 4.0, 2.2]
+
+        trajectory: List[Tuple[float, float, float, float, float, float, float, float]] = []
+        for i in range(n):
+            if i == 0:
+                # 第 0 步：保留原始位置但將 Roll 校正水平
+                trajectory.append(
+                    (px0, py0, pz0, pitch0, yaw0, 0.0, base_state.zoom_radial, base_state.aperture_radial)
+                )
+                continue
+
+            phase = (i / float(n - 1)) * 2.0 * math.pi
+            # 橫向環繞角度 (-18° ~ +18°)
+            delta_orbit_yaw = 18.0 * math.sin(phase)
+            # 垂直俯仰角度 (-5° ~ +6°)
+            delta_orbit_pitch = 5.5 * math.cos(phase * 0.5)
+
+            cand_focal = candidate_focals[i % len(candidate_focals)]
+            cand_ap_f = clamp(
+                candidate_apertures[i % len(candidate_apertures)],
+                calibration.min_aperture_f,
+                calibration.max_aperture_f,
+            )
+            cand_zoom_rad = calibration.focal_mm_to_radial(cand_focal)
+            cand_ap_rad = calibration.aperture_f_to_radial(cand_ap_f)
+
+            # 根據焦距變化微調環繞半徑 (Dolly-Zoom 補償，使主體在畫面中保持合適大小)
+            focal_ratio = clamp(cand_focal / max(12.0, base_focal), 0.65, 1.45)
+            orbit_r = r0 * (focal_ratio ** 0.35)
+
+            orbit_yaw = wrap_angle_180(yaw0 + delta_orbit_yaw)
+            orbit_pitch = clamp(pitch0 + delta_orbit_pitch, -75.0, 75.0)
+
+            # 由該方向反向推算相機在球面上的 3D 位置，使鏡頭對準 P_subject 並帶有些許三分法構圖視角偏移
+            _, _, (dir_x, dir_y, dir_z) = euler_unity_basis_vectors(orbit_pitch, orbit_yaw, 0.0)
+            cam_x = subj_x - dir_x * orbit_r
+            cam_y = subj_y - dir_y * orbit_r
+            cam_z = subj_z - dir_z * orbit_r
+
+            # 加入微幅三分法取景視角偏移 (±3.5°)，讓主體自然落在三分交點附近
+            framing_yaw_offset = 3.5 * math.cos(phase)
+            framing_pitch_offset = -1.8 * math.sin(phase)
+            look_yaw = wrap_angle_180(orbit_yaw + framing_yaw_offset)
+            look_pitch = clamp(orbit_pitch + framing_pitch_offset, -85.0, 85.0)
+
+            trajectory.append(
+                (cam_x, cam_y, cam_z, look_pitch, look_yaw, 0.0, cand_zoom_rad, cand_ap_rad)
+            )
+
+        return trajectory
+
+    def execute_auto_framing_capture(
+        self,
+        num_steps: int = 10,
+        step_dwell_sec: Optional[float] = None,
+        shutter_settle_sec: float = 0.15,
+        on_progress: Optional[Callable[[int, int, AICandidateShot, AICandidateShot], None]] = None,
+        on_completed: Optional[Callable[[AICandidateShot], None]] = None,
+    ) -> Optional[AICandidateShot]:
+        """
+        同步執行一輪 1~2 秒的 AI 環繞取景評分與快門觸發 (可於背景執行緒呼叫或直接於測試中呼叫)：
+          1. 依序移動鏡頭至每個環繞候選點並發送 OSC
+          2. 擷取當前畫面並以 `AestheticPredictorEngine` 評分
+          3. 找出最高分候選點，將相機定位至該最佳位置/角度/焦距/光圈，設定對焦點並觸發快門拍照。
+        """
+        with self._lock:
+            if self.is_scanning:
+                return None
+            self.is_scanning = True
+
+        try:
+            self.aesthetic_engine.reload_model()
+            base_state = dataclasses.replace(self.osc_controller.state)
+            cal = dataclasses.replace(self.osc_controller.calibration)
+            steps = max(4, int(num_steps))
+            dwell = float(step_dwell_sec) if step_dwell_sec is not None else (self.duration_sec / float(steps))
+            dwell = max(0.0, min(0.5, dwell))
+
+            candidates = self.build_candidate_trajectory(base_state, cal, num_steps=steps)
+            best_shot: Optional[AICandidateShot] = None
+
+            for idx, (cx, cy, cz, cpitch, cyaw, croll, czoom, cap_rad) in enumerate(candidates, 1):
+                self.osc_controller.set_pose(
+                    pos_x=cx,
+                    pos_y=cy,
+                    pos_z=cz,
+                    pitch_deg=cpitch,
+                    yaw_deg=cyaw,
+                    roll_deg=croll,
+                    send_now=False,
+                )
+                with self.osc_controller._lock:
+                    self.osc_controller.state.zoom_radial = clamp01(czoom)
+                    self.osc_controller.state.aperture_radial = clamp01(cap_rad)
+                self.osc_controller.send_all(immediate=True)
+
+                if dwell > 0.0:
+                    time.sleep(dwell)
+
+                focal_mm = self.osc_controller.current_focal_length_mm
+                aperture_f = self.osc_controller.current_aperture_f
+                exposure_ev = self.osc_controller.current_exposure_ev
+                pose_tuple = (cx, cy, cz, cpitch, cyaw, croll)
+
+                frame_rgb = self.spout_receiver.receive_frame(
+                    focal_mm=focal_mm,
+                    aperture_f=aperture_f,
+                    camera_pose=pose_tuple,
+                    exposure_ev=exposure_ev,
+                )
+                eval_res = self.aesthetic_engine.evaluate_frame(frame_rgb)
+
+                shot = AICandidateShot(
+                    step_index=idx,
+                    pos_x=cx,
+                    pos_y=cy,
+                    pos_z=cz,
+                    pitch_deg=cpitch,
+                    yaw_deg=cyaw,
+                    roll_deg=croll,
+                    zoom_radial=czoom,
+                    focal_mm=focal_mm,
+                    aperture_radial=cap_rad,
+                    aperture_f=aperture_f,
+                    evaluation=eval_res,
+                )
+
+                if best_shot is None or shot.evaluation.total_score > best_shot.evaluation.total_score:
+                    best_shot = shot
+
+                self.status_overlay_text = (
+                    f"[AI取景掃描 {idx}/{steps}] 當前美學: {shot.evaluation.total_score:.2f}/10  |  "
+                    f"最佳: {best_shot.evaluation.total_score:.2f}/10 ({best_shot.focal_mm:.0f}mm f/{best_shot.aperture_f:.1f})  |  "
+                    f"模型: {eval_res.model_name}"
+                )
+                if on_progress is not None:
+                    on_progress(idx, steps, shot, best_shot)
+
+            if best_shot is not None:
+                # 鎖定最佳美學角度、焦距、光圈與主體對焦點
+                self.osc_controller.set_pose(
+                    pos_x=best_shot.pos_x,
+                    pos_y=best_shot.pos_y,
+                    pos_z=best_shot.pos_z,
+                    pitch_deg=best_shot.pitch_deg,
+                    yaw_deg=best_shot.yaw_deg,
+                    roll_deg=best_shot.roll_deg,
+                    send_now=False,
+                )
+                with self.osc_controller._lock:
+                    self.osc_controller.state.zoom_radial = clamp01(best_shot.zoom_radial)
+                    self.osc_controller.state.aperture_radial = clamp01(best_shot.aperture_radial)
+                u_best, v_best = best_shot.evaluation.subject_uv
+                self.osc_controller.set_focus_point_uv(u_best, v_best, send_now=False)
+                self.osc_controller.send_all(immediate=True)
+
+                if shutter_settle_sec > 0.0:
+                    time.sleep(shutter_settle_sec)
+
+                # 觸發 VRChat 原生快門拍照
+                self.osc_controller.trigger_vrchat_capture()
+                self.last_best_shot = best_shot
+                self.status_overlay_text = (
+                    f"[AI取景完成並已觸發快門] 最高美學分數: {best_shot.evaluation.total_score:.2f}/10 "
+                    f"(三分構圖:{best_shot.evaluation.composition_thirds_score:.1f} 景深清晰:{best_shot.evaluation.sharpness_dof_score:.1f}) | "
+                    f"採用: {best_shot.focal_mm:.1f}mm f/{best_shot.aperture_f:.2f}"
+                )
+                if on_completed is not None:
+                    on_completed(best_shot)
+
+            return best_shot
+        finally:
+            with self._lock:
+                self.is_scanning = False
+
+
+# ============================================================================
 # 5. VRChat API 客戶端 (`GET /auth/user` & `GET /worlds/{id}`) 與本地 Log 雙重世界追蹤器
 # ============================================================================
 
 @dataclass
 class VRChatWorldInfo:
-    """當前所在的 VRChat 世界資訊。"""
     world_id: str = "wrld_unknown"
     world_name: str = "Unknown World"
     instance_id: str = ""
@@ -2748,7 +3218,7 @@ class VRChatAPIClient:
     def _build_headers(self, include_basic_auth: bool = False) -> Dict[str, str]:
         cfg = self.config_manager.data
         headers: Dict[str, str] = {
-            "User-Agent": cfg.vrchat_user_agent or "VRCPrismStudioController/1.7",
+            "User-Agent": cfg.vrchat_user_agent or "VRCPrismStudioController/1.9",
             "Accept": "application/json",
         }
         cookie_parts: List[str] = []
@@ -3038,46 +3508,45 @@ class VRChatLogWorldTracker:
         return self.current_world
 
     def refresh_from_latest_log(self, allow_api: bool = True, force_api: bool = False) -> VRChatWorldInfo:
+        if allow_api:
+            api_res = self.refresh_from_api(force=force_api)
+            if api_res is not None and api_res.world_id != "wrld_unknown":
+                return api_res
+
         if self.log_dir.exists():
-            candidates = sorted(
+            log_files = sorted(
                 self.log_dir.glob("output_log_*.txt"),
                 key=lambda p: p.stat().st_mtime,
                 reverse=True,
             )
-            for log_file in candidates[:2]:
+            for lf in log_files[:3]:
                 try:
-                    content = log_file.read_text(encoding="utf-8", errors="replace")
-                    if "Entering Room:" in content or "Joining wrld_" in content or "Joining or Creating Room:" in content:
-                        self.parse_log_text(content)
-                        break
+                    with lf.open("rb") as f:
+                        f.seek(0, os.SEEK_END)
+                        size = f.tell()
+                        read_len = min(size, 768 * 1024)
+                        f.seek(size - read_len, os.SEEK_SET)
+                        tail_text = f.read().decode("utf-8", errors="replace")
+                    info = self.parse_log_text(tail_text)
+                    if info.world_id != "wrld_unknown" or info.world_name != "Unknown World":
+                        if info.world_id.startswith("wrld_") and info.world_name == "Unknown World" and allow_api:
+                            fetched_name = self.api_client.fetch_world_name(info.world_id)
+                            if fetched_name:
+                                self.current_world.world_name = fetched_name
+                                self._persist_world_to_config()
+                        return self.current_world
                 except OSError:
                     continue
-
-        if allow_api:
-            api_info = self.refresh_from_api(force=force_api)
-            if api_info is not None:
-                return api_info
-
-            if (
-                self.current_world.world_id.startswith("wrld_")
-                and self.current_world.world_name in ("", "Unknown World")
-                and self.config_manager.data.vrchat_api_enabled
-            ):
-                fetched_name = self.api_client.fetch_world_name(self.current_world.world_id)
-                if fetched_name:
-                    self.current_world.world_name = fetched_name
-                    self._persist_world_to_config()
 
         return self.current_world
 
 
 # ============================================================================
-# 6. 相機規格 IFD0 / EXIF (含 ExposureBiasValue EV) / XMP 照片 Metadata 寫入器
+# 6. 相機規格 IFD0 / Exif SubIFD / XMP 照片 Metadata 寫入與資料夾監聽器
 # ============================================================================
 
 @dataclass
 class PhotoCaptureMetadata:
-    """寫入 VRChat 照片檔案的完整拍攝參數與世界資訊。"""
     world_id: str
     world_name: str
     focal_length_mm: float
@@ -3086,448 +3555,364 @@ class PhotoCaptureMetadata:
     focus_mode: str = FocusMode.POINT_AF.value
     camera_model: str = ClientCameraType.VRCLENS.value
     camera_make: str = "VRChat"
+    captured_at: str = field(default_factory=lambda: datetime.now().strftime("%Y:%m:%d %H:%M:%S"))
     zoom_radial: float = 0.0
     aperture_radial: float = 0.0
     exposure_radial: float = 0.5
     focus_radial: float = 0.0
     camera_position: Tuple[float, float, float] = (0.0, 0.0, 0.0)
     camera_rotation: Tuple[float, float, float] = (0.0, 0.0, 0.0)
-    captured_at: str = field(default_factory=lambda: datetime.now().strftime("%Y:%m:%d %H:%M:%S"))
 
     def to_json(self) -> str:
-        return json.dumps(
-            {
-                "application": "VRChatPrismStudioController",
-                "camera_make": self.camera_make,
-                "camera_model": self.camera_model,
-                "world_id": self.world_id,
-                "world_name": self.world_name,
-                "focal_length_mm": round(float(self.focal_length_mm), 2),
-                "aperture_f": round(float(self.aperture_f), 2),
-                "exposure_ev": round(float(self.exposure_ev), 2),
-                "focus_mode": self.focus_mode,
+        payload = {
+            "application": "VRChatPrismStudioController (VRC PSC)",
+            "camera_make": self.camera_make,
+            "camera_model": self.camera_model,
+            "world_id": self.world_id,
+            "world_name": self.world_name,
+            "focal_length_mm": round(float(self.focal_length_mm), 2),
+            "aperture_f": round(float(self.aperture_f), 2),
+            "exposure_ev": round(float(self.exposure_ev), 2),
+            "focus_mode": self.focus_mode,
+            "captured_at": self.captured_at,
+            "osc_raw": {
                 "zoom_radial": round(float(self.zoom_radial), 4),
                 "aperture_radial": round(float(self.aperture_radial), 4),
                 "exposure_radial": round(float(self.exposure_radial), 4),
                 "focus_radial": round(float(self.focus_radial), 4),
-                "camera_position": [round(float(x), 4) for x in self.camera_position],
-                "camera_rotation": [round(float(x), 2) for x in self.camera_rotation],
-                "captured_at": self.captured_at,
+                "position": [round(float(x), 3) for x in self.camera_position],
+                "rotation_euler": [round(float(x), 2) for x in self.camera_rotation],
             },
-            ensure_ascii=False,
-        )
-
-
-def build_exif_bytes(meta: PhotoCaptureMetadata) -> bytes:
-    """建構標準 Little-Endian (`II*\\0`) TIFF/EXIF 二進位資料，將基礎拍攝與世界訊息寫入 IFD0 與 Exif SubIFD。"""
-    summary_str = (
-        f"World: {meta.world_name} ({meta.world_id}) | "
-        f"Camera: {meta.camera_model} | "
-        f"FocalLength: {meta.focal_length_mm:.1f}mm | Aperture: f/{meta.aperture_f:.2f} | "
-        f"Exposure: {meta.exposure_ev:+.2f} EV | Focus: {meta.focus_mode}"
-    )
-    img_desc = summary_str.encode("utf-8") + b"\x00"
-    make_str = (meta.camera_make or "VRChat").encode("utf-8") + b"\x00"
-    model_str = (meta.camera_model or ClientCameraType.VRCLENS.value).encode("utf-8") + b"\x00"
-    software_str = b"VRChatPrismStudioController\x00"
-    dt_str = (meta.captured_at[:19].encode("ascii", errors="replace") + b"\x00")
-    artist_str = f"{meta.world_name} ({meta.world_id})".encode("utf-8") + b"\x00"
-    copyright_str = f"{meta.world_id}".encode("utf-8") + b"\x00"
-    lens_make_str = b"VRCPrismStudio\x00"
-    lens_model_str = f"{meta.camera_model} {meta.focal_length_mm:.1f}mm f/{meta.aperture_f:.2f}".encode("utf-8") + b"\x00"
-
-    def _utf16le_nt(text: str) -> bytes:
-        return text.encode("utf-16le") + b"\x00\x00"
-
-    xp_title = _utf16le_nt(f"{meta.world_name} ({meta.world_id})")
-    xp_comment = _utf16le_nt(summary_str)
-    xp_author = _utf16le_nt(meta.camera_model)
-    xp_keywords = _utf16le_nt(
-        f"VRChat;{meta.camera_model};{meta.world_id};{meta.world_name};{meta.focal_length_mm:.0f}mm;f/{meta.aperture_f:.1f};{meta.exposure_ev:+.1f}EV"
-    )
-    xp_subject = _utf16le_nt(
-        f"{meta.world_name} [{meta.world_id}] - {meta.focal_length_mm:.1f}mm f/{meta.aperture_f:.2f} {meta.exposure_ev:+.1f}EV"
-    )
-
-    fnumber_num = max(10, int(round(meta.aperture_f * 100)))
-    fnumber_den = 100
-
-    apex_val = 2.0 * math.log2(max(0.5, meta.aperture_f))
-    apex_num = max(0, int(round(apex_val * 100)))
-    apex_den = 100
-
-    ev_num = int(round(float(meta.exposure_ev) * 100))
-    ev_den = 100
-
-    focal_num = max(10, int(round(meta.focal_length_mm * 100)))
-    focal_den = 100
-    focal_35mm = max(1, min(65535, int(round(meta.focal_length_mm))))
-
-    user_comment_payload = b"ASCII\x00\x00\x00" + meta.to_json().encode("utf-8")
-
-    def _pad2(b: bytes) -> bytes:
-        return b + (b"\x00" if len(b) % 2 == 1 else b"")
-
-    ifd0_tags = [
-        (0x010E, 2, len(img_desc), img_desc),
-        (0x010F, 2, len(make_str), make_str),
-        (0x0110, 2, len(model_str), model_str),
-        (0x0112, 3, 1, struct.pack("<HH", 1, 0)),
-        (0x011A, 5, 1, struct.pack("<II", 72, 1)),
-        (0x011B, 5, 1, struct.pack("<II", 72, 1)),
-        (0x0128, 3, 1, struct.pack("<HH", 2, 0)),
-        (0x0131, 2, len(software_str), software_str),
-        (0x0132, 2, len(dt_str), dt_str),
-        (0x013B, 2, len(artist_str), artist_str),
-        (0x8298, 2, len(copyright_str), copyright_str),
-        (0x829D, 5, 1, struct.pack("<II", fnumber_num, fnumber_den)),
-        (0x8769, 4, 1, None),
-        (0x9204, 10, 1, struct.pack("<ii", ev_num, ev_den)),
-        (0x920A, 5, 1, struct.pack("<II", focal_num, focal_den)),
-        (0x9C9B, 1, len(xp_title), xp_title),
-        (0x9C9C, 1, len(xp_comment), xp_comment),
-        (0x9C9D, 1, len(xp_author), xp_author),
-        (0x9C9E, 1, len(xp_keywords), xp_keywords),
-        (0x9C9F, 1, len(xp_subject), xp_subject),
-    ]
-
-    exif_tags = [
-        (0x829D, 5, 1, struct.pack("<II", fnumber_num, fnumber_den)),
-        (0x9000, 7, 4, b"0232"),
-        (0x9003, 2, len(dt_str), dt_str),
-        (0x9004, 2, len(dt_str), dt_str),
-        (0x9101, 7, 4, b"\x01\x02\x03\x00"),
-        (0x9202, 5, 1, struct.pack("<II", apex_num, apex_den)),
-        (0x9204, 10, 1, struct.pack("<ii", ev_num, ev_den)),
-        (0x920A, 5, 1, struct.pack("<II", focal_num, focal_den)),
-        (0x9286, 7, len(user_comment_payload), user_comment_payload),
-        (0xA000, 7, 4, b"0100"),
-        (0xA001, 3, 1, struct.pack("<HH", 1, 0)),
-        (0xA405, 3, 1, struct.pack("<HH", focal_35mm, 0)),
-        (0xA433, 2, len(lens_make_str), lens_make_str),
-        (0xA434, 2, len(lens_model_str), lens_model_str),
-    ]
-
-    type_unit_map = {1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 7: 1, 9: 4, 10: 8}
-
-    ifd0_size = 2 + len(ifd0_tags) * 12 + 4
-    ifd0_data_start = 8 + ifd0_size
-
-    ifd0_data_blobs: List[bytes] = []
-    cur_offset = ifd0_data_start
-
-    resolved_ifd0: List[Tuple[int, int, int, bytes]] = []
-    exif_ifd_ptr_index = -1
-
-    for idx, (tag, ttype, count, raw_val) in enumerate(ifd0_tags):
-        if tag == 0x8769:
-            exif_ifd_ptr_index = idx
-            resolved_ifd0.append((tag, ttype, count, b"\x00\x00\x00\x00"))
-            continue
-        assert raw_val is not None
-        type_unit = type_unit_map[ttype]
-        total_bytes = count * type_unit
-        if total_bytes <= 4:
-            inline = raw_val.ljust(4, b"\x00")[:4]
-            resolved_ifd0.append((tag, ttype, count, inline))
-        else:
-            padded = _pad2(raw_val)
-            off = cur_offset
-            ifd0_data_blobs.append(padded)
-            cur_offset += len(padded)
-            resolved_ifd0.append((tag, ttype, count, struct.pack("<I", off)))
-
-    exif_ifd_offset = cur_offset
-    resolved_ifd0[exif_ifd_ptr_index] = (0x8769, 4, 1, struct.pack("<I", exif_ifd_offset))
-
-    exif_ifd_size = 2 + len(exif_tags) * 12 + 4
-    cur_offset += exif_ifd_size
-    exif_data_blobs: List[bytes] = []
-    resolved_exif: List[Tuple[int, int, int, bytes]] = []
-
-    for tag, ttype, count, raw_val in exif_tags:
-        assert raw_val is not None
-        type_unit = type_unit_map[ttype]
-        total_bytes = count * type_unit
-        if total_bytes <= 4:
-            inline = raw_val.ljust(4, b"\x00")[:4]
-            resolved_exif.append((tag, ttype, count, inline))
-        else:
-            padded = _pad2(raw_val)
-            off = cur_offset
-            exif_data_blobs.append(padded)
-            cur_offset += len(padded)
-            resolved_exif.append((tag, ttype, count, struct.pack("<I", off)))
-
-    ifd0_buf = bytearray()
-    ifd0_buf += struct.pack("<H", len(resolved_ifd0))
-    for tag, ttype, count, val4 in resolved_ifd0:
-        ifd0_buf += struct.pack("<HHI", tag, ttype, count) + val4
-    ifd0_buf += struct.pack("<I", 0)
-
-    exif_buf = bytearray()
-    exif_buf += struct.pack("<H", len(resolved_exif))
-    for tag, ttype, count, val4 in resolved_exif:
-        exif_buf += struct.pack("<HHI", tag, ttype, count) + val4
-    exif_buf += struct.pack("<I", 0)
-
-    tiff_header = b"II\x2a\x00" + struct.pack("<I", 8)
-    body = (
-        tiff_header
-        + bytes(ifd0_buf)
-        + b"".join(ifd0_data_blobs)
-        + bytes(exif_buf)
-        + b"".join(exif_data_blobs)
-    )
-    return b"Exif\x00\x00" + body
-
-
-def build_xmp_packet(meta: PhotoCaptureMetadata) -> str:
-    """建構標準 Adobe XMP (`XML:com.adobe.xmp`) 封包。"""
-    w_name = html.escape(meta.world_name)
-    w_id = html.escape(meta.world_id)
-    c_make = html.escape(meta.camera_make or "VRChat")
-    c_model = html.escape(meta.camera_model or "VRCLens")
-    f_num = max(10, int(round(meta.aperture_f * 100)))
-    foc_num = max(10, int(round(meta.focal_length_mm * 100)))
-    ev_num = int(round(float(meta.exposure_ev) * 100))
-    foc_35 = max(1, int(round(meta.focal_length_mm)))
-    iso_dt = meta.captured_at.replace(":", "-", 2).replace(" ", "T")
-    desc = html.escape(
-        f"World: {meta.world_name} ({meta.world_id}) | Camera: {meta.camera_model} | "
-        f"Focal: {meta.focal_length_mm:.1f}mm | Aperture: f/{meta.aperture_f:.2f} | "
-        f"Exposure: {meta.exposure_ev:+.2f} EV | Focus: {meta.focus_mode}"
-    )
-
-    return (
-        '<?xpacket begin="\ufeff" id="W5M0MpCehiHzreSzNTczkc9d"?>\n'
-        '<x:xmpmeta xmlns:x="adobe:ns:meta/">\n'
-        ' <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">\n'
-        '  <rdf:Description rdf:about=""\n'
-        '    xmlns:tiff="http://ns.adobe.com/tiff/1.0/"\n'
-        '    xmlns:exif="http://ns.adobe.com/exif/1.0/"\n'
-        '    xmlns:aux="http://ns.adobe.com/exif/1.0/aux/"\n'
-        '    xmlns:xmp="http://ns.adobe.com/xap/1.0/"\n'
-        '    xmlns:dc="http://purl.org/dc/elements/1.1/">\n'
-        f'   <tiff:Make>{c_make}</tiff:Make>\n'
-        f'   <tiff:Model>{c_model}</tiff:Model>\n'
-        '   <tiff:Software>VRChatPrismStudioController</tiff:Software>\n'
-        f'   <exif:FNumber>{f_num}/100</exif:FNumber>\n'
-        f'   <exif:FocalLength>{foc_num}/100</exif:FocalLength>\n'
-        f'   <exif:ExposureBiasValue>{ev_num}/100</exif:ExposureBiasValue>\n'
-        f'   <exif:FocalLengthIn35mmFilm>{foc_35}</exif:FocalLengthIn35mmFilm>\n'
-        f'   <exif:DateTimeOriginal>{iso_dt}</exif:DateTimeOriginal>\n'
-        f'   <xmp:CreateDate>{iso_dt}</xmp:CreateDate>\n'
-        f'   <aux:Lens>{c_model} {meta.focal_length_mm:.1f}mm f/{meta.aperture_f:.2f}</aux:Lens>\n'
-        f'   <dc:title><rdf:Alt><rdf:li xml:lang="x-default">{w_name} ({w_id})</rdf:li></rdf:Alt></dc:title>\n'
-        f'   <dc:description><rdf:Alt><rdf:li xml:lang="x-default">{desc}</rdf:li></rdf:Alt></dc:description>\n'
-        '   <dc:subject><rdf:Bag>\n'
-        f'    <rdf:li>VRChat</rdf:li>\n'
-        f'    <rdf:li>{c_model}</rdf:li>\n'
-        f'    <rdf:li>{w_id}</rdf:li>\n'
-        f'    <rdf:li>{w_name}</rdf:li>\n'
-        '   </rdf:Bag></dc:subject>\n'
-        '  </rdf:Description>\n'
-        ' </rdf:RDF>\n'
-        '</x:xmpmeta>\n'
-        '<?xpacket end="w"?>'
-    )
+        }
+        return json.dumps(payload, ensure_ascii=False)
 
 
 class PhotoMetadataWriter:
-    """負責將世界 ID、世界名稱、相機模組 (`IFD0 Model`)、焦距、光圈與曝光 EV 寫入照片檔案。"""
+    """將相機基礎資訊寫入照片的 IFD0 (`0th IFD`)、Exif SubIFD (`0x8769`) 與 Adobe XMP (`XML:com.adobe.xmp`)。"""
+
+    TAG_IMAGE_DESCRIPTION = 0x010E
+    TAG_MAKE = 0x010F
+    TAG_MODEL = 0x0110
+    TAG_SOFTWARE = 0x0131
+    TAG_DATETIME = 0x0132
+    TAG_ARTIST = 0x013B
+    TAG_COPYRIGHT = 0x8298
+    TAG_EXIF_IFD_POINTER = 0x8769
+
+    TAG_XP_TITLE = 0x9C9B
+    TAG_XP_COMMENT = 0x9C9C
+    TAG_XP_AUTHOR = 0x9C9D
+    TAG_XP_KEYWORDS = 0x9C9E
+    TAG_XP_SUBJECT = 0x9C9F
+
+    TAG_FNUMBER = 0x829D
+    TAG_EXPOSURE_PROGRAM = 0x8822
+    TAG_ISO_SPEED = 0x8827
+    TAG_EXIF_VERSION = 0x9000
+    TAG_DATETIME_ORIGINAL = 0x9003
+    TAG_DATETIME_DIGITIZED = 0x9004
+    TAG_EXPOSURE_BIAS_VALUE = 0x9204
+    TAG_MAX_APERTURE_VALUE = 0x9205
+    TAG_METERING_MODE = 0x9207
+    TAG_FOCAL_LENGTH = 0x920A
+    TAG_USER_COMMENT = 0x9286
+    TAG_FOCAL_LENGTH_35MM = 0xA405
+    TAG_LENS_MAKE = 0xA433
+    TAG_LENS_MODEL = 0xA434
 
     @staticmethod
-    def write_metadata(image_path: str | Path, meta: PhotoCaptureMetadata) -> None:
-        path = Path(image_path)
-        if not path.exists():
-            raise FileNotFoundError(f"找不到照片檔案: {path}")
+    def _encode_xp_utf16(text: str) -> bytes:
+        return (text + "\x00").encode("utf-16le")
 
-        exif_bytes = build_exif_bytes(meta)
-        xmp_xml = build_xmp_packet(meta)
-        suffix = path.suffix.lower()
+    @staticmethod
+    def _pack_ifd_block(entries: List[Tuple[int, int, int, bytes]], data_start_offset: int) -> Tuple[bytes, bytes]:
+        entries_sorted = sorted(entries, key=lambda x: x[0])
+        header = [struct.pack("<H", len(entries_sorted))]
+        data_blobs: List[bytes] = []
+        current_offset = data_start_offset
+
+        for tag, ftype, count, raw_val in entries_sorted:
+            if len(raw_val) <= 4:
+                padded_val = raw_val.ljust(4, b"\x00")
+                header.append(struct.pack("<HHII", tag, ftype, count, struct.unpack("<I", padded_val)[0]))
+            else:
+                header.append(struct.pack("<HHII", tag, ftype, count, current_offset))
+                if len(raw_val) % 2 == 1:
+                    raw_val = raw_val + b"\x00"
+                data_blobs.append(raw_val)
+                current_offset += len(raw_val)
+
+        header.append(struct.pack("<I", 0))
+        return b"".join(header), b"".join(data_blobs)
+
+    @classmethod
+    def build_exif_bytes(cls, meta: PhotoCaptureMetadata) -> bytes:
+        def _ascii_entry(tag: int, s: str) -> Tuple[int, int, int, bytes]:
+            b = s.encode("utf-8") + b"\x00"
+            return (tag, 2, len(b), b)
+
+        def _byte_vec_entry(tag: int, b: bytes) -> Tuple[int, int, int, bytes]:
+            return (tag, 1, len(b), b)
+
+        def _short_entry(tag: int, val: int) -> Tuple[int, int, int, bytes]:
+            return (tag, 3, 1, struct.pack("<H", max(0, min(65535, int(val)))))
+
+        def _rational_entry(tag: int, num: int, den: int) -> Tuple[int, int, int, bytes]:
+            return (tag, 5, 1, struct.pack("<II", max(0, int(num)), max(1, int(den))))
+
+        def _srational_entry(tag: int, num: int, den: int) -> Tuple[int, int, int, bytes]:
+            return (tag, 10, 1, struct.pack("<ii", int(num), max(1, int(den))))
+
+        focal_num = max(1, int(round(meta.focal_length_mm * 100)))
+        ap_num = max(1, int(round(meta.aperture_f * 100)))
+        ev_num = int(round(meta.exposure_ev * 100))
+        apex_av = 2.0 * math.log2(max(1.0, float(meta.aperture_f)))
+        apex_num = max(0, int(round(apex_av * 100)))
+
+        desc_str = (
+            f"World: {meta.world_name} ({meta.world_id}) | "
+            f"Camera: {meta.camera_model} | "
+            f"{meta.focal_length_mm:.1f}mm f/{meta.aperture_f:.2f} {meta.exposure_ev:+.1f}EV ({meta.focus_mode})"
+        )
+        lens_model_str = f"{meta.camera_model} {meta.focal_length_mm:.1f}mm f/{meta.aperture_f:.2f}"
+        comment_payload = b"UNICODE\x00" + meta.to_json().encode("utf-16le")
+
+        sub_entries: List[Tuple[int, int, int, bytes]] = [
+            _rational_entry(cls.TAG_FNUMBER, ap_num, 100),
+            _short_entry(cls.TAG_EXPOSURE_PROGRAM, 3),
+            _short_entry(cls.TAG_ISO_SPEED, 100),
+            (cls.TAG_EXIF_VERSION, 7, 4, b"0232"),
+            _ascii_entry(cls.TAG_DATETIME_ORIGINAL, meta.captured_at),
+            _ascii_entry(cls.TAG_DATETIME_DIGITIZED, meta.captured_at),
+            _srational_entry(cls.TAG_EXPOSURE_BIAS_VALUE, ev_num, 100),
+            _rational_entry(cls.TAG_MAX_APERTURE_VALUE, apex_num, 100),
+            _short_entry(cls.TAG_METERING_MODE, 5),
+            _rational_entry(cls.TAG_FOCAL_LENGTH, focal_num, 100),
+            (cls.TAG_USER_COMMENT, 7, len(comment_payload), comment_payload),
+            _short_entry(cls.TAG_FOCAL_LENGTH_35MM, int(round(meta.focal_length_mm))),
+            _ascii_entry(cls.TAG_LENS_MAKE, meta.camera_make),
+            _ascii_entry(cls.TAG_LENS_MODEL, lens_model_str),
+        ]
+
+        ifd0_base_entries: List[Tuple[int, int, int, bytes]] = [
+            _ascii_entry(cls.TAG_IMAGE_DESCRIPTION, desc_str),
+            _ascii_entry(cls.TAG_MAKE, meta.camera_make),
+            _ascii_entry(cls.TAG_MODEL, meta.camera_model),
+            _ascii_entry(cls.TAG_SOFTWARE, "VRChatPrismStudioController (VRC PSC)"),
+            _ascii_entry(cls.TAG_DATETIME, meta.captured_at),
+            _ascii_entry(cls.TAG_ARTIST, meta.world_name),
+            _ascii_entry(cls.TAG_COPYRIGHT, f"{meta.world_name} ({meta.world_id})"),
+            _rational_entry(cls.TAG_FNUMBER, ap_num, 100),
+            _srational_entry(cls.TAG_EXPOSURE_BIAS_VALUE, ev_num, 100),
+            _rational_entry(cls.TAG_FOCAL_LENGTH, focal_num, 100),
+            _byte_vec_entry(cls.TAG_XP_TITLE, cls._encode_xp_utf16(f"{meta.world_name} ({meta.world_id})")),
+            _byte_vec_entry(cls.TAG_XP_COMMENT, cls._encode_xp_utf16(meta.to_json())),
+            _byte_vec_entry(cls.TAG_XP_AUTHOR, cls._encode_xp_utf16(meta.camera_model)),
+            _byte_vec_entry(
+                cls.TAG_XP_KEYWORDS,
+                cls._encode_xp_utf16(f"VRChat;{meta.camera_model};{meta.world_name};{meta.world_id};{meta.focus_mode}"),
+            ),
+            _byte_vec_entry(cls.TAG_XP_SUBJECT, cls._encode_xp_utf16(desc_str)),
+        ]
+
+        num_ifd0 = len(ifd0_base_entries) + 1
+        ifd0_header_len = 2 + num_ifd0 * 12 + 4
+        ifd0_data_start = 8 + ifd0_header_len
+
+        _, dummy_ifd0_data = cls._pack_ifd_block(
+            ifd0_base_entries + [(cls.TAG_EXIF_IFD_POINTER, 4, 1, struct.pack("<I", 0))],
+            ifd0_data_start,
+        )
+        sub_ifd_offset = ifd0_data_start + len(dummy_ifd0_data)
+
+        ifd0_full_entries = ifd0_base_entries + [
+            (cls.TAG_EXIF_IFD_POINTER, 4, 1, struct.pack("<I", sub_ifd_offset))
+        ]
+        ifd0_hdr, ifd0_data = cls._pack_ifd_block(ifd0_full_entries, ifd0_data_start)
+
+        sub_header_len = 2 + len(sub_entries) * 12 + 4
+        sub_data_start = sub_ifd_offset + sub_header_len
+        sub_hdr, sub_data = cls._pack_ifd_block(sub_entries, sub_data_start)
+
+        tiff_header = b"II" + struct.pack("<HI", 42, 8)
+        return b"Exif\x00\x00" + tiff_header + ifd0_hdr + ifd0_data + sub_hdr + sub_data
+
+    @staticmethod
+    def build_xmp_xml(meta: PhotoCaptureMetadata) -> str:
+        make_esc = html.escape(meta.camera_make)
+        model_esc = html.escape(meta.camera_model)
+        w_name_esc = html.escape(meta.world_name)
+        w_id_esc = html.escape(meta.world_id)
+        focal_num = max(1, int(round(meta.focal_length_mm * 100)))
+        ap_num = max(1, int(round(meta.aperture_f * 100)))
+        ev_num = int(round(meta.exposure_ev * 100))
+        iso_dt = meta.captured_at.replace(":", "-", 2).replace(" ", "T")
+        desc_esc = html.escape(
+            f"World: {meta.world_name} ({meta.world_id}) | Camera: {meta.camera_model} | "
+            f"{meta.focal_length_mm:.1f}mm f/{meta.aperture_f:.2f} {meta.exposure_ev:+.1f}EV ({meta.focus_mode})"
+        )
+        return (
+            '<?xpacket begin="\ufeff" id="W5M0MpCehiHzreSzNTczkc9d"?>'
+            '<x:xmpmeta xmlns:x="adobe:ns:meta/">'
+            '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">'
+            '<rdf:Description rdf:about="" '
+            'xmlns:tiff="http://ns.adobe.com/tiff/1.0/" '
+            'xmlns:exif="http://ns.adobe.com/exif/1.0/" '
+            'xmlns:aux="http://ns.adobe.com/exif/1.0/aux/" '
+            'xmlns:xmp="http://ns.adobe.com/xap/1.0/" '
+            'xmlns:dc="http://purl.org/dc/elements/1.1/" '
+            'xmlns:vrc="https://vrchat.com/ns/1.0/">'
+            f"<tiff:Make>{make_esc}</tiff:Make>"
+            f"<tiff:Model>{model_esc}</tiff:Model>"
+            "<tiff:Software>VRChatPrismStudioController (VRC PSC)</tiff:Software>"
+            f"<exif:FocalLength>{focal_num}/100</exif:FocalLength>"
+            f"<exif:FocalLengthIn35mmFilm>{int(round(meta.focal_length_mm))}</exif:FocalLengthIn35mmFilm>"
+            f"<exif:FNumber>{ap_num}/100</exif:FNumber>"
+            f"<exif:ExposureBiasValue>{ev_num}/100</exif:ExposureBiasValue>"
+            f"<exif:DateTimeOriginal>{iso_dt}</exif:DateTimeOriginal>"
+            f"<aux:Lens>{model_esc} {meta.focal_length_mm:.1f}mm f/{meta.aperture_f:.2f}</aux:Lens>"
+            f"<vrc:WorldID>{w_id_esc}</vrc:WorldID>"
+            f"<vrc:WorldName>{w_name_esc}</vrc:WorldName>"
+            f"<vrc:FocusMode>{html.escape(meta.focus_mode)}</vrc:FocusMode>"
+            f"<dc:title><rdf:Alt><rdf:li xml:lang=\"x-default\">{w_name_esc} ({w_id_esc})</rdf:li></rdf:Alt></dc:title>"
+            f"<dc:description><rdf:Alt><rdf:li xml:lang=\"x-default\">{desc_esc}</rdf:li></rdf:Alt></dc:description>"
+            "</rdf:Description></rdf:RDF></x:xmpmeta>"
+            '<?xpacket end="w"?>'
+        )
+
+    @classmethod
+    def write_metadata(cls, image_path: str | Path, meta: PhotoCaptureMetadata) -> None:
+        path = Path(image_path)
+        exif_payload = cls.build_exif_bytes(meta)
+        raw_tiff = exif_payload[6:]
+        xmp_xml = cls.build_xmp_xml(meta)
 
         with Image.open(path) as img:
-            if suffix == ".png":
+            fmt = (img.format or path.suffix.lstrip(".")).upper()
+            if fmt == "PNG" or path.suffix.lower() == ".png":
                 pnginfo = PngImagePlugin.PngInfo()
-                for k, v in (img.info or {}).items():
-                    if (
-                        isinstance(k, str)
-                        and isinstance(v, str)
-                        and not k.startswith("VRC_")
-                        and k not in ("XML:com.adobe.xmp", "Description", "Title", "Author", "Comment", "Software")
-                    ):
-                        pnginfo.add_itxt(k, v)
+                for k, v in img.info.items():
+                    if isinstance(k, str) and isinstance(v, str) and not k.startswith("VRC:") and k != "XML:com.adobe.xmp":
+                        pnginfo.add_text(k, v)
 
-                desc_text = (
-                    f"World: {meta.world_name} ({meta.world_id}) | "
-                    f"Camera: {meta.camera_model} | "
+                pnginfo.add_itxt("XML:com.adobe.xmp", xmp_xml, lang="", tkey="XML:com.adobe.xmp")
+                pnginfo.add_itxt("VRC:CameraMake", meta.camera_make)
+                pnginfo.add_itxt("VRC:CameraModel", meta.camera_model)
+                pnginfo.add_itxt("VRC:WorldID", meta.world_id)
+                pnginfo.add_itxt("VRC:WorldName", meta.world_name)
+                pnginfo.add_itxt("VRC:FocalLengthMM", f"{meta.focal_length_mm:.2f}")
+                pnginfo.add_itxt("VRC:ApertureF", f"{meta.aperture_f:.2f}")
+                pnginfo.add_itxt("VRC:ExposureEV", f"{meta.exposure_ev:+.2f}")
+                pnginfo.add_itxt("VRC:FocusMode", meta.focus_mode)
+                pnginfo.add_itxt("VRC:PrismStudioJSON", meta.to_json())
+                pnginfo.add_itxt(
+                    "Description",
+                    f"World: {meta.world_name} ({meta.world_id}) | Camera: {meta.camera_model} | "
                     f"FocalLength: {meta.focal_length_mm:.1f}mm | Aperture: f/{meta.aperture_f:.2f} | "
-                    f"Exposure: {meta.exposure_ev:+.2f} EV | Focus: {meta.focus_mode}"
+                    f"Exposure: {meta.exposure_ev:+.1f}EV | Focus: {meta.focus_mode}",
                 )
-                pnginfo.add_itxt("XML:com.adobe.xmp", xmp_xml)
-                pnginfo.add_itxt("Title", f"{meta.world_name} ({meta.world_id})")
-                pnginfo.add_itxt("Author", meta.camera_model)
-                pnginfo.add_itxt("Description", desc_text)
-                pnginfo.add_itxt("Comment", desc_text)
-                pnginfo.add_itxt("Software", "VRChatPrismStudioController")
-                pnginfo.add_itxt("VRC_CameraModel", meta.camera_model)
-                pnginfo.add_itxt("VRC_WorldID", meta.world_id)
-                pnginfo.add_itxt("VRC_WorldName", meta.world_name)
-                pnginfo.add_itxt("VRC_FocalLength", f"{meta.focal_length_mm:.2f} mm")
-                pnginfo.add_itxt("VRC_Aperture", f"f/{meta.aperture_f:.2f}")
-                pnginfo.add_itxt("VRC_ExposureEV", f"{meta.exposure_ev:+.2f} EV")
-                pnginfo.add_itxt("VRC_FocusMode", meta.focus_mode)
-                pnginfo.add_itxt("VRC_MetadataJSON", meta.to_json())
-                img.save(path, format="PNG", pnginfo=pnginfo, exif=exif_bytes)
-            elif suffix in (".jpg", ".jpeg"):
-                rgb = img.convert("RGB")
-                rgb.save(path, format="JPEG", quality=95, exif=exif_bytes)
+                img.save(path, format="PNG", pnginfo=pnginfo, exif=raw_tiff)
             else:
-                img.save(path, exif=exif_bytes)
+                rgb_img = img.convert("RGB")
+                rgb_img.save(path, format="JPEG", exif=exif_payload, quality=96)
 
-    @staticmethod
-    def read_metadata(image_path: str | Path) -> Dict[str, Any]:
+    @classmethod
+    def read_metadata(cls, image_path: str | Path) -> Dict[str, Any]:
         path = Path(image_path)
         result: Dict[str, Any] = {}
         with Image.open(path) as img:
             info = dict(img.info or {})
-            for key in (
-                "VRC_CameraModel",
-                "VRC_WorldID",
-                "VRC_WorldName",
-                "VRC_FocalLength",
-                "VRC_Aperture",
-                "VRC_ExposureEV",
-                "VRC_FocusMode",
-                "VRC_MetadataJSON",
-                "Description",
-                "XML:com.adobe.xmp",
-            ):
-                if key in info:
-                    result[key] = info[key]
-            if "VRC_MetadataJSON" in result:
+            if "VRC:PrismStudioJSON" in info:
                 try:
-                    result["parsed_json"] = json.loads(result["VRC_MetadataJSON"])
-                except json.JSONDecodeError:
+                    result.update(json.loads(info["VRC:PrismStudioJSON"]))
+                except Exception:
                     pass
+            if "XML:com.adobe.xmp" in info:
+                result["xmp_present"] = True
+                result["xmp_xml"] = info["XML:com.adobe.xmp"]
 
             exif_obj = img.getexif()
             if exif_obj:
-                result["ifd0_make"] = exif_obj.get(0x010F)
-                result["ifd0_model"] = exif_obj.get(0x0110)
-                result["ifd0_image_description"] = exif_obj.get(0x010E)
-                result["ifd0_software"] = exif_obj.get(0x0131)
-                result["ifd0_datetime"] = exif_obj.get(0x0132)
-                result["ifd0_artist"] = exif_obj.get(0x013B)
-                result["ifd0_copyright"] = exif_obj.get(0x8298)
-                if 0x829D in exif_obj:
-                    result["ifd0_fnumber"] = float(exif_obj[0x829D])
-                if 0x9204 in exif_obj:
-                    result["ifd0_exposure_bias_ev"] = float(exif_obj[0x9204])
-                if 0x920A in exif_obj:
-                    result["ifd0_focal_length_mm"] = float(exif_obj[0x920A])
-                if 0x9C9B in exif_obj and isinstance(exif_obj[0x9C9B], bytes):
-                    result["ifd0_xp_title"] = exif_obj[0x9C9B].decode("utf-16le", errors="replace").rstrip("\x00")
-                if 0x9C9C in exif_obj and isinstance(exif_obj[0x9C9C], bytes):
-                    result["ifd0_xp_comment"] = exif_obj[0x9C9C].decode("utf-16le", errors="replace").rstrip("\x00")
-                if 0x9C9D in exif_obj and isinstance(exif_obj[0x9C9D], bytes):
-                    result["ifd0_xp_author"] = exif_obj[0x9C9D].decode("utf-16le", errors="replace").rstrip("\x00")
+                if cls.TAG_MAKE in exif_obj:
+                    result["ifd0_make"] = str(exif_obj[cls.TAG_MAKE]).rstrip("\x00")
+                if cls.TAG_MODEL in exif_obj:
+                    result["ifd0_model"] = str(exif_obj[cls.TAG_MODEL]).rstrip("\x00")
+                if cls.TAG_IMAGE_DESCRIPTION in exif_obj:
+                    result["ifd0_description"] = str(exif_obj[cls.TAG_IMAGE_DESCRIPTION]).rstrip("\x00")
+                if cls.TAG_FOCAL_LENGTH in exif_obj:
+                    result["ifd0_focal_length_mm"] = float(exif_obj[cls.TAG_FOCAL_LENGTH])
+                if cls.TAG_FNUMBER in exif_obj:
+                    result["ifd0_aperture_f"] = float(exif_obj[cls.TAG_FNUMBER])
+                if cls.TAG_EXPOSURE_BIAS_VALUE in exif_obj:
+                    result["ifd0_exposure_bias_ev"] = float(exif_obj[cls.TAG_EXPOSURE_BIAS_VALUE])
 
-                result["exif_make"] = result["ifd0_make"]
-                result["exif_model"] = result["ifd0_model"]
-                result["exif_image_description"] = result["ifd0_image_description"]
-
-                exif_ifd = exif_obj.get_ifd(0x8769)
-                if exif_ifd:
-                    if 0x920A in exif_ifd:
-                        result["exif_focal_length_mm"] = float(exif_ifd[0x920A])
-                    if 0x829D in exif_ifd:
-                        result["exif_fnumber"] = float(exif_ifd[0x829D])
-                    if 0x9204 in exif_ifd:
-                        result["exif_exposure_bias_ev"] = float(exif_ifd[0x9204])
-                    if 0xA405 in exif_ifd:
-                        result["exif_focal_35mm"] = int(exif_ifd[0xA405])
-                    if 0xA434 in exif_ifd:
-                        result["exif_lens_model"] = exif_ifd[0xA434]
-                    if 0x9286 in exif_ifd:
-                        raw_uc = exif_ifd[0x9286]
-                        if isinstance(raw_uc, bytes) and raw_uc.startswith(b"ASCII\x00\x00\x00"):
-                            uc_text = raw_uc[8:].decode("utf-8", errors="replace")
-                            result["exif_user_comment"] = uc_text
-                            if "parsed_json" not in result:
-                                try:
-                                    result["parsed_json"] = json.loads(uc_text)
-                                except json.JSONDecodeError:
-                                    pass
+                try:
+                    sub_ifd = exif_obj.get_ifd(cls.TAG_EXIF_IFD_POINTER)
+                    if sub_ifd:
+                        if cls.TAG_FOCAL_LENGTH in sub_ifd:
+                            result["subifd_focal_length_mm"] = float(sub_ifd[cls.TAG_FOCAL_LENGTH])
+                        if cls.TAG_FNUMBER in sub_ifd:
+                            result["subifd_aperture_f"] = float(sub_ifd[cls.TAG_FNUMBER])
+                        if cls.TAG_EXPOSURE_BIAS_VALUE in sub_ifd:
+                            result["subifd_exposure_bias_ev"] = float(sub_ifd[cls.TAG_EXPOSURE_BIAS_VALUE])
+                        if cls.TAG_LENS_MODEL in sub_ifd:
+                            result["subifd_lens_model"] = str(sub_ifd[cls.TAG_LENS_MODEL]).rstrip("\x00")
+                        if cls.TAG_USER_COMMENT in sub_ifd:
+                            raw_c = sub_ifd[cls.TAG_USER_COMMENT]
+                            if isinstance(raw_c, bytes) and raw_c.startswith(b"UNICODE\x00"):
+                                json_str = raw_c[8:].decode("utf-16le", errors="replace").rstrip("\x00")
+                                result.update(json.loads(json_str))
+                except Exception:
+                    pass
         return result
 
 
 class VRChatPhotoWatcher:
-    """監聽 VRChat 原生拍照資料夾並自動寫入 IFD0 / EXIF (含 Exposure EV) / PNG Metadata。"""
+    """背景監聽 VRChat 照片輸出資料夾，偵測到新照片時自動寫入 IFD0 / Exif SubIFD / XMP 詳情。"""
 
     def __init__(
         self,
         photo_dir: Optional[str | Path] = None,
         osc_controller: Optional[VRCPrismOSCController] = None,
         world_tracker: Optional[VRChatLogWorldTracker] = None,
+        poll_interval_sec: float = 1.0,
         on_photo_tagged: Optional[Callable[[Path, PhotoCaptureMetadata], None]] = None,
-        poll_interval_sec: float = 0.5,
     ) -> None:
-        if photo_dir is not None and str(photo_dir).strip():
-            self.photo_dir = Path(photo_dir)
-        else:
-            self.photo_dir = self._detect_default_photo_dir()
+        self.photo_dir = Path(photo_dir) if photo_dir is not None else (Path.home() / "Pictures" / "VRChat")
         self.osc_controller = osc_controller
-        self.world_tracker = world_tracker or VRChatLogWorldTracker()
-        self.on_photo_tagged = on_photo_tagged
+        self.world_tracker = world_tracker
         self.poll_interval_sec = poll_interval_sec
+        self.on_photo_tagged = on_photo_tagged
 
-        self._known_files: set[Path] = set()
+        self._known_files: Set[Path] = set()
         self._retry_counts: Dict[Path, int] = {}
         self._running = False
         self._thread: Optional[threading.Thread] = None
 
-    @staticmethod
-    def _detect_default_photo_dir() -> Path:
-        vrc_cfg = VRChatLogWorldTracker._detect_default_log_dir() / "config.json"
-        if vrc_cfg.exists():
-            try:
-                raw = json.loads(vrc_cfg.read_text(encoding="utf-8", errors="replace"))
-                custom_folder = raw.get("picture_output_folder")
-                if custom_folder and Path(custom_folder).exists():
-                    return Path(custom_folder)
-            except Exception:
-                pass
-        candidates = [
-            Path.home() / "Pictures" / "VRChat",
-            Path.home() / "OneDrive" / "Pictures" / "VRChat",
-        ]
-        for c in candidates:
-            if c.exists():
-                return c
-        return candidates[0]
-
-    def _list_photo_files(self) -> set[Path]:
+    def _list_photo_files(self) -> Set[Path]:
         if not self.photo_dir.exists():
             return set()
-        files: set[Path] = set()
+        files: Set[Path] = set()
         for ext in ("*.png", "*.jpg", "*.jpeg"):
             files.update(self.photo_dir.rglob(ext))
         return files
 
     def initialize_baseline(self) -> None:
         self._known_files = self._list_photo_files()
+        self._retry_counts.clear()
 
     def build_current_metadata(self, force_api: bool = False) -> PhotoCaptureMetadata:
-        world_info = self.world_tracker.refresh_from_latest_log(allow_api=True, force_api=force_api)
+        if self.world_tracker is not None:
+            world_info = self.world_tracker.refresh_from_latest_log(allow_api=True, force_api=force_api)
+        else:
+            world_info = VRChatWorldInfo()
+
         if self.osc_controller is not None:
             focal_mm = self.osc_controller.current_focal_length_mm
             aperture_f = self.osc_controller.current_aperture_f
             exposure_ev = self.osc_controller.current_exposure_ev
             cam_model = self.osc_controller.camera_type.value
-            with self.osc_controller._lock:
-                s = dataclasses.replace(self.osc_controller.state)
+            s = self.osc_controller.state
             pos = (s.pos_x, s.pos_y, s.pos_z)
             rot = (s.pitch_deg, s.yaw_deg, s.roll_deg)
             z_rad, a_rad, e_rad, f_rad = s.zoom_radial, s.aperture_radial, s.exposure_radial, s.focus_radial
@@ -3614,7 +3999,7 @@ class VRChatPhotoWatcher:
 
 
 # ============================================================================
-# 7. OBS Studio 風格「上畫面、下控制中心」自縮放桌面介面與動態深淺色主題引擎
+# 7. 「上畫面、下控制中心」自縮放桌面介面與 AI 取景拍攝整合
 # ============================================================================
 
 def apply_obs_ttk_theme(
@@ -3625,9 +4010,6 @@ def apply_obs_ttk_theme(
     video_label: Any = None,
     status_bar: Any = None,
 ) -> None:
-    """
-    將 OBS Studio 主題配色 (`OBS_YAMI_DARK_PALETTE` 或 `OBS_LIGHT_PALETTE`) 套用至整個 Tkinter / ttk 視窗與所有控制中心元件。
-    """
     try:
         if "clam" in style.theme_names():
             style.theme_use("clam")
@@ -3640,7 +4022,6 @@ def apply_obs_ttk_theme(
     except Exception:
         pass
 
-    # Combobox 下拉選單 (Listbox) 全域配色
     root.option_add("*TCombobox*Listbox*Background", palette.bg_input)
     root.option_add("*TCombobox*Listbox*Foreground", palette.fg_primary)
     root.option_add("*TCombobox*Listbox*selectBackground", palette.accent)
@@ -3819,18 +4200,16 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
     cfg_manager = AppConfigManager(config_path=config_path)
     cfg_data = cfg_manager.load()
 
-    # 啟動時自動解除 Windows 10/11 對背景程序與計時器的節流策略，確保在 VRChat 遊戲內操作時 Spout2 不會凍結
     disable_windows_background_throttling()
 
-    # 僅在啟動應用程式時自動檢測一次系統深色模式 / 淺色模式
     startup_palette: OBSThemePalette = resolve_obs_palette(ThemeMode.AUTO)
 
     root = tk.Tk()
     root.title(f"VRChatPrismStudioController (VRC PSC) - {startup_palette.name}")
     try:
-        root.geometry(cfg_data.window_geometry or "1120x800")
+        root.geometry(cfg_data.window_geometry or "1120x820")
     except tk.TclError:
-        root.geometry("1120x800")
+        root.geometry("1120x820")
     root.minsize(480, 420)
     ttk_style = ttk.Style(root)
 
@@ -3896,11 +4275,20 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
     )
     world_tracker.refresh_from_latest_log(allow_api=True, force_api=False)
 
+    spout_receiver = Spout2FrameReceiver(sender_name=cfg_data.spout_sender_name, width=640, height=360)
+    aesthetic_engine = AestheticPredictorEngine(model_dir=cfg_data.model_dir or None)
+    ai_framer = AIAutoFramingController(
+        osc_controller=osc_ctrl,
+        spout_receiver=spout_receiver,
+        aesthetic_engine=aesthetic_engine,
+        duration_sec=cfg_data.ai_scan_duration_sec,
+        orbit_radius_m=cfg_data.ai_orbit_radius_m,
+    )
+
     status_var = tk.StringVar(
         value=(
-            f"外觀: {startup_palette.name} | 設定檔: {cfg_manager.config_path.name} | "
-            f"當前世界: {world_tracker.current_world.world_name} ({world_tracker.current_world.world_id}) | "
-            f"左鍵點擊預覽畫面可設定對焦點"
+            f"外觀: {startup_palette.name} | 模型: {aesthetic_engine.model_display_name} | "
+            f"當前世界: {world_tracker.current_world.world_name} ({world_tracker.current_world.world_id})"
         )
     )
 
@@ -3916,7 +4304,6 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
         world_tracker=world_tracker,
         on_photo_tagged=_on_photo_tagged_cb,
     )
-    spout_receiver = Spout2FrameReceiver(sender_name=cfg_data.spout_sender_name, width=640, height=360)
     try:
         init_guide = GuideLineType(cfg_data.guide_type)
     except ValueError:
@@ -3934,7 +4321,6 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
     osc_ctrl.start_listener()
     photo_watcher.start()
 
-    # ---- 上下分割：上方畫面預覽區自動延展 (weight=1)，下方所有 Dock 預設貼近視窗底部 (weight=0) ----
     main_pane = ttk.PanedWindow(root, orient=tk.VERTICAL)
     main_pane.pack(fill=tk.BOTH, expand=True, padx=4, pady=(4, 0))
 
@@ -3952,7 +4338,6 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
     video_label.pack(fill=tk.BOTH, expand=True)
 
     root.update_idletasks()
-    # Spout2 OpenGL Context 由專屬背景擷取執行緒獨立初始化與持有，不綁定於主執行緒的 video_label
 
     viewport_size = [860, 440]
 
@@ -3963,7 +4348,6 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
 
     video_label.bind("<Configure>", _on_preview_resize)
 
-    # ---- 下方控制中心底座 (預設貼齊視窗底部，並鎖定欄位寬度防止數字變動擠壓邊框) ----
     dock_canvas = tk.Canvas(bottom_dock_outer, highlightthickness=0, height=268)
     dock_vscroll = ttk.Scrollbar(bottom_dock_outer, orient=tk.VERTICAL, command=dock_canvas.yview)
     dock_inner = ttk.Frame(dock_canvas)
@@ -3988,7 +4372,6 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
         if state_tuple == last_canvas_geom[0]:
             return
         last_canvas_geom[0] = state_tuple
-        # 當下方區域高度大於內容高度時，將 dock_inner 貼齊底部放置
         y_offset = max(0, ch - req_h) if ch > req_h else 0
         dock_canvas.coords(dock_window_id, 0, y_offset)
         dock_canvas.itemconfig(dock_window_id, width=cw)
@@ -4013,7 +4396,6 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
             dock_inner.rowconfigure(0, weight=1)
             for idx, p in enumerate(dock_panels):
                 p.grid(row=0, column=idx, sticky="nsew", padx=4, pady=(2, 2))
-                # 使用 uniform="dock_col" 鎖定三欄寬度比例，防止 Dock 1 內數字變化導致框體向右擠壓
                 dock_inner.columnconfigure(idx, weight=1, uniform="dock_col")
         elif target_mode == 2:
             dock_panels[0].grid(row=0, column=0, sticky="nsew", padx=4, pady=2)
@@ -4033,7 +4415,6 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
     dock_inner.bind("<Configure>", lambda _e: _sync_dock_canvas_window())
     dock_canvas.bind("<Configure>", _on_dock_canvas_configure)
 
-    # UI 變數宣告
     min_focal_var = tk.DoubleVar(value=calibration.min_focal_mm)
     max_focal_var = tk.DoubleVar(value=calibration.max_focal_mm)
     min_ap_var = tk.DoubleVar(value=calibration.min_aperture_f)
@@ -4182,7 +4563,7 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
         resolved = osc_ctrl.set_vl2_resolution(vl2_res_var.get(), send_now=True)
         _sync_and_save_config()
         status_var.set(
-            f"已透過 OSC 設定 VirtualLens2 解析度: {resolved.value} (/avatar/parameters/VirtualLens2_Resolution={osc_ctrl.VL2_RESOLUTION_VALUES[resolved]}，請同步確認 VRChat 原生相機 Resolution)"
+            f"已透過 OSC 設定 VirtualLens2 解析度: {resolved.value} (/avatar/parameters/VirtualLens2_Resolution={osc_ctrl.VL2_RESOLUTION_VALUES[resolved]})"
         )
 
     cam_combo.bind("<<ComboboxSelected>>", _on_cam_type_change)
@@ -4195,7 +4576,6 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
         _sync_and_save_config()
 
     def _on_ap_slider(val: str) -> None:
-        # 滑條越靠前 (0.0) 光圈 f 值越少 (min_aperture_f)，越靠後 (1.0) 光圈 f 值越大 (max_aperture_f)
         f_num = osc_ctrl.set_aperture_slider_pos(float(val), send_now=True)
         ap_label_var.set(f"f/{f_num:.2f}")
         _sync_and_save_config()
@@ -4334,7 +4714,7 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
         pending_spout_sender[0] = spout_name_var.get().strip()
         _sync_and_save_config()
         status_var.set(
-            f"Spout2 已請求重連: {spout_name_var.get()} | 偵測來源: {live_list if live_list else '背景掃描中 (請確認已開啟 Spout Stream)'}"
+            f"Spout2 已請求重連: {spout_name_var.get()} | 偵測來源: {live_list if live_list else '背景掃描中'}"
         )
 
     ttk.Button(dock_spout, text="掃描/重連", command=_refresh_and_connect_spout, width=8).grid(row=0, column=2, padx=2, pady=2)
@@ -4372,7 +4752,7 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
     ).grid(row=3, column=0, columnspan=3, sticky="ew", padx=2, pady=2)
     dock_spout.columnconfigure(1, weight=1)
 
-    # ---- Dock 3：VRchat聯動相關 ----
+    # ---- Dock 3：VRchat聯動相關 (含 AI取景拍攝 測試功能) ----
     dock_meta = ttk.LabelFrame(dock_inner, text="VRchat聯動相關")
     dock_panels.append(dock_meta)
 
@@ -4474,6 +4854,56 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
     ttk.Button(btn_row2, text="補寫最新照片 IFD0", command=_manual_tag_latest).pack(
         side=tk.LEFT, fill=tk.X, expand=True, padx=2
     )
+
+    ai_btn_var = tk.StringVar(value="AI取景拍攝 (1.5s 環繞尋優 + 快門)")
+
+    def _start_ai_auto_framing() -> None:
+        if ai_framer.is_scanning:
+            status_var.set("AI取景拍攝正在進行中，請稍候...")
+            return
+
+        ai_btn_var.set("AI取景掃描中 (搜尋最佳美學角度/焦距)...")
+
+        def _bg_ai_run() -> None:
+            def _on_prog(step_idx: int, total_steps: int, cur_shot: AICandidateShot, best_shot: AICandidateShot) -> None:
+                root.after(
+                    0,
+                    lambda: (
+                        zoom_radial_var.set(round(osc_ctrl.state.zoom_radial, 4)),
+                        ap_slider_var.set(round(osc_ctrl.current_aperture_slider_pos, 4)),
+                        status_var.set(ai_framer.status_overlay_text),
+                    ),
+                )
+
+            def _on_done(best_shot: AICandidateShot) -> None:
+                def _ui_finish() -> None:
+                    ai_btn_var.set("AI取景拍攝 (1.5s 環繞尋優 + 快門)")
+                    zoom_radial_var.set(round(osc_ctrl.state.zoom_radial, 4))
+                    ap_slider_var.set(round(osc_ctrl.current_aperture_slider_pos, 4))
+                    focal_label_var.set(f"{osc_ctrl.current_focal_length_mm:.1f} mm")
+                    ap_label_var.set(f"f/{osc_ctrl.current_aperture_f:.2f}")
+                    _sync_and_save_config()
+                    status_var.set(ai_framer.status_overlay_text)
+                    # 4 秒後清除 OSD 覆蓋提示，恢復常規操作提示
+                    root.after(4000, lambda: setattr(ai_framer, "status_overlay_text", ""))
+
+                root.after(0, _ui_finish)
+
+            ai_framer.execute_auto_framing_capture(
+                num_steps=10,
+                on_progress=_on_prog,
+                on_completed=_on_done,
+            )
+
+        threading.Thread(target=_bg_ai_run, daemon=True).start()
+
+    ai_btn = ttk.Button(
+        dock_meta,
+        textvariable=ai_btn_var,
+        style="Accent.TButton",
+        command=_start_ai_auto_framing,
+    )
+    ai_btn.grid(row=4, column=0, columnspan=3, sticky="ew", padx=4, pady=(4, 2))
     dock_meta.columnconfigure(1, weight=1)
 
     for v in (min_focal_var, max_focal_var, min_ap_var, max_ap_var, spout_name_var, photo_dir_var):
@@ -4482,7 +4912,6 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
     status_bar = ttk.Label(root, textvariable=status_var, style="StatusBar.TLabel", relief=tk.FLAT, anchor="w")
     status_bar.pack(fill=tk.X, side=tk.BOTTOM)
 
-    # 僅在剛開啟應用程式時套用一次深色模式 / 淺色模式配色
     apply_obs_ttk_theme(
         root,
         ttk_style,
@@ -4492,7 +4921,6 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
         status_bar=status_bar,
     )
 
-    # ---- 滑鼠左鍵點擊對焦 + 右鍵 FPS 視角 + 滑鼠滾輪焦距 + WASD/RF/QE 鍵盤事件綁定 ----
     pressed_keys: Set[str] = set()
     rmb_State: Dict[str, Any] = {
         "active": False,
@@ -4521,10 +4949,6 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
         pressed_keys.discard(ks)
 
     def _on_lmb_click_focus(event: tk.Event) -> None:  # type: ignore[type-arg]
-        """
-        滑鼠左鍵點擊上方監看畫面：
-        僅當處於手動指定對焦模式 (`Point AF` 或 `Manual Focus`) 時觸發設定對焦點並在監看畫面留下對焦方框。
-        """
         video_label.focus_set()
         if osc_ctrl.state.focus_mode not in (FocusMode.POINT_AF, FocusMode.MANUAL_FOCUS):
             status_var.set(
@@ -4550,7 +4974,6 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
             return True
         if sys.platform == "win32":
             try:
-                # VK_CONTROL = 0x11
                 if bool(ctypes.windll.user32.GetAsyncKeyState(0x11) & 0x8000):
                     return True
             except Exception:
@@ -4572,7 +4995,6 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
         if abs(steps) <= 1e-6:
             return None
 
-        # 在視窗任意位置按下 Ctrl + 滾輪：增加 / 減少靈敏度
         if _is_ctrl_pressed(event):
             new_sens = osc_ctrl.apply_ctrl_wheel_sensitivity(steps)
             sens_var.set(new_sens)
@@ -4581,7 +5003,6 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
             status_var.set(f"靈敏度已調整: {new_sens:.2f}x (Ctrl + 滾輪)")
             return "break"
 
-        # 未按 Ctrl 時，若滑鼠位於上方監看畫面則調整焦距
         if getattr(event, "widget", None) is video_label:
             new_focal = osc_ctrl.apply_mouse_wheel_zoom(steps, send_now=True)
             zoom_radial_var.set(round(osc_ctrl.state.zoom_radial, 4))
@@ -4665,16 +5086,10 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
     root.bind("<Configure>", _on_root_configure)
 
     def _is_user_dragging_window(now_ts: float) -> bool:
-        """
-        判斷使用者是否正在按住滑鼠左鍵拖曳視窗標題列或調整視窗大小：
-        在 Windows 上一旦觸發視窗位移 (`window_drag_active`)，只要滑鼠左鍵 (`VK_LBUTTON=0x01`) 仍按住，
-        就維持完全讓出 UI 主執行緒，即使拖到一半滑鼠暫停也不會搶佔執行緒重繪，直到放開滑鼠左鍵為止。
-        """
         if not window_drag_active[0]:
             return False
         if sys.platform == "win32":
             try:
-                # VK_LBUTTON = 0x01
                 if bool(ctypes.windll.user32.GetAsyncKeyState(0x01) & 0x8000):
                     return True
             except Exception:
@@ -4688,10 +5103,6 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
         if var.get() != new_val:
             var.set(new_val)
 
-    # ---- 專屬背景擷取與雙視角合成執行緒 (Background Spout2 + OpenCV Worker Thread) ----
-    # 將 Spout2 OpenGL 接收、0°/90° 縮放旋轉與 OSD 合成完全移出 Tkinter UI 執行緒：
-    # 1) 即使切換到 VRChat 遊戲內操作 (本視窗退至背景)，背景執行緒依然獨立以 60 FPS 持續拉取 Spout2 畫面，絕不凍結；
-    # 2) UI 主執行緒不再執行任何 OpenGL / OpenCV / NumPy 運算，移動視窗時 0 阻塞、絲滑無卡頓。
     worker_running = [True]
     latest_pil_slot: List[Optional[Tuple[int, Image.Image]]] = [None]
     displayed_frame_seq = [0]
@@ -4749,6 +5160,7 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
                     target_width=vw,
                     target_height=vh,
                     palette=startup_palette,
+                    ai_status_text=ai_framer.status_overlay_text,
                 )
                 seq += 1
                 latest_pil_slot[0] = (seq, Image.fromarray(composed))
@@ -4767,10 +5179,9 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
         dt = min(0.1, max(0.001, t_frame_start - last_tick[0]))
         last_tick[0] = t_frame_start
 
-        if pressed_keys and not _is_typing_in_entry():
+        if pressed_keys and not _is_typing_in_entry() and not ai_framer.is_scanning:
             osc_ctrl.apply_keyboard_controls(pressed_keys, dt, send_now=True)
 
-        # 若正在按住滑鼠左鍵拖曳視窗，UI 執行緒立即返回 (耗時 0.0ms)，確保視窗移動完全不卡頓
         if _is_user_dragging_window(t_frame_start):
             root.after(20, _update_frame)
             return
@@ -4815,7 +5226,6 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
                 pw, ph = pil_img.size
                 cur_cache = cached_photo_img[0]
                 if cur_cache is not None and cur_cache[0] == pw and cur_cache[1] == ph:
-                    # 原地更新同尺寸 PhotoImage 緩衝區，不重複建立物件與不觸發 video_label.configure 重新排版
                     cur_cache[2].paste(pil_img)
                 else:
                     new_photo = ImageTk.PhotoImage(pil_img)
@@ -4841,7 +5251,7 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
         try:
             root.update_idletasks()
             total_h = main_pane.winfo_height()
-            req_dock_h = max(238, dock_inner.winfo_reqheight() + 8)
+            req_dock_h = max(258, dock_inner.winfo_reqheight() + 8)
             if total_h > req_dock_h + 100:
                 main_pane.sashpos(0, total_h - req_dock_h)
             _sync_dock_canvas_window()
@@ -4859,12 +5269,14 @@ if __name__ == "__main__":
         cal = LensCalibrationConfig(min_focal_mm=12.0, max_focal_mm=300.0, min_aperture_f=1.2, max_aperture_f=22.0)
         fnt = get_utf8_font(13)
         pal = resolve_obs_palette(ThemeMode.AUTO)
+        eng = AestheticPredictorEngine()
         print(
             f"[SelfTest] Theme={pal.name} (Dark={pal.is_dark}), "
             f"UTF8Font={type(fnt).__name__}, "
             f"LogFocal(0.4441)={cal.radial_to_focal_mm(0.4441):.1f}mm, "
             f"LogAperture(slider=0.4909->f/{cal.slider_to_aperture_f(0.4909):.2f}), "
-            f"Exposure(0.0={cal.radial_to_exposure_ev(0.0):+.1f}EV, 0.5={cal.radial_to_exposure_ev(0.5):+.1f}EV, 1.0={cal.radial_to_exposure_ev(1.0):+.1f}EV)"
+            f"Exposure(0.0={cal.radial_to_exposure_ev(0.0):+.1f}EV, 0.5={cal.radial_to_exposure_ev(0.5):+.1f}EV, 1.0={cal.radial_to_exposure_ev(1.0):+.1f}EV), "
+            f"AIModel={eng.model_display_name}"
         )
     else:
         launch_desktop_gui()
