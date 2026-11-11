@@ -15,6 +15,12 @@
   * 內建 RGB + Luma 直方圖、構圖參考線（三分法、黃金分割、對角線、十字準星、90% 安全框）與 UTF-8 狀態列。
 * **鍵鼠運鏡操作**：
   * 支援在監看畫面按住滑鼠右鍵拖曳旋轉視角、鍵盤移動與滾輪變焦，並提供一鍵重置相機位置按鈕。
+* **可調式 AI 取景與評分時間線**：
+  * 可選擇 `1 ~ 60` 秒掃描時間，以及 `model/` 資料夾中的外部美學模型或內建評估器。
+  * 掃描期間每 1 秒評估一個環繞候選點，完成後自動移動至最高分角度、焦距與光圈並觸發快門。
+  * 右側時間線可記錄每個達標樣本的相對時間、分數、相機座標、Pitch / Yaw / Roll、焦距與光圈。
+  * 可隨時開關逐秒記錄，並以 `1.0 ~ 10.0` 的可調分數門檻篩選；低於門檻的樣本不會寫入時間線。
+  * 拍攝秒數、模型、記錄開關與分數門檻會自動保存至 `config.json`。
 * **照片 Metadata 自動寫入與世界資訊同步**：
   * 監聽 VRChat 照片輸出資料夾，拍照時自動將相機模組名稱（`IFD0 Model`）、焦距、光圈、曝光補償（`ExposureBiasValue`）與世界資訊寫入 PNG / JPEG 的 IFD0、Exif SubIFD 與 XMP 標籤。
   * 結合本地 VRChat 日誌解析與 [VRChat API](https://www.google.com/search?q=https://vrchat.community/reference/get-current-user)（`GET /api/1/auth/user` 與 `GET /api/1/worlds/{id}`）取得當前世界 ID 與世界名稱。
@@ -42,6 +48,14 @@
 ```bash
 pip install numpy opencv-python Pillow SpoutGL
 ```
+
+若要載入 `.pt` / `.pth` / `.ts` TorchScript 美學模型，還需要安裝 PyTorch：
+
+```bash
+pip install torch
+```
+
+將支援的模型放到程式同目錄的 `model/` 資料夾，重新啟動程式或按 AI 模型旁的「重掃」即可在下拉選單切換。ONNX 模型可使用 `onnxruntime` 或 OpenCV DNN；若外部模型缺少必要後端或載入失敗，程式會顯示原因並回退至內建多維美學評估器。
 
 直接執行：
 

@@ -13,8 +13,9 @@ VRChatPrismStudioController (VRC PSC)
     * 對焦模式 (`Point AF`、`Face Detection`、`Selfie AF`、`Manual Focus`) 與 VirtualLens2 解析度 (`1080p` / `1440p` / `4K` / `8K`) 控制。
     * 運鏡靈敏度控制條 (`0.05x ~ 3.00x`) 與全視窗任意位置 `Ctrl + 滾輪` 快捷增減靈敏度。
   - AI 取景拍攝 (`AestheticPredictorEngine` + `AIAutoFramingController`)：
-    * 自動讀取同目錄 `model/` 資料夾下的輕量級美學評分模型 (支援 `NIMA` / `Aesthetic-Predictor` 的 `.onnx`、`.pt`、`.pth` 權重，優先使用 `onnxruntime` 或 OpenCV `cv2.dnn`，並內建多維度視覺美學評估備援)。
-    * 按下「AI取景拍攝」時，自動在主體周圍環繞旋轉移動鏡頭約 1~2 秒，同步搜尋最佳美學角度、構圖位置與焦距，鎖定最高分畫面後自動對焦並觸發快門拍照。
+    * 掃描同目錄 `model/` 資料夾下的輕量級美學評分模型 (支援 `NIMA` / `Aesthetic-Predictor` 的 `.onnx`、`.pt`、`.pth` 權重)，由 UI 選擇模型或內建評估器，優先使用 `onnxruntime`、OpenCV `cv2.dnn` 或 TorchScript。
+    * 玩家可設定 1~60 秒掃描時間；按下「AI取景拍攝」後每秒評估一個環繞候選點，搜尋最佳美學角度、構圖位置與焦距，鎖定最高分畫面後自動對焦並觸發快門拍照。
+    * 可啟用逐秒評分時間線，記錄時間、分數、相機座標、Pitch/Yaw/Roll、焦距與光圈；低於可調分數門檻的樣本會被篩除。
   - 背景獨立擷取執行緒 (`_video_worker_loop`)、Windows 10/11 EcoQoS 背景防凍結機制、PyInstaller `--onefile` 同目錄 `config.json` 自動建立、VRChat API 世界同步與 IFD0 / EXIF / XMP 寫入。
 
 依賴套件安裝：
@@ -2498,6 +2499,9 @@ def get_default_model_dir() -> Path:
 
 DEFAULT_CONFIG_PATH = get_default_config_path()
 
+AI_BUILTIN_MODEL_KEY = "__builtin__"
+AI_BUILTIN_MODEL_LABEL = "內建多維美學 (Builtin CV)"
+
 
 @dataclass
 class AppConfigData:
@@ -2543,7 +2547,11 @@ class AppConfigData:
     wheel_zoom_step_radial: float = 0.04
     mouse_sensitivity: float = 0.22
 
-    ai_scan_duration_sec: float = 1.5
+    ai_scan_duration_sec: float = 8.0
+    ai_selected_model: str = ""
+    ai_record_timeline: bool = True
+    ai_score_threshold: float = 6.0
+    ai_timeline_max_entries: int = 200
     ai_orbit_radius_m: float = 2.0
     model_dir: str = ""
 
@@ -2639,6 +2647,7 @@ class AICandidateShot:
     aperture_radial: float
     aperture_f: float
     evaluation: AestheticEvaluationResult
+    elapsed_sec: float = 0.0
 
 
 class AestheticPredictorEngine:
@@ -2663,6 +2672,8 @@ class AestheticPredictorEngine:
             pass
 
         self.loaded_model_path: Optional[Path] = None
+        self.selected_model_key: str = AI_BUILTIN_MODEL_KEY
+        self.last_load_error: str = ""
         self.backend_type: str = "builtin_cv"
         self._ort_session: Any = None
         self._ort_input_name: str = ""
@@ -2694,64 +2705,122 @@ class AestheticPredictorEngine:
         )
         return found
 
+    def model_choices(self) -> List[str]:
+        """回傳 UI 可選模型鍵；內建評估器固定排第一，其餘為 `model/` 中的支援權重。"""
+        return [AI_BUILTIN_MODEL_KEY] + [p.name for p in self.discover_model_files()]
+
+    def _clear_loaded_model_locked(self) -> None:
+        self._ort_session = None
+        self._cv_net = None
+        self._torch_model = None
+        self.loaded_model_path = None
+        self.backend_type = "builtin_cv"
+
+    def _load_candidate_locked(self, cand: Path) -> Tuple[bool, str]:
+        """載入單一候選模型；呼叫端必須持有 `_lock`。"""
+        ext = cand.suffix.lower()
+        errors: List[str] = []
+
+        if ext == ".onnx":
+            if HAS_ORT:
+                try:
+                    providers = ["CPUExecutionProvider"]
+                    avail = ort.get_available_providers()
+                    for pref in ("DmlExecutionProvider", "CUDAExecutionProvider"):
+                        if pref in avail:
+                            providers.insert(0, pref)
+                    sess = ort.InferenceSession(str(cand), providers=providers)
+                    inp = sess.get_inputs()[0]
+                    self._ort_input_name = inp.name
+                    shape = inp.shape
+                    if len(shape) == 4 and isinstance(shape[2], int) and isinstance(shape[3], int):
+                        self._ort_input_size = (int(shape[3]), int(shape[2]))
+                    else:
+                        self._ort_input_size = (224, 224)
+                    self._ort_session = sess
+                    self.loaded_model_path = cand
+                    self.backend_type = "onnxruntime"
+                    return True, ""
+                except Exception as exc:
+                    errors.append(f"ONNX Runtime: {exc}")
+
+            if HAS_CV2 and hasattr(cv2, "dnn"):
+                try:
+                    net = cv2.dnn.readNetFromONNX(str(cand))
+                    self._cv_net = net
+                    self._ort_input_size = (224, 224)
+                    self.loaded_model_path = cand
+                    self.backend_type = "opencv_dnn"
+                    return True, ""
+                except Exception as exc:
+                    errors.append(f"OpenCV DNN: {exc}")
+            else:
+                errors.append("找不到 onnxruntime 或 OpenCV DNN 後端")
+
+        elif ext in (".pt", ".pth", ".ts"):
+            try:
+                import torch  # type: ignore
+            except ImportError:
+                return False, "未安裝 PyTorch，無法載入 TorchScript 權重"
+            except Exception as exc:
+                return False, f"PyTorch 初始化失敗: {exc}"
+
+            try:
+                jit_m = torch.jit.load(str(cand), map_location="cpu")
+                jit_m.eval()
+                self._torch_model = jit_m
+                self.loaded_model_path = cand
+                self.backend_type = "torchscript"
+                return True, ""
+            except Exception as exc:
+                errors.append(f"TorchScript: {exc}")
+
+        return False, " | ".join(errors) if errors else "不支援的模型格式"
+
     def reload_model(self) -> bool:
-        """重新掃描 `model/` 資料夾並載入找到的第一個可用 NIMA / Aesthetic-Predictor 模型。"""
+        """重新掃描 `model/` 並自動載入第一個可用模型；全部失敗時回退內建評估器。"""
         with self._lock:
-            self._ort_session = None
-            self._cv_net = None
-            self._torch_model = None
-            self.loaded_model_path = None
-            self.backend_type = "builtin_cv"
+            self._clear_loaded_model_locked()
+            self.selected_model_key = AI_BUILTIN_MODEL_KEY
+            errors: List[str] = []
+            for cand in self.discover_model_files():
+                ok, err = self._load_candidate_locked(cand)
+                if ok:
+                    self.selected_model_key = cand.name
+                    self.last_load_error = ""
+                    return True
+                if err:
+                    errors.append(f"{cand.name}: {err}")
+            self.last_load_error = " | ".join(errors)
+            return False
 
-            candidates = self.discover_model_files()
-            for cand in candidates:
-                ext = cand.suffix.lower()
-                if ext == ".onnx":
-                    if HAS_ORT:
-                        try:
-                            providers = ["CPUExecutionProvider"]
-                            avail = ort.get_available_providers()
-                            for pref in ("DmlExecutionProvider", "CUDAExecutionProvider"):
-                                if pref in avail:
-                                    providers.insert(0, pref)
-                            sess = ort.InferenceSession(str(cand), providers=providers)
-                            inp = sess.get_inputs()[0]
-                            self._ort_input_name = inp.name
-                            shape = inp.shape
-                            if len(shape) == 4 and isinstance(shape[2], int) and isinstance(shape[3], int):
-                                self._ort_input_size = (int(shape[3]), int(shape[2]))
-                            else:
-                                self._ort_input_size = (224, 224)
-                            self._ort_session = sess
-                            self.loaded_model_path = cand
-                            self.backend_type = "onnxruntime"
-                            return True
-                        except Exception:
-                            pass
+    def select_model(self, model_key: str) -> bool:
+        """明確選擇內建評估器或 `model/` 中的指定模型，並保留失敗原因供 UI 顯示。"""
+        key = model_key.strip()
+        with self._lock:
+            self._clear_loaded_model_locked()
+            self.last_load_error = ""
+            if key in ("", AI_BUILTIN_MODEL_KEY, AI_BUILTIN_MODEL_LABEL):
+                self.selected_model_key = AI_BUILTIN_MODEL_KEY
+                return True
 
-                    if HAS_CV2 and hasattr(cv2, "dnn"):
-                        try:
-                            net = cv2.dnn.readNetFromONNX(str(cand))
-                            self._cv_net = net
-                            self._ort_input_size = (224, 224)
-                            self.loaded_model_path = cand
-                            self.backend_type = "opencv_dnn"
-                            return True
-                        except Exception:
-                            pass
+            candidate = next(
+                (p for p in self.discover_model_files() if p.name == key or str(p) == key),
+                None,
+            )
+            if candidate is None:
+                self.selected_model_key = AI_BUILTIN_MODEL_KEY
+                self.last_load_error = f"找不到模型檔: {key}"
+                return False
 
-                elif ext in (".pt", ".pth", ".ts"):
-                    try:
-                        import torch  # type: ignore
-                        jit_m = torch.jit.load(str(cand), map_location="cpu")
-                        jit_m.eval()
-                        self._torch_model = jit_m
-                        self.loaded_model_path = cand
-                        self.backend_type = "torchscript"
-                        return True
-                    except Exception:
-                        pass
+            ok, err = self._load_candidate_locked(candidate)
+            if ok:
+                self.selected_model_key = candidate.name
+                return True
 
+            self._clear_loaded_model_locked()
+            self.selected_model_key = AI_BUILTIN_MODEL_KEY
+            self.last_load_error = err or f"無法載入模型: {candidate.name}"
             return False
 
     @staticmethod
@@ -2926,9 +2995,10 @@ class AIAutoFramingController:
     """
     「AI取景拍攝」自動環繞取景與快門觸發控制器：
       - 當玩家按下「AI取景拍攝」時，以當前鏡頭前方的目標主體為中心，
-        在 `duration_sec` (預設 1.5 秒，可設 1~2 秒) 內自動在主體周圍平滑旋轉移動鏡頭、
+        在玩家指定的 `duration_sec` 內自動在主體周圍旋轉移動鏡頭、
         測試不同視角 (橫向環繞角、俯仰角、三分法構圖偏移) 與人像/特寫焦距及光圈。
       - 即時讀取 Spout2 畫面並透過 `AestheticPredictorEngine` (支援 `model/` 資料夾下的 NIMA / Aesthetic-Predictor) 計算美學分數。
+      - 可依固定取樣間隔把達標分數、時間、相機座標、角度與鏡頭參數送至右側時間線。
       - 掃描完成後自動將鏡頭移動至美學分數最高的位置、角度與焦距，自動設定主體對焦點，並觸發 VRChat 快門拍照 (`/usercamera/Capture`)。
     """
 
@@ -2937,18 +3007,40 @@ class AIAutoFramingController:
         osc_controller: VRCPrismOSCController,
         spout_receiver: Spout2FrameReceiver,
         aesthetic_engine: Optional[AestheticPredictorEngine] = None,
-        duration_sec: float = 1.5,
+        duration_sec: float = 8.0,
         orbit_radius_m: float = 2.0,
     ) -> None:
         self.osc_controller = osc_controller
         self.spout_receiver = spout_receiver
         self.aesthetic_engine = aesthetic_engine or AestheticPredictorEngine()
-        self.duration_sec = clamp(float(duration_sec), 0.5, 4.0)
+        self.duration_sec = clamp(float(duration_sec), 1.0, 60.0)
+        self.sampling_interval_sec = 1.0
+        self.record_each_second = True
+        self.score_threshold = 6.0
         self.orbit_radius_m = max(0.5, float(orbit_radius_m))
         self.is_scanning = False
         self.status_overlay_text: str = ""
         self.last_best_shot: Optional[AICandidateShot] = None
+        self.timeline_records: List[AICandidateShot] = []
+        self.sampled_count = 0
+        self.recorded_count = 0
+        self.filtered_count = 0
         self._lock = threading.Lock()
+        self._timeline_lock = threading.Lock()
+
+    def _timeline_accepts(self, shot: AICandidateShot) -> bool:
+        return bool(self.record_each_second and shot.evaluation.total_score >= self.score_threshold)
+
+    def _record_timeline_shot(self, shot: AICandidateShot) -> bool:
+        if not self._timeline_accepts(shot):
+            return False
+        with self._timeline_lock:
+            self.timeline_records.append(shot)
+        return True
+
+    def clear_timeline_records(self) -> None:
+        with self._timeline_lock:
+            self.timeline_records.clear()
 
     def build_candidate_trajectory(
         self,
@@ -2960,7 +3052,7 @@ class AIAutoFramingController:
         以當前相機正前方 `orbit_radius_m` 處的主體中心為支點，
         生成環繞主體的候選 `(pos_x, pos_y, pos_z, pitch_deg, yaw_deg, roll_deg, zoom_radial, aperture_radial)` 列表。
         """
-        n = max(4, int(num_steps))
+        n = max(1, int(num_steps))
         px0, py0, pz0 = base_state.pos_x, base_state.pos_y, base_state.pos_z
         pitch0, yaw0 = base_state.pitch_deg, base_state.yaw_deg
         base_focal = calibration.radial_to_focal_mm(base_state.zoom_radial)
@@ -2995,7 +3087,7 @@ class AIAutoFramingController:
                 )
                 continue
 
-            phase = (i / float(n - 1)) * 2.0 * math.pi
+            phase = (i / float(max(1, n - 1))) * 2.0 * math.pi
             # 橫向環繞角度 (-18° ~ +18°)
             delta_orbit_yaw = 18.0 * math.sin(phase)
             # 垂直俯仰角度 (-5° ~ +6°)
@@ -3037,16 +3129,17 @@ class AIAutoFramingController:
 
     def execute_auto_framing_capture(
         self,
-        num_steps: int = 10,
+        num_steps: Optional[int] = None,
         step_dwell_sec: Optional[float] = None,
         shutter_settle_sec: float = 0.15,
         on_progress: Optional[Callable[[int, int, AICandidateShot, AICandidateShot], None]] = None,
+        on_timeline_record: Optional[Callable[[AICandidateShot], None]] = None,
         on_completed: Optional[Callable[[AICandidateShot], None]] = None,
     ) -> Optional[AICandidateShot]:
         """
-        同步執行一輪 1~2 秒的 AI 環繞取景評分與快門觸發 (可於背景執行緒呼叫或直接於測試中呼叫)：
+        同步執行一輪玩家指定秒數的 AI 環繞取景評分與快門觸發 (可於背景執行緒呼叫或直接於測試中呼叫)：
           1. 依序移動鏡頭至每個環繞候選點並發送 OSC
-          2. 擷取當前畫面並以 `AestheticPredictorEngine` 評分
+          2. 每秒擷取畫面並以 `AestheticPredictorEngine` 評分，依門檻選擇是否加入時間線
           3. 找出最高分候選點，將相機定位至該最佳位置/角度/焦距/光圈，設定對焦點並觸發快門拍照。
         """
         with self._lock:
@@ -3055,12 +3148,24 @@ class AIAutoFramingController:
             self.is_scanning = True
 
         try:
-            self.aesthetic_engine.reload_model()
             base_state = dataclasses.replace(self.osc_controller.state)
             cal = dataclasses.replace(self.osc_controller.calibration)
-            steps = max(4, int(num_steps))
-            dwell = float(step_dwell_sec) if step_dwell_sec is not None else (self.duration_sec / float(steps))
-            dwell = max(0.0, min(0.5, dwell))
+            steps = (
+                max(1, int(num_steps))
+                if num_steps is not None
+                else max(1, int(round(self.duration_sec / self.sampling_interval_sec)))
+            )
+            dwell = (
+                float(step_dwell_sec)
+                if step_dwell_sec is not None
+                else (self.duration_sec / float(steps))
+            )
+            dwell = max(0.0, min(float(self.sampling_interval_sec), dwell))
+            self.clear_timeline_records()
+            self.sampled_count = 0
+            self.recorded_count = 0
+            self.filtered_count = 0
+            scan_started_at = time.perf_counter()
 
             candidates = self.build_candidate_trajectory(base_state, cal, num_steps=steps)
             best_shot: Optional[AICandidateShot] = None
@@ -3095,6 +3200,7 @@ class AIAutoFramingController:
                     exposure_ev=exposure_ev,
                 )
                 eval_res = self.aesthetic_engine.evaluate_frame(frame_rgb)
+                elapsed_sec = time.perf_counter() - scan_started_at
 
                 shot = AICandidateShot(
                     step_index=idx,
@@ -3109,15 +3215,24 @@ class AIAutoFramingController:
                     aperture_radial=cap_rad,
                     aperture_f=aperture_f,
                     evaluation=eval_res,
+                    elapsed_sec=elapsed_sec,
                 )
 
                 if best_shot is None or shot.evaluation.total_score > best_shot.evaluation.total_score:
                     best_shot = shot
 
+                self.sampled_count += 1
+                if self._record_timeline_shot(shot):
+                    self.recorded_count += 1
+                    if on_timeline_record is not None:
+                        on_timeline_record(shot)
+                elif self.record_each_second:
+                    self.filtered_count += 1
+
                 self.status_overlay_text = (
-                    f"[AI取景掃描 {idx}/{steps}] 當前美學: {shot.evaluation.total_score:.2f}/10  |  "
+                    f"[AI取景掃描 {idx}/{steps} | {elapsed_sec:.1f}s] 當前美學: {shot.evaluation.total_score:.2f}/10  |  "
                     f"最佳: {best_shot.evaluation.total_score:.2f}/10 ({best_shot.focal_mm:.0f}mm f/{best_shot.aperture_f:.1f})  |  "
-                    f"模型: {eval_res.model_name}"
+                    f"記錄: {self.recorded_count} / 篩除: {self.filtered_count} | 模型: {eval_res.model_name}"
                 )
                 if on_progress is not None:
                     on_progress(idx, steps, shot, best_shot)
@@ -3149,7 +3264,8 @@ class AIAutoFramingController:
                 self.status_overlay_text = (
                     f"[AI取景完成並已觸發快門] 最高美學分數: {best_shot.evaluation.total_score:.2f}/10 "
                     f"(三分構圖:{best_shot.evaluation.composition_thirds_score:.1f} 景深清晰:{best_shot.evaluation.sharpness_dof_score:.1f}) | "
-                    f"採用: {best_shot.focal_mm:.1f}mm f/{best_shot.aperture_f:.2f}"
+                    f"採用: {best_shot.focal_mm:.1f}mm f/{best_shot.aperture_f:.2f} | "
+                    f"時間線: {self.recorded_count} 筆 (篩除 {self.filtered_count} 筆)"
                 )
                 if on_completed is not None:
                     on_completed(best_shot)
@@ -4194,7 +4310,7 @@ def apply_obs_ttk_theme(
 def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
     """啟動 VRChatPrismStudioController (VRC PSC) 桌面應用程式。"""
     import tkinter as tk
-    from tkinter import filedialog, messagebox, simpledialog, ttk
+    from tkinter import filedialog, font as tkfont, messagebox, simpledialog, ttk
     from PIL import ImageTk
 
     cfg_manager = AppConfigManager(config_path=config_path)
@@ -4277,6 +4393,8 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
 
     spout_receiver = Spout2FrameReceiver(sender_name=cfg_data.spout_sender_name, width=640, height=360)
     aesthetic_engine = AestheticPredictorEngine(model_dir=cfg_data.model_dir or None)
+    if cfg_data.ai_selected_model:
+        aesthetic_engine.select_model(cfg_data.ai_selected_model)
     ai_framer = AIAutoFramingController(
         osc_controller=osc_ctrl,
         spout_receiver=spout_receiver,
@@ -4284,11 +4402,28 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
         duration_sec=cfg_data.ai_scan_duration_sec,
         orbit_radius_m=cfg_data.ai_orbit_radius_m,
     )
+    ai_framer.record_each_second = bool(cfg_data.ai_record_timeline)
+    ai_framer.score_threshold = clamp(float(cfg_data.ai_score_threshold), 1.0, 10.0)
+
+    def _ai_model_display_name(model_key: str) -> str:
+        if not model_key or model_key == AI_BUILTIN_MODEL_KEY:
+            return AI_BUILTIN_MODEL_LABEL
+        return model_key
+
+    def _ai_model_key_from_display(display_name: str) -> str:
+        return AI_BUILTIN_MODEL_KEY if display_name == AI_BUILTIN_MODEL_LABEL else display_name
+
+    def _refresh_ai_model_choices() -> List[str]:
+        return [
+            _ai_model_display_name(key)
+            for key in aesthetic_engine.model_choices()
+        ]
 
     status_var = tk.StringVar(
         value=(
             f"外觀: {startup_palette.name} | 模型: {aesthetic_engine.model_display_name} | "
             f"當前世界: {world_tracker.current_world.world_name} ({world_tracker.current_world.world_id})"
+            + (f" | 模型提示: {aesthetic_engine.last_load_error}" if aesthetic_engine.last_load_error else "")
         )
     )
 
@@ -4324,9 +4459,13 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
     main_pane = ttk.PanedWindow(root, orient=tk.VERTICAL)
     main_pane.pack(fill=tk.BOTH, expand=True, padx=4, pady=(4, 0))
 
-    top_preview_frame = ttk.Frame(main_pane, style="Preview.TFrame")
+    preview_row = ttk.PanedWindow(main_pane, orient=tk.HORIZONTAL)
+    top_preview_frame = ttk.Frame(preview_row, style="Preview.TFrame")
+    timeline_panel = ttk.Frame(preview_row)
     bottom_dock_outer = ttk.Frame(main_pane, height=272)
-    main_pane.add(top_preview_frame, weight=1)
+    preview_row.add(top_preview_frame, weight=5)
+    preview_row.add(timeline_panel, weight=2)
+    main_pane.add(preview_row, weight=1)
     main_pane.add(bottom_dock_outer, weight=0)
 
     video_label = tk.Label(
@@ -4451,6 +4590,29 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
         value=f"{world_tracker.current_world.world_name} ({world_tracker.current_world.world_id})"
     )
 
+    try:
+        initial_ai_duration = int(round(clamp(float(cfg_data.ai_scan_duration_sec), 1.0, 60.0)))
+    except (TypeError, ValueError):
+        initial_ai_duration = 8
+    try:
+        initial_ai_threshold = clamp(float(cfg_data.ai_score_threshold), 1.0, 10.0)
+    except (TypeError, ValueError):
+        initial_ai_threshold = 6.0
+    try:
+        ai_timeline_max_entries = max(20, int(cfg_data.ai_timeline_max_entries))
+    except (TypeError, ValueError):
+        ai_timeline_max_entries = 200
+
+    ai_duration_var = tk.IntVar(value=initial_ai_duration)
+    ai_model_var = tk.StringVar(value=_ai_model_display_name(aesthetic_engine.selected_model_key))
+    ai_record_var = tk.BooleanVar(value=ai_framer.record_each_second)
+    ai_threshold_var = tk.DoubleVar(value=initial_ai_threshold)
+    ai_threshold_label_var = tk.StringVar(value=f"保留 ≥ {initial_ai_threshold:.1f}")
+    ai_timeline_meta_var = tk.StringVar(value="尚未開始掃描")
+    ai_timeline_records: List[AICandidateShot] = []
+    ai_button_text_var = tk.StringVar(value=f"AI取景拍攝 ({initial_ai_duration} 秒 + 快門)")
+    ai_framer.duration_sec = float(initial_ai_duration)
+
     save_timer_id: List[Optional[str]] = [None]
 
     def _flush_save_config() -> None:
@@ -4493,6 +4655,20 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
         cfg_data.guide_type = guide_var.get()
         cfg_data.photo_dir = photo_dir_var.get()
         try:
+            cfg_data.ai_scan_duration_sec = float(
+                clamp(float(ai_duration_var.get()), 1.0, 60.0)
+            )
+            ai_framer.duration_sec = cfg_data.ai_scan_duration_sec
+        except (tk.TclError, TypeError, ValueError):
+            pass
+        cfg_data.ai_selected_model = aesthetic_engine.selected_model_key
+        cfg_data.ai_record_timeline = bool(ai_record_var.get())
+        try:
+            cfg_data.ai_score_threshold = clamp(float(ai_threshold_var.get()), 1.0, 10.0)
+        except (tk.TclError, TypeError, ValueError):
+            pass
+        cfg_data.ai_timeline_max_entries = ai_timeline_max_entries
+        try:
             geom = root.geometry()
             if geom:
                 cfg_data.window_geometry = geom
@@ -4514,6 +4690,218 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
             except Exception:
                 pass
         save_timer_id[0] = root.after(300, _flush_save_config)
+
+    # ---- 右側 AI 評分時間線：逐秒記錄、門檻篩選與相機姿態摘要 ----
+    timeline_panel.columnconfigure(0, weight=1)
+    timeline_panel.rowconfigure(0, weight=1)
+    timeline_shell = ttk.LabelFrame(timeline_panel, text="AI 評分時間線")
+    timeline_shell.grid(row=0, column=0, sticky="nsew", padx=(3, 2), pady=2)
+    timeline_shell.columnconfigure(0, weight=1)
+    timeline_shell.rowconfigure(4, weight=1)
+
+    timeline_header = ttk.Frame(timeline_shell)
+    timeline_header.grid(row=0, column=0, columnspan=2, sticky="ew", padx=5, pady=(4, 2))
+    timeline_header.columnconfigure(0, weight=1)
+    ttk.Label(timeline_header, text="逐秒模型評分").grid(row=0, column=0, sticky="w")
+    ttk.Button(
+        timeline_header,
+        text="清除",
+        width=5,
+        command=lambda: _clear_ai_timeline(),
+    ).grid(row=0, column=1, sticky="e")
+
+    ttk.Checkbutton(
+        timeline_shell,
+        text="記錄每秒分數與相機姿態",
+        variable=ai_record_var,
+        command=lambda: _on_ai_timeline_toggle(),
+    ).grid(row=1, column=0, columnspan=2, sticky="w", padx=6, pady=2)
+
+    timeline_filter = ttk.Frame(timeline_shell)
+    timeline_filter.grid(row=2, column=0, columnspan=2, sticky="ew", padx=5, pady=1)
+    timeline_filter.columnconfigure(1, weight=1)
+    ttk.Label(timeline_filter, text="分數門檻").grid(row=0, column=0, sticky="w")
+    timeline_threshold_scale = ttk.Scale(
+        timeline_filter,
+        from_=1.0,
+        to=10.0,
+        variable=ai_threshold_var,
+        command=lambda _v: _on_ai_threshold_change(),
+    )
+    timeline_threshold_scale.grid(row=0, column=1, sticky="ew", padx=5)
+    ttk.Label(timeline_filter, textvariable=ai_threshold_label_var, width=9, anchor="e").grid(
+        row=0, column=2, sticky="e"
+    )
+
+    ttk.Label(
+        timeline_shell,
+        textvariable=ai_timeline_meta_var,
+        style="Secondary.TLabel",
+        anchor="w",
+    ).grid(row=3, column=0, columnspan=2, sticky="ew", padx=6, pady=(1, 3))
+
+    timeline_canvas = tk.Canvas(
+        timeline_shell,
+        bg=startup_palette.bg_window,
+        highlightthickness=0,
+        bd=0,
+        width=300,
+        height=300,
+    )
+    timeline_scroll = ttk.Scrollbar(timeline_shell, orient=tk.VERTICAL, command=timeline_canvas.yview)
+    timeline_canvas.configure(yscrollcommand=timeline_scroll.set)
+    timeline_canvas.grid(row=4, column=0, sticky="nsew", padx=(4, 0), pady=(0, 4))
+    timeline_scroll.grid(row=4, column=1, sticky="ns", padx=(0, 4), pady=(0, 4))
+
+    timeline_font = tkfont.nametofont("TkDefaultFont").copy()
+    timeline_font.configure(size=9)
+    timeline_font_bold = timeline_font.copy()
+    timeline_font_bold.configure(weight="bold")
+    timeline_font_score = timeline_font.copy()
+    timeline_font_score.configure(size=15, weight="bold")
+    timeline_font_small = timeline_font.copy()
+    timeline_font_small.configure(size=8)
+
+    def _draw_ai_timeline(*_: Any) -> None:
+        timeline_canvas.delete("all")
+        width = max(190, timeline_canvas.winfo_width())
+        if not ai_timeline_records:
+            timeline_canvas.create_text(
+                width // 2,
+                42,
+                text="尚無達標記錄\n啟動 AI 取景後，每秒分數會顯示在這裡",
+                fill=startup_palette.fg_secondary,
+                justify=tk.CENTER,
+                font=timeline_font,
+            )
+            timeline_canvas.configure(scrollregion=(0, 0, width, 110))
+            return
+
+        y = 8
+        card_h = 98
+        line_x = 18
+        text_x = 36
+        for idx, shot in enumerate(ai_timeline_records):
+            score = shot.evaluation.total_score
+            if score >= 8.0:
+                score_color = "#4cc76e"
+            elif score >= 7.0:
+                score_color = "#e2b84b"
+            else:
+                score_color = startup_palette.accent_light
+
+            next_y = y + (card_h + 8 if idx < len(ai_timeline_records) - 1 else 0)
+            timeline_canvas.create_line(
+                line_x,
+                y + 15,
+                line_x,
+                max(y + 15, next_y + 15),
+                fill=startup_palette.border,
+                width=2,
+            )
+            timeline_canvas.create_oval(
+                line_x - 5,
+                y + 10,
+                line_x + 5,
+                y + 20,
+                fill=score_color,
+                outline=score_color,
+            )
+            timeline_canvas.create_rectangle(
+                text_x,
+                y,
+                width - 7,
+                y + card_h,
+                fill=startup_palette.bg_dock,
+                outline=startup_palette.border,
+                width=1,
+            )
+            timeline_canvas.create_text(
+                text_x + 9,
+                y + 10,
+                text=f"{shot.elapsed_sec:05.1f}s",
+                fill=startup_palette.fg_secondary,
+                anchor="nw",
+                font=timeline_font_bold,
+            )
+            timeline_canvas.create_text(
+                width - 15,
+                y + 8,
+                text=f"{score:.2f}",
+                fill=score_color,
+                anchor="ne",
+                font=timeline_font_score,
+            )
+            timeline_canvas.create_text(
+                text_x + 9,
+                y + 31,
+                text=(
+                    f"P  {shot.pos_x:+.2f}, {shot.pos_y:+.2f}, {shot.pos_z:+.2f} m\n"
+                    f"R  P{shot.pitch_deg:+.1f}°  Y{shot.yaw_deg:+.1f}°  R{shot.roll_deg:+.1f}°\n"
+                    f"L  {shot.focal_mm:.1f} mm  f/{shot.aperture_f:.2f}"
+                ),
+                fill=startup_palette.fg_primary,
+                anchor="nw",
+                justify=tk.LEFT,
+                font=timeline_font,
+            )
+            model_short = shot.evaluation.model_name
+            if len(model_short) > 30:
+                model_short = model_short[:27] + "..."
+            timeline_canvas.create_text(
+                text_x + 9,
+                y + 83,
+                text=model_short,
+                fill=startup_palette.fg_secondary,
+                anchor="nw",
+                font=timeline_font_small,
+            )
+            y += card_h + 8
+
+        timeline_canvas.configure(scrollregion=(0, 0, width, max(110, y + 4)))
+
+    def _append_ai_timeline_record(shot: AICandidateShot) -> None:
+        ai_timeline_records.append(shot)
+        if len(ai_timeline_records) > ai_timeline_max_entries:
+            del ai_timeline_records[: len(ai_timeline_records) - ai_timeline_max_entries]
+        ai_timeline_meta_var.set(
+            f"{len(ai_timeline_records)} 筆達標 | 最新 {shot.elapsed_sec:.1f}s / {shot.evaluation.total_score:.2f}"
+        )
+        _draw_ai_timeline()
+        timeline_canvas.yview_moveto(1.0)
+
+    def _clear_ai_timeline() -> None:
+        ai_timeline_records.clear()
+        ai_framer.clear_timeline_records()
+        ai_timeline_meta_var.set("時間線已清除")
+        _draw_ai_timeline()
+
+    def _on_ai_timeline_toggle() -> None:
+        ai_framer.record_each_second = bool(ai_record_var.get())
+        ai_timeline_meta_var.set(
+            "逐秒記錄已啟用"
+            if ai_record_var.get()
+            else "逐秒記錄已停用（仍會搜尋最佳快門角度）"
+        )
+        _sync_and_save_config()
+
+    def _on_ai_threshold_change() -> None:
+        threshold = clamp(float(ai_threshold_var.get()), 1.0, 10.0)
+        ai_framer.score_threshold = threshold
+        ai_threshold_label_var.set(f"保留 ≥ {threshold:.1f}")
+        if not ai_framer.is_scanning:
+            ai_timeline_meta_var.set(f"新取樣門檻 ≥ {threshold:.1f}")
+        _sync_and_save_config()
+
+    def _on_timeline_mousewheel(event: tk.Event) -> str:  # type: ignore[type-arg]
+        delta = int(getattr(event, "delta", 0))
+        if delta:
+            timeline_canvas.yview_scroll(-1 if delta > 0 else 1, "units")
+        return "break"
+
+    timeline_canvas.bind("<Configure>", _draw_ai_timeline)
+    timeline_canvas.bind("<MouseWheel>", _on_timeline_mousewheel)
+    _draw_ai_timeline()
 
     # ---- Dock 1：鏡頭參數設定 ----
     dock_lens = ttk.LabelFrame(dock_inner, text="鏡頭參數設定")
@@ -4855,58 +5243,196 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
         side=tk.LEFT, fill=tk.X, expand=True, padx=2
     )
 
-    ai_btn_var = tk.StringVar(value="AI取景拍攝 (1.5s 環繞尋優 + 快門)")
+    ai_settings = ttk.Frame(dock_meta)
+    ai_settings.grid(row=4, column=0, columnspan=3, sticky="ew", padx=2, pady=2)
+    ai_settings.columnconfigure(1, weight=1)
+
+    ttk.Label(ai_settings, text="AI 掃描秒數:").grid(row=0, column=0, sticky="w", padx=2, pady=1)
+    ai_duration_spin = ttk.Spinbox(
+        ai_settings,
+        from_=1,
+        to=60,
+        increment=1,
+        textvariable=ai_duration_var,
+        width=5,
+        command=lambda: _on_ai_duration_change(),
+    )
+    ai_duration_spin.grid(row=0, column=1, sticky="w", padx=2, pady=1)
+    ai_duration_spin.bind("<Return>", lambda _e: _on_ai_duration_change())
+    ai_duration_spin.bind("<FocusOut>", lambda _e: _on_ai_duration_change())
+    ttk.Label(ai_settings, text="每秒取樣", style="Secondary.TLabel").grid(
+        row=0, column=2, sticky="w", padx=2, pady=1
+    )
+
+    ttk.Label(ai_settings, text="評分模型:").grid(row=1, column=0, sticky="w", padx=2, pady=1)
+    ai_model_combo = ttk.Combobox(
+        ai_settings,
+        textvariable=ai_model_var,
+        values=_refresh_ai_model_choices(),
+        state="readonly",
+        width=26,
+    )
+    ai_model_combo.grid(row=1, column=1, sticky="ew", padx=2, pady=1)
+    ttk.Button(
+        ai_settings,
+        text="重掃",
+        width=5,
+        command=lambda: _refresh_ai_model_list(),
+    ).grid(row=1, column=2, sticky="e", padx=2, pady=1)
+
+    def _update_ai_button_text() -> None:
+        if not ai_framer.is_scanning:
+            ai_button_text_var.set(f"AI取景拍攝 ({max(1, int(ai_framer.duration_sec))} 秒 + 快門)")
+
+    def _on_ai_duration_change() -> None:
+        try:
+            seconds = int(round(clamp(float(ai_duration_var.get()), 1.0, 60.0)))
+        except (tk.TclError, TypeError, ValueError):
+            return
+        ai_duration_var.set(seconds)
+        ai_framer.duration_sec = float(seconds)
+        _update_ai_button_text()
+        _sync_and_save_config()
+
+    def _on_ai_model_change(*_: Any) -> bool:
+        display_name = ai_model_var.get()
+        model_key = _ai_model_key_from_display(display_name)
+        previous_model_key = aesthetic_engine.selected_model_key
+        loaded = aesthetic_engine.select_model(model_key)
+        if loaded:
+            status_var.set(
+                f"AI 評分模型已切換: {aesthetic_engine.model_display_name}"
+            )
+        else:
+            ai_model_var.set(_ai_model_display_name(aesthetic_engine.selected_model_key))
+            status_var.set(
+                f"模型載入失敗，已回退內建評估器: {aesthetic_engine.last_load_error}"
+            )
+        _sync_and_save_config()
+        if not aesthetic_engine.loaded_model_path and previous_model_key != AI_BUILTIN_MODEL_KEY:
+            ai_timeline_meta_var.set("模型載入失敗；時間線將使用內建評分")
+        return loaded
+
+    def _refresh_ai_model_list() -> None:
+        wanted_key = _ai_model_key_from_display(ai_model_var.get())
+        choices = _refresh_ai_model_choices()
+        ai_model_combo["values"] = choices
+        if _ai_model_display_name(wanted_key) not in choices:
+            wanted_key = AI_BUILTIN_MODEL_KEY
+        ai_model_var.set(_ai_model_display_name(wanted_key))
+        if _on_ai_model_change():
+            status_var.set(
+                f"已重新掃描 model/：{len(choices) - 1} 個外部模型 | 目前使用 {aesthetic_engine.model_display_name}"
+            )
+
+    def _set_ai_scan_controls_enabled(enabled: bool) -> None:
+        state = "normal" if enabled else "disabled"
+        try:
+            ai_duration_spin.configure(state=state)
+            ai_model_combo.configure(state="readonly" if enabled else "disabled")
+        except tk.TclError:
+            pass
 
     def _start_ai_auto_framing() -> None:
         if ai_framer.is_scanning:
             status_var.set("AI取景拍攝正在進行中，請稍候...")
             return
 
-        ai_btn_var.set("AI取景掃描中 (搜尋最佳美學角度/焦距)...")
+        _on_ai_duration_change()
+        ai_framer.record_each_second = bool(ai_record_var.get())
+        ai_framer.score_threshold = clamp(float(ai_threshold_var.get()), 1.0, 10.0)
+        ai_timeline_records.clear()
+        ai_framer.clear_timeline_records()
+        ai_timeline_meta_var.set(
+            f"掃描中 | 門檻 ≥ {ai_framer.score_threshold:.1f}"
+            if ai_framer.record_each_second
+            else "掃描中 | 逐秒記錄已停用"
+        )
+        _draw_ai_timeline()
+        ai_button_text_var.set(
+            f"AI取景掃描中 ({int(ai_framer.duration_sec)} 秒 | 每秒評分)..."
+        )
+        _set_ai_scan_controls_enabled(False)
 
         def _bg_ai_run() -> None:
-            def _on_prog(step_idx: int, total_steps: int, cur_shot: AICandidateShot, best_shot: AICandidateShot) -> None:
+            best_shot: Optional[AICandidateShot] = None
+            error_text = ""
+
+            def _on_prog(
+                step_idx: int,
+                total_steps: int,
+                cur_shot: AICandidateShot,
+                current_best: AICandidateShot,
+            ) -> None:
                 root.after(
                     0,
-                    lambda: (
+                    lambda idx=step_idx, total=total_steps, score=cur_shot.evaluation.total_score,
+                    elapsed=cur_shot.elapsed_sec: (
                         zoom_radial_var.set(round(osc_ctrl.state.zoom_radial, 4)),
                         ap_slider_var.set(round(osc_ctrl.current_aperture_slider_pos, 4)),
                         status_var.set(ai_framer.status_overlay_text),
+                        ai_timeline_meta_var.set(
+                            f"掃描 {idx}/{total} | {elapsed:.1f}s / {score:.2f} | "
+                            f"記錄 {ai_framer.recorded_count} / 篩除 {ai_framer.filtered_count}"
+                        ),
                     ),
                 )
 
-            def _on_done(best_shot: AICandidateShot) -> None:
-                def _ui_finish() -> None:
-                    ai_btn_var.set("AI取景拍攝 (1.5s 環繞尋優 + 快門)")
-                    zoom_radial_var.set(round(osc_ctrl.state.zoom_radial, 4))
-                    ap_slider_var.set(round(osc_ctrl.current_aperture_slider_pos, 4))
-                    focal_label_var.set(f"{osc_ctrl.current_focal_length_mm:.1f} mm")
-                    ap_label_var.set(f"f/{osc_ctrl.current_aperture_f:.2f}")
-                    _sync_and_save_config()
-                    status_var.set(ai_framer.status_overlay_text)
-                    # 4 秒後清除 OSD 覆蓋提示，恢復常規操作提示
-                    root.after(4000, lambda: setattr(ai_framer, "status_overlay_text", ""))
+            def _on_timeline_record(shot: AICandidateShot) -> None:
+                root.after(0, lambda s=shot: _append_ai_timeline_record(s))
 
-                root.after(0, _ui_finish)
+            try:
+                best_shot = ai_framer.execute_auto_framing_capture(
+                    on_progress=_on_prog,
+                    on_timeline_record=_on_timeline_record,
+                )
+            except Exception as exc:
+                error_text = f"{type(exc).__name__}: {exc}"
+            finally:
+                root.after(0, lambda result=best_shot, err=error_text: _ui_finish_ai_scan(result, err))
 
-            ai_framer.execute_auto_framing_capture(
-                num_steps=10,
-                on_progress=_on_prog,
-                on_completed=_on_done,
-            )
+        def _ui_finish_ai_scan(best_shot: Optional[AICandidateShot], error_text: str) -> None:
+            _set_ai_scan_controls_enabled(True)
+            _update_ai_button_text()
+            zoom_radial_var.set(round(osc_ctrl.state.zoom_radial, 4))
+            ap_slider_var.set(round(osc_ctrl.current_aperture_slider_pos, 4))
+            focal_label_var.set(f"{osc_ctrl.current_focal_length_mm:.1f} mm")
+            ap_label_var.set(f"f/{osc_ctrl.current_aperture_f:.2f}")
+            if best_shot is None:
+                ai_framer.status_overlay_text = ""
+                status_var.set(f"AI取景未完成: {error_text or '沒有取得有效畫面'}")
+                ai_timeline_meta_var.set("掃描未完成")
+            else:
+                status_var.set(ai_framer.status_overlay_text)
+                ai_timeline_meta_var.set(
+                    f"{ai_framer.recorded_count} 筆達標 | 篩除 {ai_framer.filtered_count} 筆 | "
+                    f"最佳 {best_shot.evaluation.total_score:.2f}"
+                )
+            _sync_and_save_config()
+            root.after(4000, lambda: setattr(ai_framer, "status_overlay_text", ""))
 
         threading.Thread(target=_bg_ai_run, daemon=True).start()
 
+    ai_model_combo.bind("<<ComboboxSelected>>", _on_ai_model_change)
+
     ai_btn = ttk.Button(
         dock_meta,
-        textvariable=ai_btn_var,
+        textvariable=ai_button_text_var,
         style="Accent.TButton",
         command=_start_ai_auto_framing,
     )
-    ai_btn.grid(row=4, column=0, columnspan=3, sticky="ew", padx=4, pady=(4, 2))
+    ai_btn.grid(row=5, column=0, columnspan=3, sticky="ew", padx=4, pady=(4, 2))
     dock_meta.columnconfigure(1, weight=1)
 
-    for v in (min_focal_var, max_focal_var, min_ap_var, max_ap_var, spout_name_var, photo_dir_var):
+    for v in (
+        min_focal_var,
+        max_focal_var,
+        min_ap_var,
+        max_ap_var,
+        spout_name_var,
+        photo_dir_var,
+        ai_duration_var,
+    ):
         v.trace_add("write", _sync_and_save_config)
 
     status_bar = ttk.Label(root, textvariable=status_var, style="StatusBar.TLabel", relief=tk.FLAT, anchor="w")
@@ -5250,6 +5776,9 @@ def launch_desktop_gui(config_path: Optional[str | Path] = None) -> None:
     def _pin_docks_to_bottom_initial() -> None:
         try:
             root.update_idletasks()
+            preview_width = preview_row.winfo_width()
+            if preview_width > 720:
+                preview_row.sashpos(0, max(480, preview_width - 330))
             total_h = main_pane.winfo_height()
             req_dock_h = max(258, dock_inner.winfo_reqheight() + 8)
             if total_h > req_dock_h + 100:
