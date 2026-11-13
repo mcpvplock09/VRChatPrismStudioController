@@ -1,0 +1,1 @@
+"""Application preference configuration."""

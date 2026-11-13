@@ -1,0 +1,149 @@
+from __future__ import annotations
+
+import argparse
+import os
+from pathlib import Path
+import sys
+import tempfile
+import time
+
+from core.camera.calibration import LensCalibrationConfig
+from core.config.store import ConfigStore
+from core.i18n import Translator
+from core.paths import AppPaths
+
+
+APP_VERSION = "2.0.0"
+
+
+def _protect_stdout() -> None:
+    if sys.stdout is None:
+        sys.stdout = open(os.devnull, "w", encoding="utf-8")
+    if sys.stderr is None:
+        sys.stderr = open(os.devnull, "w", encoding="utf-8")
+
+
+def _enable_dpi_awareness() -> None:
+    if sys.platform != "win32":
+        return
+    try:
+        import ctypes
+
+        ctypes.windll.shcore.SetProcessDpiAwareness(2)
+    except Exception:
+        try:
+            ctypes.windll.user32.SetProcessDPIAware()
+        except Exception:
+            pass
+
+
+def headless_self_test() -> int:
+    from ai.aesthetic import AestheticPredictorEngine
+    from ai.auto_framing import AIAutoFramingController
+    from core.camera.controller import CameraController
+    from core.camera.osc_codec import decode_osc_packet, encode_osc_message
+    from core.camera.types import ClientCameraType
+
+    started = time.perf_counter()
+    errors = Translator.validate_catalogues(AppPaths.discover().lang_dir)
+    calibration = LensCalibrationConfig()
+    if not 49.0 < calibration.radial_to_focal_mm(0.4441) < 51.0:
+        errors.append("lens calibration failed")
+    packet = encode_osc_message("/test/value", 1.25)
+    decoded = decode_osc_packet(packet)
+    if not decoded or decoded[0][0] != "/test/value":
+        errors.append("OSC round-trip failed")
+    engine = AestheticPredictorEngine()
+    if engine.loaded_model_path is not None:
+        errors.append("AI model loaded eagerly")
+    del AIAutoFramingController, CameraController, ClientCameraType
+    elapsed = (time.perf_counter() - started) * 1000.0
+    if errors:
+        for error in errors:
+            print(f"[SelfTest] ERROR: {error}")
+        return 1
+    print(
+        f"[SelfTest] version={APP_VERSION} "
+        f"languages=4 osc=ok camera=ok lazy_ai=ok "
+        f"elapsed_ms={elapsed:.1f}"
+    )
+    return 0
+
+
+def config_migration_test() -> int:
+    paths = AppPaths.discover()
+    with tempfile.TemporaryDirectory(prefix="vrcpsc-config-") as temp_dir:
+        source = Path(temp_dir) / "config.json"
+        source.write_text(
+            '{"schema_version":1,"camera_type":"VirtualLens2",'
+            '"vrchat_password":"must-not-survive","world_name_cache":{"x":"y"},'
+            '"photo_dir":"C:\\\\Photos"}',
+            encoding="utf-8",
+        )
+        store = ConfigStore(source)
+        data = store.load()
+        text = source.read_text(encoding="utf-8")
+        if "must-not-survive" in text or "world_name_cache" in text:
+            return 1
+        if data.camera.profile != "virtual_lens2":
+            return 1
+    print("[SelfTest] config migration ok")
+    del paths
+    return 0
+
+
+def run_gui(config_path: str | Path | None = None, *, smoke_seconds: float = 0.0) -> int:
+    paths = AppPaths.discover()
+    store = ConfigStore(config_path or paths.config_path)
+    config = store.load()
+    translator = Translator(config.app.language, lang_dir=paths.lang_dir)
+    from ui.main_window import DesktopApplication
+    import tkinter as tk
+
+    root = tk.Tk()
+    application = DesktopApplication(
+        root,
+        paths=paths,
+        config_store=store,
+        config=config,
+        translator=translator,
+    )
+    if smoke_seconds > 0:
+        application.preserve_geometry_on_close = True
+        root.geometry("1120x820+80+80")
+        root.update_idletasks()
+        root.after(int(smoke_seconds * 1000), application._on_close)
+    root.mainloop()
+    if smoke_seconds > 0:
+        print(
+            f"[GUISelfTest] first_paint_ms={application.first_paint_ms or -1:.1f} "
+            f"preview_ready_ms={application.preview_ready_ms or -1:.1f} "
+            f"frames={application._displayed_seq} "
+            f"preview_status={application.preview_status_var.get()!r}"
+        )
+    del application
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    _protect_stdout()
+    _enable_dpi_awareness()
+    parser = argparse.ArgumentParser(prog="VRChatPrismStudioController")
+    parser.add_argument("--config", type=Path)
+    parser.add_argument("--headless-self-test", action="store_true")
+    parser.add_argument("--config-migration-test", action="store_true")
+    parser.add_argument("--smoke-test-seconds", type=float, default=0.0)
+    parser.add_argument("--version", action="store_true")
+    args = parser.parse_args(argv)
+    if args.version:
+        print(APP_VERSION)
+        return 0
+    if args.headless_self_test:
+        return headless_self_test()
+    if args.config_migration_test:
+        return config_migration_test()
+    return run_gui(args.config, smoke_seconds=max(0.0, args.smoke_test_seconds))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

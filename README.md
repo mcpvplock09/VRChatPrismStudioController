@@ -1,94 +1,415 @@
-# VRChatPrismStudioController (VRC PSC)
+<p align="center">
+  <img src="assets/icon.png" width="128" alt="VRChat Prism Studio Controller icon">
+</p>
 
-獨立運行的桌面端 VRChat 相機控制與 Spout2 監看工具，透過 OSC 協議替代 [VRCPrismStudio](https://github.com/github-harunadev/VRCPrismStudio) Unity 專案，支援鏡頭運鏡、光學參數控制、雙視角預覽及照片 EXIF / XMP 寫入。
+<h1 align="center">VRChat Prism Studio Controller</h1>
 
-## 功能列表
+<p align="center">
+  <strong>繁體中文</strong> |
+  <a href="README.zh-CN.md">简体中文</a> |
+  <a href="README.ja.md">日本語</a> |
+  <a href="README.en.md">English</a>
+</p>
 
-* **雙向 OSC 相機控制**：
-  * 相容 `VRCLens`、[VirtualLens2](https://vlens2.logilabo.dev/ja/docs/development/)、`Integral`、`FlexFishEye` 與 `VRChatNative` 原生相機。
-  * 自訂最大與最小焦距（`mm`）及光圈（`f/`），採用線性插值換算；光圈滑條越靠前數值越小（對應遊戲內大光圈）。
-  * 曝光補償（Exposure EV）控制：`50%` 為 `0.0 EV`、`0%` 為 `-6.0 EV`、`100%` 為 `+6.0 EV`。
-  * 對焦模式（Focus Modes）：支援 `Point AF`、`Face Detection`、`Selfie AF`、`Manual Focus`。選擇 `Manual Focus` 時啟用下方對焦距離滑條；在 `Point AF` 或 `Manual Focus` 模式下，左鍵點擊監看畫面即可設定對焦點（`ps_fx`、`ps_fy`）並顯示對焦方框。
-  * VirtualLens2 解析度控制：透過 `/avatar/parameters/VirtualLens2_Resolution` 切換 `1080p`、`1440p`、`4K`、`8K`。
-* **Spout2 0° / 90° 雙視角監看**：
-  * 透過 [SpoutGL](https://www.google.com/search?q=https://github.com/jlai/Python-SpoutGL) 接收 VRChat 串流畫面（`VRCSender1` ~ `VRCSender4`），同屏並排顯示 `0° 橫向` 與 `90° 直向` 預覽。
-  * 內建 RGB + Luma 直方圖、構圖參考線（三分法、黃金分割、對角線、十字準星、90% 安全框）與 UTF-8 狀態列。
-* **鍵鼠運鏡操作**：
-  * 支援在監看畫面按住滑鼠右鍵拖曳旋轉視角、鍵盤移動與滾輪變焦，並提供一鍵重置相機位置按鈕。
-* **可調式 AI 取景與評分時間線**：
-  * 可選擇 `1 ~ 60` 秒掃描時間，以及 `model/` 資料夾中的外部美學模型或內建評估器。
-  * 掃描期間每 1 秒評估一個環繞候選點，完成後自動移動至最高分角度、焦距與光圈並觸發快門。
-  * 右側時間線可記錄每個達標樣本的相對時間、分數、相機座標、Pitch / Yaw / Roll、焦距與光圈。
-  * 可隨時開關逐秒記錄，並以 `1.0 ~ 10.0` 的可調分數門檻篩選；低於門檻的樣本不會寫入時間線。
-  * 拍攝秒數、模型、記錄開關與分數門檻會自動保存至 `config.json`。
-* **照片 Metadata 自動寫入與世界資訊同步**：
-  * 監聽 VRChat 照片輸出資料夾，拍照時自動將相機模組名稱（`IFD0 Model`）、焦距、光圈、曝光補償（`ExposureBiasValue`）與世界資訊寫入 PNG / JPEG 的 IFD0、Exif SubIFD 與 XMP 標籤。
-  * 結合本地 VRChat 日誌解析與 [VRChat API](https://www.google.com/search?q=https://vrchat.community/reference/get-current-user)（`GET /api/1/auth/user` 與 `GET /api/1/worlds/{id}`）取得當前世界 ID 與世界名稱。
-* **本地設定保存與外觀自適應**：
-  * 啟動時自動偵測系統深色模式 / 淺色模式。
-  * 自動於程式（或打包後 `.exe`）同級目錄下建立並讀寫 `config.json`。
+<p align="center">
+  <img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D4">
+  <img alt="Version" src="https://img.shields.io/badge/version-2.0.0-blue">
+  <img alt="License" src="https://img.shields.io/badge/license-MPL--2.0-green">
+</p>
 
-## 操作說明
+> **獨立工具聲明**
+>
+> VRChat Prism Studio Controller 是獨立的第三方工具，與 VRChat Inc.、任何相機外掛作者及 VRCPrismStudio／haruna 沒有官方隸屬、合作、贊助或背書關係。
 
-| 按鍵 / 操作 | 功能 |
-| :--- | :--- |
-| **滑鼠左鍵點擊畫面** | 設定對焦點並顯示對焦方框（僅限 `Point AF` / `Manual Focus`） |
-| **按住滑鼠右鍵拖曳** | 控制相機 Pitch / Yaw 旋轉角度 |
-| **滑鼠滾輪上下** | 調整鏡頭焦距（`mm`） |
-| **`W` / `A` / `S` / `D`** | 相機水平前後左右移動 |
-| **`R` / `F`** | 相機垂直高度上升 / 下降 |
-| **`Q` / `E`** | 相機畫面翻滾（Roll） |
-| **`Shift`（按住）** | 加速移動 |
-| **`Home`** | 重置相機位置與角度至 `(0, 0, 0)` |
+VRChat Prism Studio Controller（以下簡稱 PSC）是 Windows 桌面端的 VRChat 相機控制、Spout2 監看與照片資訊工作區。它與 [VRCPrismStudio](https://github.com/github-harunadev/VRCPrismStudio)（以下簡稱 PrismStudio）搭配使用，但不包含、不銷售也不重新授權 PrismStudio。
 
-## 環境需求與安裝
+PSC 不會修改或注入 VRChat。相機控制透過 OSC 傳送，畫面透過 Spout2 接收；PrismStudio 與第三方相機 assets 仍是 VRChat／Avatar 端的底層控制與來源。
 
-需要 Python 3.10 或以上版本（Windows 環境需支援 OpenGL 以啟用 Spout2 接收）：
+## PrismStudio 處理什麼？
 
-```bash
-pip install numpy opencv-python Pillow SpoutGL
+根據 haruna 的官方文件，PrismStudio：
+
+- 獨立於 VRChat 執行，並將相機位置等資料即時傳送至 VRChat。
+- 透過 UniversalPatcher 讓 VRCLens、VirtualLens2、Integral、FlexFishEye 等相機 gimmick 支援 PrismStudio。
+- 從 PrismStudio Unity Project 操作 Avatar 的相機。
+- 可使用 Unity Animation、Cinemachine 或自訂 C# 建立進階相機運動。
+
+PrismStudio 已經提供強大的底層相機框架。PSC 的工作不是重做 PrismStudio，而是改善桌面拍攝時的操作體驗。
+
+## PSC 如何改善桌面使用體驗
+
+桌面模式拍攝時，操作者通常需要來回切換 VRChat、相機控制、PrismStudio Unity Project 與照片資料夾。PSC 將常用工作集中在同一個桌面視窗：
+
+| 使用情境 | PSC 提供的方式 |
+| --- | --- |
+| 不想被 VRChat 相機 UI 遮住畫面 | 透過 Spout2 顯示獨立預覽 |
+| 想精細移動相機 | 按住右鍵啟用 WASD、R/F、Q/E、方向鍵、右鍵拖曳與滾輪焦距 |
+| 不想反覆進 Avatar 選單 | 集中控制相機 profile、焦距、光圈、曝光、對焦與 VL2 解析度 |
+| 想確認構圖 | 雙視角、三分法、黃金比例、對角線、安全框、RGB 直方圖與 OSD |
+| 想快速調整對焦點 | Point AF／Manual Focus 下可直接點擊預覽 |
+| 想避免誤操作 | 只有按住右鍵時才啟用相機鍵鼠控制；放開即停止 |
+| 想快速調整操作速度 | 在視窗任何位置使用 `Ctrl+滾輪` 調整靈敏度 |
+| 想自訂工作區 | 可拖曳調整底部 Dock 高度與 AI 時間線寬度，程式會記住設定 |
+| 想整理照片資訊 | 從本機 VRChat log 取得世界資訊，寫入 EXIF/XMP |
+| 想暫時隱藏 AI 功能 | 可關閉 AI 控制列，相關時間線與設定會一起隱藏 |
+
+### 實驗性 AI 候選構圖
+
+AI 候選構圖是**測試中的初級輔助功能**，不是本專案的核心解法。啟用後，程式可以：
+
+- 讀取 Spout2 預覽並使用內建 CV 或外部模型評分。
+- 嘗試數個環繞、俯仰、焦段與光圈候選。
+- 將結果記錄到時間線，並可移動到最高分候選後觸發快門。
+
+這項功能沒有任何藝術品質保證，也可能選錯主體或產生不符合攝影者意圖的結果。拍攝後仍必須由人檢查原始照片。
+
+## 資料流
+
+```mermaid
+flowchart LR
+    A[已 patch 的 Avatar 相機] --> PS[PrismStudio Unity Project]
+    PS -->|即時相機資料| V[VRChat Desktop]
+    V <-->|OSC 9000 / 9001| P[PSC]
+    V -->|Spout2 相機畫面| P
+    P -->|預覽與操作| U[桌面使用者]
+    P -->|EXIF / XMP| W[VRChat 照片資料夾]
+    P -.->|Optional / Experimental| AI[AI 候選構圖]
 ```
 
-若要載入 `.pt` / `.pth` / `.ts` TorchScript 美學模型，還需要安裝 PyTorch：
+## 前置條件
 
-```bash
-pip install torch
+### 必要環境
+
+- Windows 10 或 Windows 11，64-bit。
+- Steam 最新正式版 VRChat，桌面模式。
+- [PrismStudio 官方最新版](https://docs.haruna.dev/en/vrcprismstudio/)。
+- 一個已安裝在 Avatar 上、且被 PrismStudio 支援的第三方相機：
+  - VRCLens
+  - VirtualLens2
+  - Integral
+  - FlexFishEye
+- 已使用 PrismStudio 官方 UniversalPatcher 對 Avatar 相機套用 patch。
+
+> PrismStudio 與第三方相機是獨立產品。相機 gimmick 的版本必須符合 UniversalPatcher 支援範圍；版本不符時不保證正常運作。
+
+### 讓 PrismStudio 與 VRChat 準備好
+
+以下步驟以 haruna 官方文件為基礎。完整的 Avatar、Unity 與 UniversalPatcher 安裝畫面請以官方手冊為準。
+
+1. 在 VRChat Avatar Unity Project 中安裝你支援的相機 gimmick。
+2. 匯入 PrismStudio 提供的 UniversalPatcher。
+3. 在 Avatar 上使用 `PrismStudio Auto Setup → Auto Detect`，或在支援的清單中手動選擇相機。
+4. 確認偵測到的 Avatar 與相機正確，按下 `Start Patching`。
+5. 確認 Avatar 內出現 `PrismStudio` 物件，然後上傳 Avatar。
+6. 開啟 VRChat，依序到 `Options → OSC`，確認 OSC 已啟用，並按 `Reset Config`。
+7. 到 `Expressions → Quick Actions` 重置 Avatar。第一次使用、更新 Avatar 或更換電腦時都要執行。
+8. 載入已 patch 的 Avatar。
+9. 到 `Expressions → PrismStudio → Toggle PrismStudio` 開啟 PrismStudio。
+10. 視需要選擇 `Fix Position to World Origin`、`Fix Position to Current` 或 `Do not fix position`。官方一般不建議使用不會固定世界位置的模式。
+11. 如果使用 VRCLens，請到 `Expressions → VRCLens → Settings` 關閉 `Stabilize`。
+12. 用 Unity Hub 開啟 PrismStudio Unity Project，選擇目前相機；正式使用時優先使用 `Play Mode` 或 `Build & Run`。
+
+### 讓 Spout2 預覽出現
+
+PrismStudio／第三方相機或 VRChat Native Streaming 必須發布一個可被 Spout2 接收的畫面。PSC 啟動後：
+
+1. 在「監看設定」選擇來源，例如 `VRCSender1`、`VRCSender2`、`Auto`、`VRChat` 或 `VL2_Spout`。
+2. 按「掃描／重連」。
+3. 看到相機畫面才表示 Spout2 路徑已接通。
+
+如果是 VRChat Native 相機，可在 PSC 使用「開啟 VRChat Spout 串流」對 `/usercamera/Streaming` 發送 OSC 指令，再選擇可用來源。
+
+## 安裝 PSC
+
+### 安裝檔：推薦給一般使用者
+
+1. 前往 [GitHub Releases](https://github.com/mcpvplock09/VRChatPrismStudioController/releases)。
+2. 下載 `VRChatPrismStudioController-2.0.0-Setup.exe`。
+3. 執行安裝程式。
+4. 依需要勾選桌面捷徑，按完成。
+
+安裝特性：
+
+- 安裝到 `%LOCALAPPDATA%\Programs\VRChatPrismStudioController`。
+- 不需要管理員權限。
+- 不需要安裝 Python。
+- 會建立 `model/`，但不安裝模型權重。
+- `config.json` 會在第一次啟動時建立。
+- 升級時保留 `config.json` 與 `model/`。
+- 解除安裝預設保留使用者設定與模型；只有在互動式卸載中明確選擇 `Yes` 才會刪除。
+
+> 目前發行檔未進行程式碼簽章，Windows SmartScreen 可能顯示「未知發行者」。請確認檔案來自本專案的 GitHub Releases。
+
+### Portable ZIP
+
+1. 下載 `VRChatPrismStudioController-portable-2.0.0.zip`。
+2. **完整解壓縮**到本機資料夾。
+3. 執行資料夾內的 `VRChatPrismStudioController.exe`。
+
+請不要在 ZIP 預覽視窗中直接啟動 exe。
+
+### 從原始碼啟動
+
+只有在開發、修改程式或需要使用未被基本安裝包包含的外部 AI 後端時，才需要這條路徑。
+
+1. 安裝 64-bit Python `3.10.6`。安裝時保留 Tcl/Tk 與 pip。
+2. 開啟 PowerShell，進入專案資料夾。
+3. 建立並啟用虛擬環境：
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
 ```
 
-將支援的模型放到程式同目錄的 `model/` 資料夾，重新啟動程式或按 AI 模型旁的「重掃」即可在下拉選單切換。ONNX 模型可使用 `onnxruntime` 或 OpenCV DNN；若外部模型缺少必要後端或載入失敗，程式會顯示原因並回退至內建多維美學評估器。
+4. 安裝本次人工驗證使用的執行依賴：
 
-直接執行：
-
-```bash
-python vrc_psc.py
+```powershell
+python -m pip install numpy==2.2.6 Pillow==11.3.0 SpoutGL==0.1.1
 ```
 
-## 打包為獨立執行檔
+5. 啟動：
 
-使用 [PyInstaller](https://www.google.com/search?q=https://pyinstaller.org/en/stable/runtime-information.html) 打包為單一無主控台視窗執行檔：
-
-```bash
-pip install pyinstaller
-pyinstaller --noconsole --onefile --name VRChatPrismStudioController vrc_psc.py
+```powershell
+python start.py
 ```
 
-打包完成後，執行 `dist/VRChatPrismStudioController.exe` 會在同目錄下自動產生 `config.json`。
+也可以雙擊 `start.bat`。舊版的 `python vrc_psc.py` 入口已移除。
 
-## OSC 位址對應
+`requirements.txt` 提供相容版本範圍；上面列出的是本次實際驗證版本。
 
-| 控制項目 | OSC 位址 | 型別與範圍 |
-| :--- | :--- | :--- |
-| **位置座標** | `/avatar/parameters/ps_x`, `ps_y`, `ps_z` | `float` |
-| **前向與上向向量** | `/avatar/parameters/ps_rx`, `ps_ry`, `ps_rz`, `ps_ux`, `ps_uy`, `ps_uz` | `float` |
-| **對焦點座標** | `/avatar/parameters/ps_fx`, `ps_fy` | `float` (`-1.0` ~ `1.0`) |
-| **焦距 / 光圈 / 曝光 / 對焦** | 依所選相機模組對應 `VRCL*`、`VirtualLens2_*`、`Integral_*` 或 `/usercamera/*` | `float` (`0.0` ~ `1.0`) |
-| **VL2 對焦模式** | `/avatar/parameters/VirtualLens2_AFMode` | `float` (`0`=Point, `1`=Face, `2`=Selfie) |
-| **VL2 內部解析度** | `/avatar/parameters/VirtualLens2_Resolution` | `int` (`0`=1080p, `1`=1440p, `2`=4K, `3`=8K) |
-| **開啟 Spout 串流** | `/usercamera/Streaming` | `bool` |
-| **觸發拍照** | `/usercamera/Capture` | `bool` |
+## 版本與依賴
 
-## 致謝與參考
+最後人工驗證日期：**2026-11-14**。
 
-* [VRCPrismStudio](https://github.com/github-harunadev/VRCPrismStudio)
-* [VirtualLens2 Developer Guide](https://vlens2.logilabo.dev/ja/docs/development/)
-* [VRChat Community API Documentation](https://www.google.com/search?q=https://vrchat.community/reference/get-current-user)
+| 項目 | 版本 | 用途 |
+| --- | --- | --- |
+| PSC | `2.0.0` | 本專案版本 |
+| Windows | 10 Pro 24H2 build `26100.4770`、AMD64 | 實測作業系統 |
+| VRChat | Steam 最新正式版 | VRChat 會自動更新，不固定 build |
+| PrismStudio | 官方最新正式版 | 不固定版本，請閱讀官方 release notes |
+| Python | `3.10.6` x64 | 僅原始碼模式 |
+| Tcl/Tk | `8.6.12` | Tkinter 介面 |
+| NumPy | `2.2.6` | 影像與數值運算 |
+| Pillow | `11.3.0` | 影像與 metadata |
+| SpoutGL | `0.1.1` | Spout2 接收 |
+| PyTorch | `2.14.1+cu132` | 選用，外部 TorchScript 模型 |
+| OpenCV | `5.0.0.93` | 選用 |
+| ONNX Runtime | 未列入基本驗證環境 | 選用，外部 ONNX 模型 |
+| PyInstaller | `6.22.3` | release build |
+| Inno Setup | `6.7.3` | Windows installer build |
+
+基本安裝包不包含 PyTorch、OpenCV 或 ONNX Runtime，也不包含模型權重。內建 CV 評估器不需要外部模型即可使用。
+
+## 第一次使用
+
+1. 啟動 VRChat。
+2. 載入已安裝相機並套用 PrismStudio patch 的 Avatar。
+3. 開啟 `Toggle PrismStudio`。
+4. 啟動 PrismStudio Unity Project 並進入 Play Mode／Build & Run。
+5. 啟動 PSC。
+6. 在相機模組選單選擇 VRCLens、VirtualLens2、Integral、FlexFishEye 或 VRChat Native。
+7. 在 Spout2 選擇來源並按「掃描／重連」。
+8. 確認預覽出現。
+9. 選擇 VRChat 照片目錄，填入攝影者、版權與關鍵字。
+10. 調整鏡頭、曝光、對焦、構圖輔助線與工作區大小。
+
+## 操作方式
+
+### 相機控制
+
+PSC 為避免在輸入欄位或普通 UI 操作時誤移動相機，**相機鍵鼠控制必須先按住預覽畫面右鍵**。
+
+| 操作 | 功能 |
+| --- | --- |
+| 按住右鍵 | 啟用相機鍵鼠控制 |
+| 右鍵拖曳 | 旋轉視角 |
+| `W` / `A` / `S` / `D` | 相機前後左右移動 |
+| `R` / `F` | 上升／下降 |
+| `Q` / `E` | Roll 翻滾 |
+| 方向鍵 | 調整 Pitch／Yaw |
+| 按住 `Shift` | 提高移動速度 |
+| 右鍵按住時滾輪 | 調整焦距 |
+| `Ctrl+滾輪` | 在視窗任何位置調整操作靈敏度，不進行變焦 |
+| 右鍵按住時按 `Home` | 重置相機位置與角度 |
+| 左鍵點擊預覽 | 在 Point AF／Manual Focus 設定焦點 |
+
+放開右鍵後，鍵盤與焦距滾輪控制會停止。
+
+### 對焦框
+
+- VirtualLens2 的 Point AF 對焦框會在點擊後保持顯示。
+- Manual Focus 也可從預覽點擊設定焦點。
+- 切換到 Face Detection 或 Selfie AF 時，不顯示可點擊的 Point AF 對焦框。
+
+### 工作區調整
+
+- 拖曳預覽與底部 Dock 之間的 sash 可調整 Dock 高度。
+- AI 啟用時，可拖曳 AI 時間線寬度。
+- 設定會在允許範圍內保存並於下次啟動還原。
+- AI 正在掃描或載入模型時不能關閉 AI 控制列。
+
+## 照片 Metadata
+
+將「照片目錄」指向 VRChat 的照片輸出資料夾。PSC 只處理 watcher 啟動之後出現的新照片；例如 VRChat 影片截圖、PNG 或 JPEG。
+
+寫入內容包括：
+
+- IFD0：Make、Model、Software、DateTime、選用 Artist／Copyright。
+- Exif SubIFD：DateTimeOriginal、OffsetTimeOriginal、FNumber、FocalLength、FocalLengthIn35mmFilm、ExposureBiasValue、Lens、Colour Space 與 VRC metadata JSON。
+- XMP：CreatorTool、日期、鏡頭、攝影者、關鍵字、世界 ID／名稱、instance、焦點模式與 OSC 原始狀態。
+
+`FocalLengthIn35mmFilm` 目前直接採用拍攝當下介面顯示的焦距，作為相容欄位；它不是根據實體感光元件精確換算的全片幅等校值。
+
+PSC 不會捏造 ISO 或曝光時間。JPEG 只替換 metadata segments，PNG 只更新 metadata chunks，不會重新編碼原始壓縮影像。
+
+如果自動 watcher 沒抓到照片，可調整照片目錄後按「補寫最新照片」。
+
+## 世界資訊
+
+- PSC 只在 VRChat 執行時讀取最新 `output_log_*.txt`。
+- 支援公開 group instance 與私人 `~private(...)` instance。
+- VRChat 關閉後不顯示歷史世界。
+- 世界名稱來自本機 log，不依賴登入憑證。
+- 可指定自訂 log 目錄。
+
+## 常見問題
+
+### 預覽是空白
+
+- 確認 VRChat 正在執行。
+- 確認 Avatar 已載入且 `Toggle PrismStudio` 已開啟。
+- 執行 `Options → OSC → Reset Config`，再重置 Avatar。
+- 確認 VRCLens 的 `Stabilize` 已關閉。
+- 確認 PrismStudio 或 VRChat Native Streaming 正在發布 Spout2。
+- 在 PSC 重新掃描來源，嘗試 `VRCSender1`、`VRCSender2`、`Auto` 或目前看到的 sender 名稱。
+
+### 相機按鍵或滾輪無反應
+
+- 必須在預覽畫面按住右鍵。
+- 確認 OSC 已啟用且 Avatar 沒有被重置到未 patch 狀態。
+- 確認 PSC 的相機 profile 與實際使用的相機一致。
+- 檢查 OSC ports `9000/9001` 沒有被其他程式佔用。
+
+### AI 模型無法載入
+
+- 基本安裝包只包含內建 CV。
+- 外部 `.onnx`、`.pt`、`.pth`、`.ts` 模型需要對應的 runtime。
+- 載入失敗時程式會回退內建評估器；請查看介面狀態與模型檔案格式。
+
+### 世界資訊空白
+
+- VRChat 必須正在執行。
+- 確認 log 目錄指向 `%USERPROFILE%\AppData\LocalLow\VRChat\VRChat`。
+- 如果剛切換世界，等待最新 log 寫入。
+
+### 畫面抖動或不穩
+
+請閱讀 PrismStudio 官方 [Frame Stabilize Guide](https://docs.haruna.dev/en/vrcprismstudio/laggy/)。常見設法是 VRChat 60 FPS、PrismStudio 120 FPS，但實際值仍需依你的電腦與錄影流程調整。
+
+### Python／Tkinter 找不到 `init.tcl`
+
+這是本機 Python 的 Tcl/Tk 安裝問題，不是 PSC 缺少 Python 套件。請修復官方 Python 安裝並確認 Tcl/Tk 存在。安裝版不需要系統 Python。
+
+## 開發與測試
+
+```powershell
+python -m unittest discover -s tests -v
+python start.py --headless-self-test
+python start.py --config-migration-test
+python start.py --smoke-test-seconds 5
+```
+
+目前版本以 42 項自動測試驗證相機換算、OSC、Config、世界 log、EXIF／XMP、預覽與 UI 互動。
+
+建置 release：
+
+```powershell
+python -m pip install -r requirements-dev.txt
+.\scripts\build_release.ps1
+```
+
+若只建置 onedir／Portable ZIP：
+
+```powershell
+.\scripts\build_release.ps1 -SkipInstaller
+```
+
+## 專案結構
+
+```text
+start.py / start.bat       正式入口
+core/camera/               OSC、鏡頭校準、相機 profile 與控制
+core/spout2/               Spout2 receiver 與 Windows OpenGL context
+core/photo/                EXIF、XMP 與照片 watcher
+core/world/                本機 VRChat 行程與世界 log
+core/config/               Config v2、原子寫入與 v1 遷移
+core/startup/              背景工作與服務狀態
+ai/                        美學評估與實驗性 AI 取景
+ui/                        Tk 介面、主題與字型
+lang/                      四語系字串
+installer/                 Inno Setup 與安裝語言檔
+tests/                     自動測試
+```
+
+## Contributing／貢獻
+
+維護者：
+
+- **湊しずむ**
+
+提交 Issue 或 Pull Request 時，請提供：
+
+- Windows 版本。
+- PSC 版本。
+- 最新確認過的 PrismStudio 版本。
+- 使用的相機 gimmick 與 Avatar patch 狀態。
+- Spout sender 名稱與 OSC 設定。
+- 完整錯誤訊息與可重現步驟。
+
+請勿上傳帳號密碼、Cookie、私人 log 或含敏感資訊的照片。修改程式後請執行 42 項測試、headless self-test 與實際 Windows GUI smoke test。
+
+## AI Assistance
+
+本專案的 AI 協作方式集中揭露如下：
+
+- **初始框架與功能補全：Gemini**
+- **後續 AI 功能開發與程式重構：DeepSeek**
+- 所有交付功能均經人工整合與測試。
+
+人工測試不代表程式完全無錯。AI 輔助程式特別可能出現：
+
+- 虛構或不存在的 API、套件、參數與版本。
+- 對 Windows、Unity 或 VRChat 行為做出錯誤假設。
+- threading、Tkinter callback、race condition 或關閉順序問題。
+- 錯誤處理、fallback、資料保留與安全疏漏。
+- 重複、過度複雜或不一致的實作。
+- 測試只覆蓋 happy path，忽略真實第三方環境。
+- 將實驗性 AI 候選構圖誤認為可靠的攝影判斷。
+
+AI coding assistance 與應用程式內的「AI 候選構圖」是兩個不同概念。後續貢獻者應以 code review、42 項測試、真實 VRChat／PrismStudio 環境測試與人工照片檢查判斷品質，不應把 AI 生成或測試通過視為完整保證。
+
+## License
+
+本專案原始碼採用 [Mozilla Public License 2.0](LICENSE)。
+
+Copyright (c) 2026 mcpvplock09.
+
+本授權只適用於本專案自身程式碼；PrismStudio、VRChat、VRCLens、VirtualLens2、Integral、FlexFishEye、Spout2 與其他第三方元件的名稱、資產及授權仍屬各自權利人。
+
+## Special Thanks
+
+- **[haruna](https://github.com/github-harunadev)**：建立 PrismStudio，以及本專案所搭配的外部即時相機控制、Unity 操作與 UniversalPatcher 底層。
+- **[VRCPrismStudio 官方文件](https://docs.haruna.dev/en/vrcprismstudio/)**：提供完整安裝、相機 patch 與 frame stabilization 指南。
+- VRChat、Spout2、SpoutGL、NumPy、Pillow、PyInstaller 與 Inno Setup 的開源與工具生態。
+
+特別鳴謝不代表任何官方隸屬、合作、贊助或背書。
+
+---
+
+<p align="center">
+  <strong>繁體中文</strong> |
+  <a href="README.zh-CN.md">简体中文</a> |
+  <a href="README.ja.md">日本語</a> |
+  <a href="README.en.md">English</a>
+</p>

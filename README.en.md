@@ -1,0 +1,410 @@
+<p align="center">
+  <img src="assets/icon.png" width="128" alt="VRChat Prism Studio Controller icon">
+</p>
+
+<h1 align="center">VRChat Prism Studio Controller</h1>
+
+<p align="center">
+  <a href="README.md">繁體中文</a> |
+  <a href="README.zh-CN.md">简体中文</a> |
+  <a href="README.ja.md">日本語</a> |
+  <strong>English</strong>
+</p>
+
+<p align="center">
+  <img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D4">
+  <img alt="Version" src="https://img.shields.io/badge/version-2.0.0-blue">
+  <img alt="License" src="https://img.shields.io/badge/license-MPL--2.0-green">
+</p>
+
+> **Independent tool notice**
+>
+> VRChat Prism Studio Controller is an independent third-party tool. It has no official affiliation, partnership, sponsorship, or endorsement relationship with VRChat Inc., any camera add-on author, or VRCPrismStudio/haruna.
+
+VRChat Prism Studio Controller (PSC) is a Windows desktop workspace for VRChat camera control, Spout2 monitoring, and photo metadata. It is designed to be used with [VRCPrismStudio](https://github.com/github-harunadev/VRCPrismStudio) (PrismStudio), but it does not include, sell, or relicense PrismStudio.
+
+PSC does not modify or inject code into VRChat. Camera commands are sent over OSC, and camera frames are received through Spout2. PrismStudio and the third-party camera assets remain the low-level VRChat/Avatar camera control and image source.
+
+## What Does PrismStudio Handle?
+
+According to haruna's official documentation, PrismStudio:
+
+- Runs separately from VRChat and sends camera position and related data to VRChat in real time.
+- Makes supported camera gimmicks such as VRCLens, VirtualLens2, Integral, and FlexFishEye work with PrismStudio through UniversalPatcher.
+- Controls an avatar's camera from the PrismStudio Unity Project.
+- Supports advanced camera movement through Unity Animation, Cinemachine, or custom C#.
+
+PrismStudio already provides the powerful low-level camera framework. PSC does not duplicate that work; it improves the desktop shooting workflow around it.
+
+## How PSC Improves the Desktop Workflow
+
+Desktop shooting often requires switching between VRChat, camera controls, the PrismStudio Unity Project, and the photo folder. PSC brings common tasks into one desktop window.
+
+| Situation | How PSC helps |
+| --- | --- |
+| The VRChat camera UI obstructs the scene | Shows an independent Spout2 preview |
+| The camera needs precise movement | Hold RMB to enable WASD, R/F, Q/E, arrow keys, RMB look, and wheel focal control |
+| Opening the avatar menu repeatedly is slow | Centralizes camera profile, focal length, aperture, exposure, focus, and VL2 resolution |
+| Composition needs reference tools | Dual view, rule of thirds, golden ratio, diagonals, safe area, RGB histogram, and OSD |
+| Focus needs to be set quickly | Click the preview in Point AF or Manual Focus |
+| Accidental controls must be avoided | Camera keyboard and wheel controls are active only while RMB is held |
+| Sensitivity needs quick adjustment | `Ctrl+Wheel` works anywhere in the window |
+| The workspace needs adjustment | Resize the bottom dock height and AI timeline width; settings are remembered |
+| Photo information needs to be organized | Reads local VRChat logs and writes EXIF/XMP metadata |
+| AI controls should be hidden | Disable the AI section to hide its timeline and settings |
+
+### Experimental AI Candidate Framing
+
+AI candidate framing is an **experimental, early-stage helper**, not the core solution of this project. When enabled, it can:
+
+- Read Spout2 frames and score them with the built-in CV evaluator or an external model.
+- Try multiple orbit, pitch, focal-length, and aperture candidates.
+- Record scores in the timeline and move to the best candidate before triggering the shutter.
+
+It does not guarantee artistic quality. It may select the wrong subject or produce a result that does not match the photographer's intent. Always inspect the original photo afterward.
+
+## Data Flow
+
+```mermaid
+flowchart LR
+    A[Patched avatar camera] --> PS[PrismStudio Unity Project]
+    PS -->|real-time camera data| V[VRChat Desktop]
+    V <-->|OSC 9000 / 9001| P[PSC]
+    V -->|Spout2 camera frame| P
+    P -->|preview and controls| U[Desktop user]
+    P -->|EXIF / XMP| W[VRChat photo folder]
+    P -.->|Optional / Experimental| AI[AI candidate framing]
+```
+
+## Requirements
+
+### Required
+
+- Windows 10 or Windows 11, 64-bit.
+- The latest stable Steam release of VRChat, desktop mode.
+- The latest official [PrismStudio](https://docs.haruna.dev/en/vrcprismstudio/).
+- A supported third-party camera installed on the avatar:
+  - VRCLens
+  - VirtualLens2
+  - Integral
+  - FlexFishEye
+- The avatar camera has been patched with PrismStudio's official UniversalPatcher.
+
+> PrismStudio and third-party cameras are separate products. The camera gimmick version must match UniversalPatcher's supported version range. Unsupported combinations are not guaranteed to work.
+
+### Prepare PrismStudio and VRChat
+
+1. Install a supported camera gimmick in the avatar's VRChat Unity Project.
+2. Import PrismStudio's UniversalPatcher.
+3. Use `PrismStudio Auto Setup → Auto Detect` on the avatar, or select the supported camera manually.
+4. Confirm the detected avatar and camera, then press `Start Patching`.
+5. Confirm that a `PrismStudio` object exists inside the avatar, then upload the avatar.
+6. In VRChat, open `Options → OSC`, make sure OSC is enabled, and press `Reset Config`.
+7. Open `Expressions → Quick Actions` and reset the avatar. Do this after the first upload, an avatar update, or a PC change.
+8. Load the patched avatar.
+9. Open `Expressions → PrismStudio → Toggle PrismStudio`.
+10. Select `Fix Position to World Origin`, `Fix Position to Current`, or `Do not fix position` as appropriate. The official guide generally does not recommend leaving the position unfixed.
+11. When using VRCLens, open `Expressions → VRCLens → Settings` and disable `Stabilize`.
+12. Open the PrismStudio Unity Project in Unity Hub and select the current camera. Prefer `Play Mode` or `Build & Run` for production use.
+
+Follow the official manual for the full avatar, Unity, and UniversalPatcher instructions.
+
+### Get a Spout2 Preview
+
+PrismStudio/the third-party camera or VRChat Native Streaming must publish a frame that Spout2 can receive.
+
+1. In PSC's Preview settings, select a source such as `VRCSender1`, `VRCSender2`, `Auto`, `VRChat`, or `VL2_Spout`.
+2. Click `Scan / reconnect`.
+3. A camera image indicates that the Spout2 path is working.
+
+For the VRChat Native camera, click `Enable VRChat Spout stream` in PSC to send `/usercamera/Streaming`, then select an available sender.
+
+## Install PSC
+
+### Installer: Recommended for Most Users
+
+1. Open [GitHub Releases](https://github.com/mcpvplock09/VRChatPrismStudioController/releases).
+2. Download `VRChatPrismStudioController-2.0.0-Setup.exe`.
+3. Run the installer.
+4. Select a desktop shortcut if desired and finish installation.
+
+- Installs to `%LOCALAPPDATA%\Programs\VRChatPrismStudioController`.
+- No administrator privileges or system Python are required.
+- Creates an empty `model/`; model weights are not included.
+- Creates `config.json` on first launch.
+- Keeps `config.json` and `model/` during upgrades.
+- Keeps user settings and models by default during uninstall. They are removed only when `Yes` is explicitly selected in the interactive uninstaller.
+
+> The current executable is unsigned, so Windows SmartScreen may show an "Unknown publisher" warning. Verify that the file comes from this project's GitHub Releases.
+
+### Portable ZIP
+
+1. Download `VRChatPrismStudioController-portable-2.0.0.zip`.
+2. **Extract it completely** to a local folder.
+3. Run `VRChatPrismStudioController.exe`.
+
+Do not run the executable directly inside the ZIP preview.
+
+### Run from Source
+
+This path is only needed for development, code changes, or external AI backends not included in the basic installer.
+
+1. Install 64-bit Python `3.10.6` and keep Tcl/Tk and pip enabled.
+2. Open PowerShell and enter the project folder.
+3. Create and activate a virtual environment:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+```
+
+4. Install the dependencies used in the verified environment:
+
+```powershell
+python -m pip install numpy==2.2.6 Pillow==11.3.0 SpoutGL==0.1.1
+```
+
+5. Start:
+
+```powershell
+python start.py
+```
+
+You can also double-click `start.bat`. The old `python vrc_psc.py` entry point has been removed.
+
+`requirements.txt` contains compatible version ranges. The versions above are the versions actually verified for this release.
+
+## Versions and Dependencies
+
+Last manual verification: **2026-11-14**.
+
+| Component | Version | Purpose |
+| --- | --- | --- |
+| PSC | `2.0.0` | Project version |
+| Windows | 10 Pro 24H2 build `26100.4770`, AMD64 | Verified OS |
+| VRChat | Latest stable Steam release | Auto-updating; no fixed build |
+| PrismStudio | Latest official stable release | Not pinned; check official release notes |
+| Python | `3.10.6` x64 | Source mode only |
+| Tcl/Tk | `8.6.12` | Tkinter UI |
+| NumPy | `2.2.6` | Image and numerical processing |
+| Pillow | `11.3.0` | Images and metadata |
+| SpoutGL | `0.1.1` | Spout2 receiving |
+| PyTorch | `2.14.1+cu132` | Optional external TorchScript models |
+| OpenCV | `5.0.0.93` | Optional |
+| ONNX Runtime | Not part of the base verified environment | Optional external ONNX models |
+| PyInstaller | `6.22.3` | Release build |
+| Inno Setup | `6.7.3` | Windows installer build |
+
+The basic installer does not include PyTorch, OpenCV, ONNX Runtime, or model weights. The built-in CV evaluator works without an external model.
+
+## First Run
+
+1. Start VRChat.
+2. Load an avatar with a supported camera and the PrismStudio patch.
+3. Enable `Toggle PrismStudio`.
+4. Start the PrismStudio Unity Project in Play Mode or Build & Run.
+5. Start PSC.
+6. Select VRCLens, VirtualLens2, Integral, FlexFishEye, or VRChat Native.
+7. Select a Spout2 source and click `Scan / reconnect`.
+8. Confirm that the preview appears.
+9. Set the VRChat photo folder, photographer, copyright, and keywords.
+10. Adjust the lens, exposure, focus, composition guides, and workspace size.
+
+## Controls
+
+### Camera Control
+
+To avoid moving the camera while typing or operating normal UI, **camera keyboard and wheel controls are enabled only while RMB is held over the preview**.
+
+| Input | Action |
+| --- | --- |
+| Hold RMB | Enable camera keyboard/mouse control |
+| RMB drag | Rotate the view |
+| `W` / `A` / `S` / `D` | Move forward, back, left, or right |
+| `R` / `F` | Move up or down |
+| `Q` / `E` | Roll |
+| Arrow keys | Adjust pitch/yaw |
+| Hold `Shift` | Increase movement speed |
+| Wheel while RMB is held | Adjust focal length |
+| `Ctrl+Wheel` | Adjust sensitivity anywhere in the window without zooming |
+| `Home` while RMB is held | Reset camera position and rotation |
+| Left click on preview | Set focus in Point AF or Manual Focus |
+
+Releasing RMB stops keyboard control and focal-length wheel input.
+
+### Focus Box
+
+- The VirtualLens2 Point AF box remains visible after a click.
+- Manual Focus can also set focus by clicking the preview.
+- Face Detection and Selfie AF do not show the clickable Point AF box.
+
+### Workspace
+
+- Drag the sash between the preview and bottom dock to resize the dock.
+- When AI is enabled, drag the AI timeline width.
+- Valid sizes are saved and restored on the next launch.
+- The AI section cannot be disabled while a scan or model load is active.
+
+## Photo Metadata
+
+Set `Photo folder` to VRChat's photo output folder. PSC processes photos that appear after its watcher starts.
+
+- IFD0: Make, Model, Software, DateTime, optional Artist/Copyright.
+- Exif SubIFD: DateTimeOriginal, OffsetTimeOriginal, FNumber, FocalLength, FocalLengthIn35mmFilm, ExposureBiasValue, Lens, Colour Space, and VRC metadata JSON.
+- XMP: CreatorTool, date, lens, photographer, keywords, world ID/name, instance, focus mode, and raw OSC state.
+
+`FocalLengthIn35mmFilm` currently mirrors the focal length shown in the UI at capture time as a compatibility field. It is not an exact full-frame-equivalent calculation based on a physical sensor.
+
+PSC does not invent ISO or exposure time. JPEG only replaces metadata segments, and PNG only updates metadata chunks. The original compressed image data is not re-encoded.
+
+If the automatic watcher misses a photo, set the folder and use `Tag latest photo`.
+
+## World Information
+
+- PSC reads the latest `output_log_*.txt` only while VRChat is running.
+- Supports public group instances and private `~private(...)` instances.
+- No historical world is displayed after VRChat closes.
+- World names come from local logs and do not require login credentials.
+- A custom log directory can be configured.
+
+## Troubleshooting
+
+### Preview Is Blank
+
+- Confirm VRChat is running.
+- Confirm the avatar is loaded and `Toggle PrismStudio` is enabled.
+- Run `Options → OSC → Reset Config`, then reset the avatar.
+- Disable VRCLens `Stabilize`.
+- Confirm PrismStudio or VRChat Native Streaming is publishing Spout2.
+- Rescan in PSC and try `VRCSender1`, `VRCSender2`, `Auto`, or the detected sender name.
+
+### Camera Keys or Wheel Do Not Respond
+
+- Hold RMB over the preview.
+- Confirm OSC is enabled and the avatar was not reset to an unpatched state.
+- Confirm the PSC camera profile matches the actual camera.
+- Check for conflicts on OSC ports `9000/9001`.
+
+### AI Model Fails to Load
+
+- The basic installer includes only the built-in CV evaluator.
+- External `.onnx`, `.pt`, `.pth`, and `.ts` files require the corresponding runtime.
+- PSC falls back to the built-in evaluator when loading fails.
+
+### World Information Is Empty
+
+- VRChat must be running.
+- Confirm the log directory is `%USERPROFILE%\AppData\LocalLow\VRChat\VRChat`.
+- After changing worlds, wait for the latest log entry.
+
+### Frame Jitter or Instability
+
+Read PrismStudio's official [Frame Stabilize Guide](https://docs.haruna.dev/en/vrcprismstudio/laggy/). A common setup is VRChat at 60 FPS and PrismStudio at 120 FPS, but tune it for your PC and recording workflow.
+
+### Python/Tkinter Cannot Find `init.tcl`
+
+This is a local Python Tcl/Tk installation issue, not a missing PSC package. Repair the official Python installation and verify Tcl/Tk. The installed release does not use system Python.
+
+## Development and Testing
+
+```powershell
+python -m unittest discover -s tests -v
+python start.py --headless-self-test
+python start.py --config-migration-test
+python start.py --smoke-test-seconds 5
+```
+
+The current release uses 42 automated tests covering camera conversion, OSC, config, world logs, EXIF/XMP, preview rendering, and UI interactions.
+
+Build a release:
+
+```powershell
+python -m pip install -r requirements-dev.txt
+.\scripts\build_release.ps1
+```
+
+Build only the onedir/portable ZIP:
+
+```powershell
+.\scripts\build_release.ps1 -SkipInstaller
+```
+
+## Project Layout
+
+```text
+start.py / start.bat       Entry points
+core/camera/               OSC, calibration, camera profiles, control
+core/spout2/               Spout2 receiver and Windows OpenGL context
+core/photo/                EXIF, XMP, and photo watcher
+core/world/                Local VRChat process and world log tracking
+core/config/               Config v2, atomic writes, v1 migration
+core/startup/              Background tasks and service state
+ai/                        Aesthetic evaluation and experimental AI framing
+ui/                        Tk UI, themes, and fonts
+lang/                      Four-language strings
+installer/                 Inno Setup and installer translations
+tests/                     Automated tests
+```
+
+## Contributing
+
+Maintainer:
+
+- **湊しずむ**
+
+When submitting an Issue or Pull Request, include:
+
+- Windows version.
+- PSC version.
+- Last confirmed PrismStudio version.
+- Camera gimmick and avatar patch state.
+- Spout sender name and OSC settings.
+- Full error text and reproduction steps.
+
+Do not upload passwords, cookies, private logs, or sensitive photos. After changing code, run all 42 tests, the headless self-test, and a real Windows GUI smoke test.
+
+## AI Assistance
+
+AI collaboration on this project is disclosed centrally here:
+
+- **Initial framework and feature completion: Gemini**
+- **Subsequent AI feature development and code refactoring: DeepSeek**
+- All delivered features have been manually integrated and tested.
+
+Manual testing is not a guarantee that the program is error-free. AI-assisted code can be especially prone to:
+
+- Invented APIs, packages, parameters, or versions.
+- Incorrect assumptions about Windows, Unity, or VRChat behavior.
+- Threading, Tkinter callback, race-condition, or shutdown-order bugs.
+- Errors in error handling, fallbacks, data preservation, security, or privacy.
+- Duplicated, overcomplicated, or inconsistent implementations.
+- Tests covering only the happy path.
+- Treating experimental AI candidate framing as reliable photographic judgment.
+
+AI coding assistance is separate from the application's AI candidate framing. Contributors should judge quality through code review, the 42 tests, real VRChat/PrismStudio testing, and manual photo inspection rather than treating AI generation or passing tests as a complete guarantee.
+
+## License
+
+The project source code is licensed under the [Mozilla Public License 2.0](LICENSE).
+
+Copyright (c) 2026 mcpvplock09.
+
+This license applies only to this project's own code. PrismStudio, VRChat, VRCLens, VirtualLens2, Integral, FlexFishEye, Spout2, and other third-party names, assets, and licenses remain with their respective owners.
+
+## Special Thanks
+
+- **[haruna](https://github.com/github-harunadev)**: creator of PrismStudio and the external real-time camera control, Unity workflow, and UniversalPatcher foundation used with this project.
+- **[Official VRCPrismStudio documentation](https://docs.haruna.dev/en/vrcprismstudio/)**: installation, camera patching, and frame stabilization guidance.
+- The VRChat, Spout2, SpoutGL, NumPy, Pillow, PyInstaller, and Inno Setup ecosystems.
+
+Special thanks do not imply official affiliation, partnership, sponsorship, or endorsement.
+
+---
+
+<p align="center">
+  <a href="README.md">繁體中文</a> |
+  <a href="README.zh-CN.md">简体中文</a> |
+  <a href="README.ja.md">日本語</a> |
+  <strong>English</strong>
+</p>

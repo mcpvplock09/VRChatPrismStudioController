@@ -1,0 +1,158 @@
+{
+  "app": {
+    "title": "VRChat Prism Studio Controller",
+    "about": "關於",
+    "loading": "載入中…",
+    "ready": "就緒",
+    "version": "版本 {version}"
+  },
+  "language": {
+    "label": "語言",
+    "auto": "自動",
+    "en": "英文",
+    "zh-TW": "繁體中文",
+    "zh-CN": "簡體中文",
+    "ja": "日文"
+  },
+  "theme": {
+    "label": "主題",
+    "auto": "自動",
+    "dark": "深色模式",
+    "light": "淺色模式"
+  },
+  "camera": {
+    "focus": {
+      "point_af": "點對焦",
+      "face_detection": "臉部偵測",
+      "selfie_af": "自拍對焦",
+      "manual": "手動對焦"
+    },
+    "af_auto": "自動對焦",
+    "point_disabled": "請先切換至點對焦或手動對焦，才能點擊預覽畫面設定焦點。",
+    "focus_set": "已設定對焦點（{mode}）：x={x:+.2f}, y={y:+.2f}",
+    "reset_done": "相機位置與角度已重設。",
+    "profile_switched": "已切換相機模組：{profile}。"
+  },
+  "dock": {
+    "camera": "鏡頭參數設定",
+    "focal_range": "焦距範圍（mm）",
+    "aperture_range": "光圈（f/）",
+    "module": "相機模組",
+    "vl2_resolution": "VirtualLens2 解析度",
+    "focal_wheel": "焦距 [滾輪]",
+    "aperture": "光圈",
+    "exposure": "曝光",
+    "focus_mode": "對焦模式",
+    "focus_slider": "對焦距離",
+    "sensitivity": "靈敏度",
+    "reset_pose": "重設相機位置 (Home)",
+    "pose": "座標：({x:+.2f}, {y:+.2f}, {z:+.2f}) m | 角度：({pitch:+.0f}°, {yaw:+.0f}°, {roll:+.0f}°)"
+  },
+  "preview": {
+    "dock": "監看設定",
+    "spout_source": "Spout2 來源",
+    "scan_reconnect": "掃描／重連",
+    "guide_label": "構圖參考線",
+    "dual_view": "0°/90° 雙畫面",
+    "histogram": "RGB 直方圖",
+    "crosshair": "十字準星",
+    "safe_area": "90% 安全框",
+    "osd": "底部 OSD",
+    "clear_focus": "清除對焦框",
+    "enable_stream": "開啟 VRChat Spout 串流",
+    "guide": {
+      "off": "無參考線",
+      "thirds": "三分法九宮格",
+      "golden_ratio": "黃金分割線",
+      "diagonals": "對角線構圖",
+      "crosshair": "中心十字準星",
+      "all": "全部顯示"
+    },
+    "live": "即時：{sender}",
+    "preview": "預覽",
+    "landscape": "0° 橫向視角",
+    "portrait": "90° 直向視角",
+    "osd_pose": "座標：({x:.1f}, {y:.1f}, {z:.1f}) m  角度：({pitch:.0f}°, {yaw:.0f}°, {roll:.0f}°)",
+    "osd_main": "[{status}]  焦距：{focal:.1f}mm  光圈：f/{aperture:.2f}  曝光：{exposure:+.1f}EV  對焦：{focus}  世界：{world}",
+    "osd_controls": "按住右鍵 = 控制相機 | 右鍵拖曳 = 視角旋轉 | WASD = 移動 | R/F = 升降 | Q/E = 翻滾 | 滾輪 = 焦距 | Ctrl+滾輪 = 靈敏度 | 左鍵 = 對焦"
+  },
+  "vrchat": {
+    "dock": "VRChat 聯動",
+    "world": "目前世界",
+    "not_running": "VRChat 未執行",
+    "waiting_log": "等待 VRChat 日誌",
+    "unknown_world": "未知世界",
+    "photo_dir": "照片目錄",
+    "browse": "瀏覽",
+    "capture": "拍照",
+    "tag_latest": "補寫最新照片",
+    "no_photos": "在 {path} 找不到照片",
+    "language": "語言"
+  },
+  "ai": {
+    "builtin": "內建評估器 (Builtin CV)",
+    "enabled": "啟用 AI 功能",
+    "enabled_status": "AI 功能已啟用。",
+    "disabled_status": "AI 功能已關閉。",
+    "disable_while_running": "AI 取景或模型載入正在執行，請等待完成後再關閉。",
+    "timeline": "AI 評分時間線",
+    "sampling": "逐秒模型評分",
+    "clear": "清除",
+    "not_started": "尚未開始掃描",
+    "scan_seconds": "AI 掃描秒數",
+    "seconds_sampling": "秒 · 每秒取樣",
+    "model": "評分模型",
+    "rescan": "重掃",
+    "threshold": "保留 ≥ {score:.1f}",
+    "record_each": "記錄每秒分數與相機姿態",
+    "threshold_label": "分數門檻",
+    "empty": "尚無達標記錄\n啟動 AI 取景後，每秒分數會顯示在這裡",
+    "start": "AI 取景拍攝（{seconds} 秒 + 快門）",
+    "loading_model": "正在載入 AI 模型…",
+    "scanning": "AI 取景掃描中（{seconds} 秒）…",
+    "model_ready": "模型已載入：{model}",
+    "fallback": "模型載入失敗，已改用內建評估器。",
+    "filtered_disabled": "掃描中 · 逐秒記錄已停用",
+    "complete": "{records} 筆達標 | 篩除 {filtered} 筆 | 最佳 {best:.2f}",
+    "cleared": "時間線已清除",
+    "record_enabled": "逐秒記錄已啟用",
+    "record_disabled": "逐秒記錄已停用（仍會搜尋最佳快門角度）",
+    "new_threshold": "新取樣門檻 ≥ {score:.1f}",
+    "records_summary": "{records} 筆達標 | 最新 {elapsed:.1f}s / {score:.2f}",
+    "in_progress": "AI 取景拍攝正在進行中，請稍候。",
+    "scan_progress": "掃描 {current}/{total} | {elapsed:.1f}s / {score:.2f} | 記錄 {records} / 篩除 {filtered}",
+    "scan_unfinished": "掃描未完成",
+    "progress": "[AI 取景掃描 {current}/{total} | {elapsed:.1f}s] 當前美學：{score:.2f}/10 | 最佳：{best:.2f}/10 ({focal:.0f}mm f/{aperture:.1f}) | 記錄：{records} / 篩除：{filtered} | 模型：{model}",
+    "progress_complete": "[AI 取景完成並已觸發快門] 最高美學分數：{score:.2f}/10 | 時間線：{records} 筆（篩除 {filtered} 筆）"
+  },
+  "metadata": {
+    "photographer": "攝影者",
+    "copyright": "版權",
+    "keywords": "關鍵字",
+    "write_success": "已寫入 {name} 的影像資訊。"
+  },
+  "status": {
+    "camera": "{profile} · {focal:.1f} mm · f/{aperture:.2f} · {exposure:+.2f} EV",
+    "theme_ready": "外觀：{theme}",
+    "model_error": "模型提示：{error}",
+    "world_info": "世界：{name} ({id})",
+    "spout_reconnect": "已請求重連 Spout2：{source}",
+    "spout_scanning": "正在掃描 Spout2 來源",
+    "photo_written": "已寫入影像資訊：{name}",
+    "sensitivity": "靈敏度已調整：{value:.2f}x",
+    "ai_failed": "AI 取景未完成：{error}",
+    "service_loading": "正在載入{service}…",
+    "service_error": "無法載入{service}：{error}"
+  },
+  "config": {
+    "migrated": "設定已升級，登入憑證與暫存資料已移除。",
+    "invalid": "設定檔格式錯誤，已備份並重設為預設值。",
+    "newer": "設定檔來自較新版本，程式未覆寫原檔。",
+    "readonly": "無法儲存設定：{error}"
+  },
+  "errors": {
+    "camera_listener": "無法啟動相機 OSC 監聽：{error}",
+    "spout": "Spout2 無法使用：{error}",
+    "photo_watch": "照片監聽器無法啟動：{error}"
+  }
+}

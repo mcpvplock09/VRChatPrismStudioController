@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+.venv*/
+.runtime/
+build/
+dist/
+config.v1.bak.json
+config.invalid-*.json
+config.json
+*.tmp
+.smyw/

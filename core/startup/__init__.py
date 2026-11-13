@@ -1,0 +1,1 @@
+"""Background startup task management."""

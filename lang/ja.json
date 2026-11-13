@@ -1,0 +1,158 @@
+{
+  "app": {
+    "title": "VRChat Prism Studio Controller",
+    "about": "バージョン情報",
+    "loading": "読み込み中…",
+    "ready": "準備完了",
+    "version": "バージョン {version}"
+  },
+  "language": {
+    "label": "言語",
+    "auto": "自動",
+    "en": "英語",
+    "zh-TW": "繁体字中国語",
+    "zh-CN": "簡体字中国語",
+    "ja": "日本語"
+  },
+  "theme": {
+    "label": "テーマ",
+    "auto": "自動",
+    "dark": "ダーク",
+    "light": "ライト"
+  },
+  "camera": {
+    "focus": {
+      "point_af": "ポイント AF",
+      "face_detection": "顔検出",
+      "selfie_af": "セルフィー AF",
+      "manual": "マニュアルフォーカス"
+    },
+    "af_auto": "AF 自動",
+    "point_disabled": "プレビューをクリックして焦点を設定するには、ポイント AF またはマニュアルフォーカスへ切り替えてください。",
+    "focus_set": "フォーカスポイントを設定しました（{mode}）：x={x:+.2f}, y={y:+.2f}",
+    "reset_done": "カメラ位置と角度をリセットしました。",
+    "profile_switched": "カメラプロファイルを切り替えました：{profile}"
+  },
+  "dock": {
+    "camera": "カメラ設定",
+    "focal_range": "焦点距離の範囲（mm）",
+    "aperture_range": "絞り（f/）",
+    "module": "カメラプロファイル",
+    "vl2_resolution": "VirtualLens2 解像度",
+    "focal_wheel": "焦点距離 [ホイール]",
+    "aperture": "絞り",
+    "exposure": "露出",
+    "focus_mode": "フォーカスモード",
+    "focus_slider": "フォーカス距離",
+    "sensitivity": "感度",
+    "reset_pose": "カメラ位置をリセット (Home)",
+    "pose": "位置：({x:+.2f}, {y:+.2f}, {z:+.2f}) m | 角度：({pitch:+.0f}°, {yaw:+.0f}°, {roll:+.0f}°)"
+  },
+  "preview": {
+    "dock": "プレビュー設定",
+    "spout_source": "Spout2 ソース",
+    "scan_reconnect": "スキャン／再接続",
+    "guide_label": "構図ガイド",
+    "dual_view": "0°/90° デュアル表示",
+    "histogram": "RGB ヒストグラム",
+    "crosshair": "クロスヘア",
+    "safe_area": "90% セーフエリア",
+    "osd": "下部 OSD",
+    "clear_focus": "フォーカス枠を消去",
+    "enable_stream": "VRChat Spout ストリームを有効化",
+    "guide": {
+      "off": "なし",
+      "thirds": "三分割法",
+      "golden_ratio": "黄金比",
+      "diagonals": "対角線",
+      "crosshair": "クロスヘア",
+      "all": "すべて表示"
+    },
+    "live": "ライブ：{sender}",
+    "preview": "プレビュー",
+    "landscape": "0° 横位置",
+    "portrait": "90° 縦位置",
+    "osd_pose": "位置：({x:.1f}, {y:.1f}, {z:.1f}) m  角度：({pitch:.0f}°, {yaw:.0f}°, {roll:.0f}°)",
+    "osd_main": "[{status}]  焦点距離：{focal:.1f}mm  絞り：f/{aperture:.2f}  露出：{exposure:+.1f}EV  フォーカス：{focus}  ワールド：{world}",
+    "osd_controls": "右ボタン押下 = カメラ操作 | 右ドラッグ = 回転 | WASD = 移動 | R/F = 上下 | Q/E = ロール | ホイール = 焦点距離 | Ctrl+ホイール = 感度 | 左クリック = フォーカス"
+  },
+  "vrchat": {
+    "dock": "VRChat 連携",
+    "world": "現在のワールド",
+    "not_running": "VRChat は実行されていません",
+    "waiting_log": "VRChat ログを待機中",
+    "unknown_world": "不明なワールド",
+    "photo_dir": "写真フォルダー",
+    "browse": "参照",
+    "capture": "撮影",
+    "tag_latest": "最新写真に情報を付与",
+    "no_photos": "{path} に写真が見つかりません",
+    "language": "言語"
+  },
+  "ai": {
+    "builtin": "内蔵評価器 (Builtin CV)",
+    "enabled": "AI 機能を有効化",
+    "enabled_status": "AI 機能を有効にしました。",
+    "disabled_status": "AI 機能を無効にしました。",
+    "disable_while_running": "AI 構図撮影またはモデル読み込み中です。完了してから AI を無効にしてください。",
+    "timeline": "AI スコアタイムライン",
+    "sampling": "毎秒のモデル評価",
+    "clear": "消去",
+    "not_started": "スキャン開始前",
+    "scan_seconds": "AI スキャン秒数",
+    "seconds_sampling": "秒 · 毎秒サンプリング",
+    "model": "評価モデル",
+    "rescan": "再スキャン",
+    "threshold": "スコア ≥ {score:.1f} を保持",
+    "record_each": "毎秒のスコアとカメラ姿勢を記録",
+    "threshold_label": "スコアしきい値",
+    "empty": "基準を満たす記録はまだありません\nAI 構図撮影を開始すると毎秒のスコアが表示されます",
+    "start": "AI 構図撮影（{seconds} 秒 + シャッター）",
+    "loading_model": "AI モデルを読み込み中…",
+    "scanning": "AI 構図をスキャン中（{seconds} 秒）…",
+    "model_ready": "モデルを読み込みました：{model}",
+    "fallback": "モデルの読み込みに失敗したため、内蔵評価器を使用します。",
+    "filtered_disabled": "スキャン中 · 毎秒記録は無効",
+    "complete": "{records} 件記録 | {filtered} 件除外 | 最高 {best:.2f}",
+    "cleared": "タイムラインを消去しました",
+    "record_enabled": "毎秒記録を有効にしました",
+    "record_disabled": "毎秒記録は無効です（最高フレームの検索は継続します）",
+    "new_threshold": "新しいサンプルのしきい値 ≥ {score:.1f}",
+    "records_summary": "{records} 件記録 | 最新 {elapsed:.1f}s / {score:.2f}",
+    "in_progress": "AI 構図撮影はすでに実行中です。",
+    "scan_progress": "スキャン {current}/{total} | {elapsed:.1f}s / {score:.2f} | 記録 {records} / 除外 {filtered}",
+    "scan_unfinished": "スキャン未完了",
+    "progress": "[AI 構図スキャン {current}/{total} | {elapsed:.1f}s] 現在のスコア：{score:.2f}/10 | 最高：{best:.2f}/10 ({focal:.0f}mm f/{aperture:.1f}) | 記録：{records} / 除外：{filtered} | モデル：{model}",
+    "progress_complete": "[AI 構図撮影完了・シャッター済み] 最高スコア：{score:.2f}/10 | タイムライン：{records} 件（除外 {filtered} 件）"
+  },
+  "metadata": {
+    "photographer": "撮影者",
+    "copyright": "著作権",
+    "keywords": "キーワード",
+    "write_success": "{name} にメタデータを書き込みました。"
+  },
+  "status": {
+    "camera": "{profile} · {focal:.1f} mm · f/{aperture:.2f} · {exposure:+.2f} EV",
+    "theme_ready": "テーマ：{theme}",
+    "model_error": "モデルの通知：{error}",
+    "world_info": "ワールド：{name} ({id})",
+    "spout_reconnect": "Spout2 の再接続を要求しました：{source}",
+    "spout_scanning": "Spout2 ソースをスキャン中",
+    "photo_written": "メタデータを書き込みました：{name}",
+    "sensitivity": "感度を調整しました：{value:.2f}x",
+    "ai_failed": "AI 構図撮影が完了しませんでした：{error}",
+    "service_loading": "{service} を読み込み中…",
+    "service_error": "{service} を読み込めませんでした：{error}"
+  },
+  "config": {
+    "migrated": "設定を更新し、認証情報と一時データを削除しました。",
+    "invalid": "設定が無効だったため、バックアップして初期値に戻しました。",
+    "newer": "新しいバージョンの設定ファイルのため、上書きしていません。",
+    "readonly": "設定を保存できません：{error}"
+  },
+  "errors": {
+    "camera_listener": "カメラ OSC リスナーを開始できません：{error}",
+    "spout": "Spout2 を利用できません：{error}",
+    "photo_watch": "写真ウォッチャーを開始できません：{error}"
+  }
+}

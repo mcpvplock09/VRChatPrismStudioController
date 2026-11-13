@@ -1,0 +1,158 @@
+{
+  "app": {
+    "title": "VRChat Prism Studio Controller",
+    "about": "About",
+    "loading": "Loading…",
+    "ready": "Ready",
+    "version": "Version {version}"
+  },
+  "language": {
+    "label": "Language",
+    "auto": "Automatic",
+    "en": "English",
+    "zh-TW": "Traditional Chinese",
+    "zh-CN": "Simplified Chinese",
+    "ja": "Japanese"
+  },
+  "theme": {
+    "label": "Theme",
+    "auto": "Automatic",
+    "dark": "Dark",
+    "light": "Light"
+  },
+  "camera": {
+    "focus": {
+      "point_af": "Point AF",
+      "face_detection": "Face Detection",
+      "selfie_af": "Selfie AF",
+      "manual": "Manual Focus"
+    },
+    "af_auto": "AF Auto",
+    "point_disabled": "Switch to Point AF or Manual Focus before clicking the preview.",
+    "focus_set": "Focus point set ({mode}): x={x:+.2f}, y={y:+.2f}",
+    "reset_done": "Camera pose reset.",
+    "profile_switched": "Camera profile switched to {profile}."
+  },
+  "dock": {
+    "camera": "Camera Controls",
+    "focal_range": "Focal range (mm)",
+    "aperture_range": "Aperture (f/)",
+    "module": "Camera profile",
+    "vl2_resolution": "VirtualLens2 resolution",
+    "focal_wheel": "Focal length [wheel]",
+    "aperture": "Aperture",
+    "exposure": "Exposure",
+    "focus_mode": "Focus mode",
+    "focus_slider": "Focus distance",
+    "sensitivity": "Sensitivity",
+    "reset_pose": "Reset camera pose (Home)",
+    "pose": "Position: ({x:+.2f}, {y:+.2f}, {z:+.2f}) m | Rotation: ({pitch:+.0f}°, {yaw:+.0f}°, {roll:+.0f}°)"
+  },
+  "preview": {
+    "dock": "Preview",
+    "spout_source": "Spout2 source",
+    "scan_reconnect": "Scan / reconnect",
+    "guide_label": "Guides",
+    "dual_view": "0°/90° dual view",
+    "histogram": "RGB histogram",
+    "crosshair": "Crosshair",
+    "safe_area": "90% safe area",
+    "osd": "Bottom OSD",
+    "clear_focus": "Clear focus box",
+    "enable_stream": "Enable VRChat Spout stream",
+    "guide": {
+      "off": "Off",
+      "thirds": "Rule of thirds",
+      "golden_ratio": "Golden ratio",
+      "diagonals": "Diagonals",
+      "crosshair": "Crosshair",
+      "all": "All guides"
+    },
+    "live": "LIVE: {sender}",
+    "preview": "Preview",
+    "landscape": "0° Landscape",
+    "portrait": "90° Portrait",
+    "osd_pose": "Position: ({x:.1f}, {y:.1f}, {z:.1f}) m  Rotation: ({pitch:.0f}°, {yaw:.0f}°, {roll:.0f}°)",
+    "osd_main": "[{status}]  Focal: {focal:.1f}mm  Aperture: f/{aperture:.2f}  Exposure: {exposure:+.1f}EV  Focus: {focus}  World: {world}",
+    "osd_controls": "Hold RMB = camera control | RMB drag = rotate | WASD = move | R/F = elevation | Q/E = roll | Wheel = focal | Ctrl+Wheel = sensitivity | Left click = focus"
+  },
+  "vrchat": {
+    "dock": "VRChat",
+    "world": "Current world",
+    "not_running": "VRChat is not running",
+    "waiting_log": "Waiting for the VRChat log",
+    "unknown_world": "Unknown world",
+    "photo_dir": "Photo folder",
+    "browse": "Browse",
+    "capture": "Capture",
+    "tag_latest": "Tag latest photo",
+    "no_photos": "No photos found in {path}",
+    "language": "Language"
+  },
+  "ai": {
+    "builtin": "Builtin CV",
+    "enabled": "Enable AI features",
+    "enabled_status": "AI features enabled.",
+    "disabled_status": "AI features disabled.",
+    "disable_while_running": "AI framing or model loading is running. Wait for it to finish before disabling AI.",
+    "timeline": "AI score timeline",
+    "sampling": "Model score per second",
+    "clear": "Clear",
+    "not_started": "Not started",
+    "scan_seconds": "Scan duration",
+    "seconds_sampling": "seconds · sample every second",
+    "model": "Scoring model",
+    "rescan": "Rescan",
+    "threshold": "Keep score ≥ {score:.1f}",
+    "record_each": "Record score and camera pose every second",
+    "threshold_label": "Score threshold",
+    "empty": "No qualifying records yet.\nStart AI framing to show one score per second.",
+    "start": "AI framing capture ({seconds}s + shutter)",
+    "loading_model": "Loading AI model…",
+    "scanning": "AI scan in progress ({seconds}s)…",
+    "model_ready": "Model loaded: {model}",
+    "fallback": "Model loading failed; using Builtin CV.",
+    "filtered_disabled": "Scanning · per-second records disabled",
+    "complete": "{records} records | {filtered} filtered | best {best:.2f}",
+    "cleared": "Timeline cleared",
+    "record_enabled": "Per-second recording enabled",
+    "record_disabled": "Per-second recording disabled; best frame search continues",
+    "new_threshold": "New sample threshold ≥ {score:.1f}",
+    "records_summary": "{records} records | latest {elapsed:.1f}s / {score:.2f}",
+    "in_progress": "AI framing is already running.",
+    "scan_progress": "Scanning {current}/{total} | {elapsed:.1f}s / {score:.2f} | records {records} / filtered {filtered}",
+    "scan_unfinished": "Scan did not complete",
+    "progress": "[AI scan {current}/{total} | {elapsed:.1f}s] score: {score:.2f}/10 | best: {best:.2f}/10 ({focal:.0f}mm f/{aperture:.1f}) | records: {records} / filtered: {filtered} | model: {model}",
+    "progress_complete": "[AI framing complete and shutter triggered] best score: {score:.2f}/10 | records: {records} (filtered {filtered})"
+  },
+  "metadata": {
+    "photographer": "Photographer",
+    "copyright": "Copyright",
+    "keywords": "Keywords",
+    "write_success": "Metadata written to {name}."
+  },
+  "status": {
+    "camera": "{profile} · {focal:.1f} mm · f/{aperture:.2f} · {exposure:+.2f} EV",
+    "theme_ready": "Theme: {theme}",
+    "model_error": "Model notice: {error}",
+    "world_info": "World: {name} ({id})",
+    "spout_reconnect": "Spout2 reconnect requested: {source}",
+    "spout_scanning": "Scanning for Spout2 sources",
+    "photo_written": "Metadata written: {name}",
+    "sensitivity": "Sensitivity adjusted: {value:.2f}x",
+    "ai_failed": "AI framing did not complete: {error}",
+    "service_loading": "Loading {service}…",
+    "service_error": "Could not load {service}: {error}"
+  },
+  "config": {
+    "migrated": "Configuration was upgraded. Credentials and temporary data were removed.",
+    "invalid": "The configuration was invalid, backed up, and reset to defaults.",
+    "newer": "The configuration was created by a newer version and was not overwritten.",
+    "readonly": "Configuration could not be saved: {error}"
+  },
+  "errors": {
+    "camera_listener": "Camera OSC listener could not start: {error}",
+    "spout": "Spout2 is unavailable: {error}",
+    "photo_watch": "Photo watcher could not start: {error}"
+  }
+}
