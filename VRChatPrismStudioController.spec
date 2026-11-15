@@ -1,11 +1,55 @@
 # -*- mode: python ; coding: utf-8 -*-
+import os
+import shutil
+import sys
 from pathlib import Path
 
-from PyInstaller.utils.hooks import collect_dynamic_libs, collect_submodules
+from PyInstaller.utils.hooks import collect_all, collect_dynamic_libs, collect_submodules
 
 
 ROOT = Path(SPECPATH).resolve()
 ICON = ROOT / "build" / "logo.ico"
+
+
+def ensure_usable_tcl_runtime():
+    """Stage bundled Tcl data when the interpreter cannot initialize it in place."""
+    try:
+        import tkinter
+
+        tkinter.Tcl()
+        return
+    except Exception:
+        pass
+
+    import _tkinter
+
+    python_root = Path(sys.base_prefix)
+    source_root = python_root / "tcl"
+    staged_root = ROOT / "build" / "tcl-runtime"
+    tcl_version = str(_tkinter.TCL_VERSION)
+    tk_version = str(_tkinter.TK_VERSION)
+    tcl_major = tcl_version.split(".", 1)[0]
+    runtime_dirs = (
+        (source_root / f"tcl{tcl_version}", staged_root / f"tcl{tcl_version}"),
+        (source_root / f"tk{tk_version}", staged_root / f"tk{tk_version}"),
+        (source_root / f"tcl{tcl_major}", staged_root / f"tcl{tcl_major}"),
+    )
+
+    for source, destination in runtime_dirs:
+        if not source.is_dir():
+            raise RuntimeError(f"Required Tcl/Tk runtime directory is missing: {source}")
+        if not destination.is_dir():
+            shutil.copytree(source, destination)
+
+    os.environ["TCL_LIBRARY"] = str(runtime_dirs[0][1])
+    os.environ["TK_LIBRARY"] = str(runtime_dirs[1][1])
+
+    import tkinter
+
+    tkinter.Tcl()
+
+
+ensure_usable_tcl_runtime()
 
 datas = [
     (str(ROOT / "lang"), "lang"),
@@ -22,9 +66,13 @@ hiddenimports = (
     collect_submodules("core")
     + collect_submodules("ui")
     + collect_submodules("ai")
+    + collect_submodules("plugins")
 )
 
-binaries = collect_dynamic_libs("SpoutGL")
+windows_datas, windows_binaries, windows_hidden = collect_all("wgc_python")
+datas.extend(windows_datas)
+binaries = collect_dynamic_libs("SpoutGL") + windows_binaries
+hiddenimports += windows_hidden
 
 a = Analysis(
     [str(ROOT / "start.py")],
@@ -35,7 +83,7 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=["torch", "onnxruntime", "cv2"],
+    excludes=["torch", "onnxruntime"],
     noarchive=False,
     optimize=1,
 )

@@ -28,6 +28,7 @@ class I18nTests(unittest.TestCase):
             *Path("ai").rglob("*.py"),
             *Path("core").rglob("*.py"),
             *Path("ui").rglob("*.py"),
+            *Path("plugins").rglob("*.py"),
         ]:
             tree = ast.parse(path.read_text(encoding="utf-8"))
             for node in ast.walk(tree):

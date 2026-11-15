@@ -1,17 +1,27 @@
 from __future__ import annotations
 
+import copy
 from typing import Any, Mapping
 
 from core.camera.types import (
     CLIENT_CAMERA_TYPE_ALIASES,
     FOCUS_MODE_ALIASES,
-    VL2_RESOLUTION_ALIASES,
     ClientCameraType,
     FocusMode,
-    VL2Resolution,
 )
 from core.config.schema import GUIDE_ALIASES, THEME_ALIASES
 from core.preview.types import GuideLineType
+
+LEGACY_VL2_RESOLUTIONS = {
+    "1080p": "1080p",
+    "FHD (1080p, 1920x1080)": "1080p",
+    "1440p": "1440p",
+    "QHD (1440p, 2560x1440)": "1440p",
+    "4k": "4k",
+    "4K (2160p, 3840x2160)": "4k",
+    "8k": "8k",
+    "8K (4320p, 7680x4320)": "8k",
+}
 
 
 def migrate_v1(raw: Mapping[str, Any]) -> dict[str, Any]:
@@ -22,8 +32,9 @@ def migrate_v1(raw: Mapping[str, Any]) -> dict[str, Any]:
     focus_mode = FOCUS_MODE_ALIASES.get(
         str(raw.get("focus_mode", "")), FocusMode.POINT_AF
     )
-    resolution = VL2_RESOLUTION_ALIASES.get(
-        str(raw.get("vl2_resolution", "")), VL2Resolution.FHD_1080P
+    resolution = LEGACY_VL2_RESOLUTIONS.get(
+        str(raw.get("vl2_resolution", "")),
+        "1080p",
     )
     guide = GUIDE_ALIASES.get(
         str(raw.get("guide_type", "")), GuideLineType.RULE_OF_THIRDS
@@ -53,7 +64,7 @@ def migrate_v1(raw: Mapping[str, Any]) -> dict[str, Any]:
                 "max_aperture_f": raw.get("max_aperture_f", 22.0),
             },
             "default_focus_mode": focus_mode.value,
-            "vl2_resolution": resolution.value,
+            "vl2_resolution": resolution,
         },
         "preview": {
             "spout_sender_name": raw.get("spout_sender_name", "VRCSender1"),
@@ -93,3 +104,65 @@ def migrate_v1(raw: Mapping[str, Any]) -> dict[str, Any]:
             "keywords": [],
         },
     }
+
+
+def migrate_v2(raw: Mapping[str, Any]) -> dict[str, Any]:
+    """Move flat camera controls into independent per-adapter settings."""
+    migrated = copy.deepcopy(dict(raw))
+    migrated["schema_version"] = 3
+    camera_raw = migrated.get("camera")
+    camera = dict(camera_raw) if isinstance(camera_raw, Mapping) else {}
+
+    focus_raw = str(camera.get("default_focus_mode", FocusMode.POINT_AF.value))
+    focus = FOCUS_MODE_ALIASES.get(focus_raw, FocusMode.POINT_AF)
+    resolution = LEGACY_VL2_RESOLUTIONS.get(
+        str(camera.get("vl2_resolution", "1080p")),
+        "1080p",
+    )
+    adapters_raw = camera.get("adapters")
+    adapters: dict[str, dict[str, Any]] = {}
+    if isinstance(adapters_raw, Mapping):
+        for key, value in adapters_raw.items():
+            if isinstance(value, Mapping):
+                adapters[str(key)] = copy.deepcopy(dict(value))
+
+    for camera_type in ClientCameraType:
+        values = adapters.setdefault(camera_type.value, {})
+        if "focus_mode" not in values:
+            values["focus_mode"] = focus.value
+        values.setdefault("focus_distance", 0.25)
+        values.setdefault("exposure", 0.5)
+        if camera_type == ClientCameraType.INTEGRAL:
+            if values["focus_mode"] not in (
+                FocusMode.POINT_AF.value,
+                FocusMode.MANUAL_FOCUS.value,
+            ):
+                values["focus_mode"] = FocusMode.POINT_AF.value
+        if camera_type == ClientCameraType.VIRTUALLENS2:
+            values.setdefault("resolution", resolution)
+
+    camera["adapters"] = adapters
+    camera.pop("default_focus_mode", None)
+    camera.pop("vl2_resolution", None)
+    migrated["camera"] = camera
+    return migrated
+
+
+def migrate_v3(raw: Mapping[str, Any]) -> dict[str, Any]:
+    """Add plugin workspace preferences without changing existing settings."""
+    migrated = copy.deepcopy(dict(raw))
+    migrated["schema_version"] = 4
+    plugins_raw = migrated.get("plugins")
+    plugins = (
+        copy.deepcopy(dict(plugins_raw))
+        if isinstance(plugins_raw, Mapping)
+        else {}
+    )
+    plugins.setdefault("active_workspace", "camera")
+    plugins.setdefault("active_plugin", "")
+    plugins.pop("active_category", None)
+    pages = plugins.get("plugin_pages")
+    if not isinstance(pages, Mapping):
+        plugins["plugin_pages"] = {}
+    migrated["plugins"] = plugins
+    return migrated

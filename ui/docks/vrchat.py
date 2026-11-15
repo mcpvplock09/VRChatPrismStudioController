@@ -7,9 +7,10 @@ from ai.aesthetic import AI_BUILTIN_MODEL_KEY
 
 
 class VrchatDockMixin:
-    def _build_vrchat_dock(self) -> None:
-        frame = self._labelframe(self.dock_inner, "vrchat.dock")
-        self._append_dock(frame)
+    def _build_vrchat_dock(self, parent: tk.Misc | None = None) -> None:
+        host = parent if parent is not None else self.dock_inner
+        frame = self._labelframe(host, "vrchat.dock")
+        frame.pack(fill=tk.BOTH, expand=True, padx=2, pady=2)
         frame.columnconfigure(1, weight=1)
         self._label(frame, "vrchat.world").grid(
             row=0, column=0, sticky="w", padx=4, pady=2

@@ -35,6 +35,12 @@ class ViewportSubRects:
     rect_0: Tuple[int, int, int, int] = (0, 0, 0, 0)
     rect_90: Tuple[int, int, int, int] = (0, 0, 0, 0)
     dual_mode: bool = True
+    main_rect: Tuple[int, int, int, int] = (0, 0, 0, 0)
+    pip_rect: Tuple[int, int, int, int] = (0, 0, 0, 0)
+    integral_mode: bool = False
+    main_is_viewfinder: bool = True
+    pip_visible: bool = True
+    main_valid: bool = True
 
     def map_click_to_uv(self, click_x: int, click_y: int) -> Optional[Tuple[float, float]]:
         x0, y0, w0, h0 = self.rect_0
@@ -53,6 +59,45 @@ class ViewportSubRects:
                 return (u, v)
 
         return None
+
+    @staticmethod
+    def _contains(
+        rect: Tuple[int, int, int, int],
+        click_x: int,
+        click_y: int,
+    ) -> bool:
+        x, y, width, height = rect
+        return (
+            width > 0
+            and height > 0
+            and x <= click_x <= x + width
+            and y <= click_y <= y + height
+        )
+
+    def pip_contains(self, click_x: int, click_y: int) -> bool:
+        return (
+            self.integral_mode
+            and self.pip_visible
+            and self._contains(self.pip_rect, click_x, click_y)
+        )
+
+    def map_main_click_to_uv(
+        self,
+        click_x: int,
+        click_y: int,
+    ) -> Optional[Tuple[float, float]]:
+        if (
+            not self.integral_mode
+            or not self.main_is_viewfinder
+            or not self.main_valid
+            or not self._contains(self.main_rect, click_x, click_y)
+        ):
+            return None
+        x, y, width, height = self.main_rect
+        return (
+            clamp01((click_x - x) / float(width)),
+            clamp01((click_y - y) / float(height)),
+        )
 
 
 LAST_VIEWPORT_RECTS = ViewportSubRects()

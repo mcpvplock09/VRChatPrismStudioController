@@ -7,6 +7,7 @@ import unittest
 
 from core.config.schema import AppConfigV2, CONFIG_SCHEMA_VERSION
 from core.config.store import ConfigStore
+from core.capture.types import DEFAULT_INTEGRAL_CROP
 
 
 class ConfigTests(unittest.TestCase):
@@ -33,7 +34,18 @@ class ConfigTests(unittest.TestCase):
             config = store.load()
             payload = json.loads(path.read_text(encoding="utf-8"))
             self.assertEqual(config.camera.profile, "virtual_lens2")
-            self.assertEqual(config.camera.vl2_resolution, "4k")
+            self.assertEqual(
+                config.camera.adapters["virtual_lens2"]["resolution"],
+                "4k",
+            )
+            self.assertEqual(
+                config.camera.adapters["virtual_lens2"]["focus_mode"],
+                "face_detection",
+            )
+            self.assertEqual(
+                config.camera.adapters["integral"]["focus_mode"],
+                "point_af",
+            )
             serialized = json.dumps(payload)
             self.assertNotIn("private-password", serialized)
             self.assertNotIn("private-cookie", serialized)
@@ -45,6 +57,102 @@ class ConfigTests(unittest.TestCase):
             self.assertNotIn("private-user", backup)
             self.assertNotIn("private-password", backup)
             self.assertNotIn("private-cookie", backup)
+
+    def test_v2_migrates_flat_camera_controls_to_adapters(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "config.json"
+            path.write_text(
+                json.dumps(
+                    {
+                        "schema_version": 2,
+                        "camera": {
+                            "profile": "integral",
+                            "default_focus_mode": "manual_focus",
+                            "vl2_resolution": "1440p",
+                        },
+                    }
+                ),
+                encoding="utf-8",
+            )
+            store = ConfigStore(path)
+            config = store.load()
+
+            self.assertEqual(store.last_notice, "config_migrated")
+            self.assertEqual(
+                config.camera.adapters["virtual_lens2"]["resolution"],
+                "1440p",
+            )
+            self.assertEqual(
+                config.camera.adapters["virtual_lens2"]["focus_mode"],
+                "manual_focus",
+            )
+            self.assertEqual(
+                config.camera.adapters["integral"]["focus_mode"],
+                "manual_focus",
+            )
+            payload = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(payload["schema_version"], CONFIG_SCHEMA_VERSION)
+            self.assertNotIn("default_focus_mode", payload["camera"])
+            self.assertNotIn("vl2_resolution", payload["camera"])
+
+    def test_adapter_settings_round_trip(self) -> None:
+        raw = {
+            "camera": {
+                "profile": "integral",
+                "adapters": {
+                    "virtual_lens2": {
+                        "focus_mode": "manual_focus",
+                        "resolution": "4k",
+                    },
+                    "integral": {
+                        "focus_mode": "point_af",
+                        "exposure": 0.25,
+                    },
+                },
+            }
+        }
+        config = AppConfigV2.from_dict(raw)
+        self.assertEqual(
+            config.camera.adapters["virtual_lens2"]["resolution"],
+            "4k",
+        )
+        restored = AppConfigV2.from_dict(config.to_dict())
+        self.assertEqual(restored.camera.adapters, config.camera.adapters)
+
+    def test_integral_capture_settings_round_trip_and_validate(self) -> None:
+        config = AppConfigV2.from_dict(
+            {
+                "preview": {
+                    "integral_capture_enabled": False,
+                    "integral_window_process": "",
+                    "integral_crop": [0.9, 0.8, 0.2, 0.1],
+                    "integral_pip_visible": False,
+                }
+            }
+        )
+        self.assertFalse(config.preview.integral_capture_enabled)
+        self.assertFalse(config.preview.integral_pip_visible)
+        self.assertEqual(
+            config.preview.integral_window_process,
+            "VRChat.exe",
+        )
+        left, top, right, bottom = config.preview.integral_crop
+        self.assertLess(left, right)
+        self.assertLess(top, bottom)
+
+        restored = AppConfigV2.from_dict(config.to_dict())
+        self.assertEqual(
+            restored.preview.integral_crop,
+            config.preview.integral_crop,
+        )
+
+        defaults = AppConfigV2()
+        self.assertEqual(
+            defaults.preview.integral_crop,
+            DEFAULT_INTEGRAL_CROP,
+        )
+        self.assertTrue(defaults.preview.integral_capture_enabled)
+        self.assertTrue(defaults.preview.integral_pip_visible)
 
     def test_invalid_config_is_backed_up(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -113,6 +221,50 @@ class ConfigTests(unittest.TestCase):
         )
         self.assertTrue(config.ai.enabled)
         self.assertEqual(config.ai.timeline_width, 220)
+
+    def test_v3_migration_adds_plugin_preferences(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "config.json"
+            path.write_text(
+                json.dumps(
+                    {
+                        "schema_version": 3,
+                        "app": {"language": "zh-TW"},
+                        "camera": {"profile": "integral"},
+                    }
+                ),
+                encoding="utf-8",
+            )
+            store = ConfigStore(path)
+            config = store.load()
+            self.assertEqual(store.last_notice, "config_migrated")
+            self.assertEqual(config.app.language, "zh-TW")
+            self.assertEqual(config.camera.profile, "integral")
+            self.assertEqual(config.plugins.active_workspace, "camera")
+            payload = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(payload["schema_version"], 4)
+            self.assertEqual(
+                payload["plugins"]["plugin_pages"],
+                {},
+            )
+
+    def test_plugin_workspace_preferences_round_trip(self) -> None:
+        config = AppConfigV2.from_dict(
+            {
+                "plugins": {
+                    "active_workspace": "plugins",
+                    "active_plugin": "decovision",
+                    "plugin_pages": {"decovision": "favorites"},
+                }
+            }
+        )
+        self.assertEqual(config.plugins.active_workspace, "plugins")
+        self.assertEqual(
+            config.plugins.plugin_pages["decovision"],
+            "favorites",
+        )
+        restored = AppConfigV2.from_dict(config.to_dict())
+        self.assertEqual(restored.plugins, config.plugins)
 
 
 if __name__ == "__main__":

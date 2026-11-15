@@ -363,6 +363,281 @@ def build_dual_0_and_90_canvas(
     return canvas
 
 
+def _draw_preview_label(
+    canvas: np.ndarray,
+    x: int,
+    y: int,
+    width: int,
+    text: str,
+    palette: OBSThemePalette,
+    color: Optional[Tuple[int, int, int]] = None,
+) -> None:
+    if width < 20 or y < 0 or y >= canvas.shape[0]:
+        return
+    height = 24
+    x0 = max(0, int(x))
+    y0 = max(0, int(y))
+    x1 = min(canvas.shape[1], x0 + int(width))
+    y1 = min(canvas.shape[0], y0 + height)
+    if x1 <= x0 or y1 <= y0:
+        return
+    strip = Image.new(
+        "RGB",
+        (x1 - x0, y1 - y0),
+        palette.osd_bar_rgb,
+    )
+    draw_utf8_text(
+        strip,
+        (6, 4),
+        text,
+        fill=color or palette.osd_text_rgb,
+        size=12,
+        max_width=max(1, x1 - x0 - 12),
+    )
+    canvas[y0:y1, x0:x1] = np.array(strip, dtype=np.uint8)
+
+
+def _fill_preview_placeholder(
+    canvas: np.ndarray,
+    rect: Tuple[int, int, int, int],
+    message: str,
+    palette: OBSThemePalette,
+) -> None:
+    x, y, width, height = rect
+    if width <= 0 or height <= 0:
+        return
+    canvas[y:y + height, x:x + width] = (31, 34, 43)
+    strip = Image.new("RGB", (width, height), (31, 34, 43))
+    draw_utf8_text(
+        strip,
+        (max(8, width // 12), max(8, height // 3)),
+        message,
+        fill=palette.osd_subtext_rgb,
+        size=max(10, min(16, width // 28)),
+        max_width=max(1, width - max(16, width // 6)),
+    )
+    canvas[y:y + height, x:x + width] = np.array(strip, dtype=np.uint8)
+
+
+def render_integral_dual_preview(
+    main_frame: Optional[np.ndarray],
+    secondary_frame: Optional[np.ndarray],
+    settings: OverlaySettings,
+    *,
+    main_is_viewfinder: bool = True,
+    pip_visible: bool = True,
+    viewfinder_status: str = "",
+    result_status: str = "",
+    focal_mm: float = 50.0,
+    aperture_f: float = 2.8,
+    exposure_ev: float = 0.0,
+    focus_mode_str: str = "Point AF",
+    focus_point_xy: Optional[Tuple[float, float]] = None,
+    focus_box_active: bool = False,
+    world_name: str = "Unknown World",
+    world_id: str = "",
+    camera_pose: Optional[Tuple[float, float, float, float, float, float]] = None,
+    target_width: Optional[int] = None,
+    target_height: Optional[int] = None,
+    palette: Optional[OBSThemePalette] = None,
+    ai_status_text: str = "",
+    language: str = "en",
+    translate: Callable[..., str] | None = None,
+    focus_mode: FocusMode | str | None = None,
+) -> np.ndarray:
+    tr = translate or (lambda key, **_: key)
+    out_w = max(320, int(target_width)) if target_width is not None else 860
+    out_h = max(180, int(target_height)) if target_height is not None else 500
+    pal = palette or OBS_YAMI_DARK_PALETTE
+    canvas = np.empty((out_h, out_w, 3), dtype=np.uint8)
+    canvas[:, :] = pal.preview_canvas_rgb
+
+    footer_h = (54 if out_h >= 240 else 28) if settings.show_hud_info else 0
+    content_h = max(32, out_h - footer_h)
+    main_rect = (0, 0, out_w, content_h)
+    viewfinder_label = tr("preview.integral.viewfinder")
+    result_label = tr("preview.integral.result")
+    viewfinder_message = tr("preview.integral.waiting_viewfinder")
+    result_message = tr("preview.integral.waiting_result")
+
+    if main_frame is not None and main_frame.size:
+        h_in, w_in = main_frame.shape[:2]
+        aspect = w_in / max(1.0, float(h_in))
+        fit_w = out_w
+        fit_h = max(32, int(round(fit_w / max(0.1, aspect))))
+        if fit_h > content_h:
+            fit_h = content_h
+            fit_w = max(32, int(round(fit_h * aspect)))
+        sx = max(0, (out_w - fit_w) // 2)
+        sy = max(0, (content_h - fit_h) // 2)
+        main_rect = (sx, sy, fit_w, fit_h)
+        resized = _fast_resize_rgb(main_frame, fit_w, fit_h)
+        focus_uv: Optional[Tuple[float, float]] = None
+        resolved_focus_mode = _coerce_focus_mode(
+            focus_mode if focus_mode is not None else focus_mode_str
+        )
+        if (
+            main_is_viewfinder
+            and focus_box_active
+            and focus_point_xy is not None
+            and resolved_focus_mode
+            in (FocusMode.POINT_AF, FocusMode.MANUAL_FOCUS)
+        ):
+            fx, fy = focus_point_xy
+            focus_uv = (
+                clamp01((float(fx) + 1.0) * 0.5),
+                clamp01((1.0 - float(fy)) * 0.5),
+            )
+        if main_is_viewfinder:
+            main_view = _draw_guides_on_view(
+                resized,
+                settings,
+                draw_histogram=True,
+                focus_uv=focus_uv,
+                in_place=True,
+            )
+        else:
+            main_view = resized
+        canvas[sy:sy + fit_h, sx:sx + fit_w] = main_view
+    else:
+        _fill_preview_placeholder(
+            canvas,
+            main_rect,
+            viewfinder_message if main_is_viewfinder else result_message,
+            pal,
+        )
+
+    border = (
+        pal.view0_border_rgb if main_is_viewfinder else pal.view90_border_rgb
+    )
+    x, y, width, height = main_rect
+    if width > 1 and height > 1:
+        canvas[y:y + height, x:x + 1] = border
+        canvas[y:y + height, x + width - 1:x + width] = border
+        canvas[y:y + 1, x:x + width] = border
+        canvas[y + height - 1:y + height, x:x + width] = border
+        main_status = viewfinder_status if main_is_viewfinder else result_status
+        _draw_preview_label(
+            canvas,
+            x + 8,
+            y + 8,
+            max(120, min(width - 16, out_w // 2)),
+            f"{viewfinder_label if main_is_viewfinder else result_label}"
+            + (f" · {main_status}" if main_status else ""),
+            pal,
+        )
+
+    pip_rect = (0, 0, 0, 0)
+    if pip_visible and out_w >= 420 and content_h >= 180:
+        pip_w = int(clamp(out_w * 0.28, 180, 380))
+        if secondary_frame is not None and secondary_frame.size:
+            secondary_h, secondary_w = secondary_frame.shape[:2]
+            aspect = secondary_w / max(1.0, float(secondary_h))
+        else:
+            aspect = 16.0 / 9.0
+        header_h = 24
+        image_h = max(80, int(round(pip_w / max(0.1, aspect))))
+        pip_h = header_h + image_h
+        margin = max(8, out_w // 100)
+        pip_x = max(margin, out_w - pip_w - margin)
+        pip_y = margin
+        if pip_h > content_h - margin * 2:
+            pip_h = max(100, content_h - margin * 2)
+            image_h = max(60, pip_h - header_h)
+        pip_rect = (pip_x, pip_y, pip_w, pip_h)
+        secondary_is_viewfinder = not main_is_viewfinder
+        pip_border = (
+            pal.view0_border_rgb
+            if secondary_is_viewfinder
+            else pal.view90_border_rgb
+        )
+        secondary_status = (
+            viewfinder_status if secondary_is_viewfinder else result_status
+        )
+        secondary_label = (
+            viewfinder_label if secondary_is_viewfinder else result_label
+        )
+        _draw_preview_label(
+            canvas,
+            pip_x,
+            pip_y,
+            pip_w,
+            f"{secondary_label}" + (
+                f" · {secondary_status}" if secondary_status else ""
+            ),
+            pal,
+            color=pip_border,
+        )
+        image_rect = (pip_x, pip_y + header_h, pip_w, image_h)
+        if secondary_frame is not None and secondary_frame.size:
+            fitted = _fast_resize_rgb(secondary_frame, pip_w, image_h)
+            canvas[
+                image_rect[1]:image_rect[1] + image_h,
+                pip_x:pip_x + pip_w,
+            ] = fitted
+        else:
+            _fill_preview_placeholder(
+                canvas,
+                image_rect,
+                viewfinder_message
+                if secondary_is_viewfinder
+                else result_message,
+                pal,
+            )
+        canvas[pip_y:pip_y + pip_h, pip_x:pip_x + 2] = pip_border
+        canvas[pip_y:pip_y + pip_h, pip_x + pip_w - 2:pip_x + pip_w] = pip_border
+        canvas[pip_y:pip_y + 2, pip_x:pip_x + pip_w] = pip_border
+        canvas[
+            pip_y + pip_h - 2:pip_y + pip_h,
+            pip_x:pip_x + pip_w,
+        ] = pip_border
+
+    if settings.show_hud_info and footer_h:
+        pose_text = ""
+        if camera_pose is not None and out_w >= 640:
+            px, py, pz, pitch, yaw, roll = camera_pose
+            pose_text = "  |  " + tr(
+                "preview.osd_pose",
+                x=px,
+                y=py,
+                z=pz,
+                pitch=pitch,
+                yaw=yaw,
+                roll=roll,
+            )
+        line1 = tr(
+            "preview.osd_main",
+            status=tr("preview.integral.dual_status"),
+            focal=focal_mm,
+            aperture=aperture_f,
+            exposure=exposure_ev,
+            focus=focus_mode_str,
+            world=f"{world_name} ({world_id})" if world_id else world_name,
+        )
+        line1 += pose_text
+        line2 = ai_status_text or tr("preview.integral.swap_hint")
+        canvas[out_h - footer_h:out_h, :] = _get_cached_osd_strip(
+            out_w,
+            footer_h,
+            line1,
+            line2,
+            pal.osd_bar_rgb,
+            pal.osd_text_rgb,
+            pal.osd_subtext_rgb,
+        )
+
+    LAST_VIEWPORT_RECTS.rect_0 = main_rect
+    LAST_VIEWPORT_RECTS.rect_90 = (0, 0, 0, 0)
+    LAST_VIEWPORT_RECTS.dual_mode = False
+    LAST_VIEWPORT_RECTS.main_rect = main_rect
+    LAST_VIEWPORT_RECTS.pip_rect = pip_rect
+    LAST_VIEWPORT_RECTS.integral_mode = True
+    LAST_VIEWPORT_RECTS.main_is_viewfinder = bool(main_is_viewfinder)
+    LAST_VIEWPORT_RECTS.pip_visible = bool(pip_visible and pip_rect[2] > 0)
+    LAST_VIEWPORT_RECTS.main_valid = main_frame is not None and main_frame.size > 0
+    return canvas
+
+
 def render_camera_overlays(
     frame_rgb: np.ndarray,
     settings: OverlaySettings,

@@ -23,6 +23,15 @@ class NullSocket:
         pass
 
 
+class RecordingSocket(NullSocket):
+    def __init__(self) -> None:
+        self.payloads: list[bytes] = []
+
+    def sendto(self, payload: bytes, _target: tuple[str, int]) -> int:
+        self.payloads.append(payload)
+        return len(payload)
+
+
 class CameraTests(unittest.TestCase):
     def test_osc_round_trip(self) -> None:
         packet = encode_osc_message("/avatar/parameters/test", 1.25, 7, True)
@@ -148,6 +157,26 @@ class CameraTests(unittest.TestCase):
         self.assertEqual(focal_values, sorted(focal_values))
         radial = calibration.focal_mm_to_radial(85.0)
         self.assertAlmostEqual(calibration.radial_to_focal_mm(radial), 85.0)
+
+    def test_integral_stream_hides_ui_and_enables_spout(self) -> None:
+        controller = CameraController(sender_port=0, listen_port=0)
+        controller._tx_sock.close()
+        recorder = RecordingSocket()
+        controller._tx_sock = recorder  # type: ignore[assignment]
+        try:
+            controller.configure_integral_stream(True)
+            messages = {
+                address: arguments
+                for payload in recorder.payloads
+                for address, arguments in decode_osc_packet(payload)
+            }
+            self.assertEqual(
+                messages["/usercamera/ShowUIInCamera"],
+                [False],
+            )
+            self.assertEqual(messages["/usercamera/Streaming"], [True])
+        finally:
+            controller.stop()
 
 
 if __name__ == "__main__":

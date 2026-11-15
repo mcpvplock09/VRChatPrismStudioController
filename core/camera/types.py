@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
-from typing import Dict, Optional
+from typing import Any, Dict, Optional
 
 # ============================================================================
 # 2. 原生輕量級 OSC 封包編解碼器與雙向控制器 (VRCPrismStudio OSC Protocol)
@@ -51,22 +51,6 @@ class FocusMode(str, Enum):
         }[self]
 
 
-class VL2Resolution(str, Enum):
-    FHD_1080P = "1080p"
-    QHD_1440P = "1440p"
-    UHD_4K_2160P = "4k"
-    UHD_8K_4320P = "8k"
-
-    @property
-    def display_name(self) -> str:
-        return {
-            self.FHD_1080P: "1080p (1920x1080)",
-            self.QHD_1440P: "1440p (2560x1440)",
-            self.UHD_4K_2160P: "4K (3840x2160)",
-            self.UHD_8K_4320P: "8K (7680x4320)",
-        }[self]
-
-
 class TransmitMode(str, Enum):
     VALUE_CHANGED = "ValueChanged"
     EVERY_FRAME = "EveryFrame"
@@ -99,25 +83,14 @@ FOCUS_MODE_ALIASES: Dict[str, FocusMode] = {
 }
 
 
-VL2_RESOLUTION_ALIASES: Dict[str, VL2Resolution] = {
-    "1080p": VL2Resolution.FHD_1080P,
-    "FHD (1080p, 1920x1080)": VL2Resolution.FHD_1080P,
-    "1440p": VL2Resolution.QHD_1440P,
-    "QHD (1440p, 2560x1440)": VL2Resolution.QHD_1440P,
-    "4k": VL2Resolution.UHD_4K_2160P,
-    "4K (2160p, 3840x2160)": VL2Resolution.UHD_4K_2160P,
-    "8k": VL2Resolution.UHD_8K_4320P,
-    "8K (4320p, 7680x4320)": VL2Resolution.UHD_8K_4320P,
-}
-
 @dataclass
 class PrismCameraState:
     zoom_radial: float = 0.38
     aperture_radial: float = 0.62
     focus_mode: FocusMode = FocusMode.POINT_AF
-    vl2_resolution: VL2Resolution = VL2Resolution.FHD_1080P
     focus_radial: float = 0.25
     exposure_radial: float = 0.50
+    adapter_values: Dict[str, Any] = field(default_factory=dict)
     focus_x: float = 0.0
     focus_y: float = 0.0
     focus_box_active: bool = False
@@ -171,4 +144,3 @@ class CameraSettings:
     focus_y: Optional[float] = None
     focus_box_active: Optional[bool] = None
     focus_mode: Optional[FocusMode] = None
-    vl2_resolution: Optional[VL2Resolution] = None

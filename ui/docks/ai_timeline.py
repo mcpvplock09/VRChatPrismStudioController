@@ -3,6 +3,8 @@ from __future__ import annotations
 import tkinter as tk
 from tkinter import ttk
 
+from ui.widgets import PositionScale
+
 
 class AiTimelineDockMixin:
     def _build_timeline(self, parent: ttk.Frame) -> None:
@@ -36,7 +38,7 @@ class AiTimelineDockMixin:
             row=1, column=0, sticky="w", pady=(5, 0)
         )
         self.ai_threshold_var = tk.DoubleVar(value=self.config.ai.score_threshold)
-        ttk.Scale(
+        PositionScale(
             controls,
             from_=1.0,
             to=10.0,

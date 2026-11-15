@@ -13,7 +13,7 @@
 
 <p align="center">
   <img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D4">
-  <img alt="Version" src="https://img.shields.io/badge/version-2.0.0-blue">
+  <img alt="Version" src="https://img.shields.io/badge/version-2.2.0-blue">
   <img alt="License" src="https://img.shields.io/badge/license-MPL--2.0-green">
 </p>
 
@@ -23,7 +23,7 @@
 
 VRChat Prism Studio Controller (PSC) is a Windows desktop workspace for VRChat camera control, Spout2 monitoring, and photo metadata. It is designed to be used with [VRCPrismStudio](https://github.com/github-harunadev/VRCPrismStudio) (PrismStudio), but it does not include, sell, or relicense PrismStudio.
 
-PSC does not modify or inject code into VRChat. Camera commands are sent over OSC, and camera frames are received through Spout2. PrismStudio and the third-party camera assets remain the low-level VRChat/Avatar camera control and image source.
+PSC does not modify or inject code into VRChat. Camera commands are sent over OSC, primary camera frames are received through Spout2, and the Integral live viewfinder captures the VRChat window with Windows Graphics Capture when available and falls back to Win32 capture when needed. PrismStudio and the third-party camera assets remain the low-level VRChat/Avatar camera control and image source.
 
 ## What Does PrismStudio Handle?
 
@@ -92,22 +92,7 @@ flowchart LR
 
 > PrismStudio and third-party cameras are separate products. The camera gimmick version must match UniversalPatcher's supported version range. Unsupported combinations are not guaranteed to work.
 
-### Prepare PrismStudio and VRChat
-
-1. Install a supported camera gimmick in the avatar's VRChat Unity Project.
-2. Import PrismStudio's UniversalPatcher.
-3. Use `PrismStudio Auto Setup → Auto Detect` on the avatar, or select the supported camera manually.
-4. Confirm the detected avatar and camera, then press `Start Patching`.
-5. Confirm that a `PrismStudio` object exists inside the avatar, then upload the avatar.
-6. In VRChat, open `Options → OSC`, make sure OSC is enabled, and press `Reset Config`.
-7. Open `Expressions → Quick Actions` and reset the avatar. Do this after the first upload, an avatar update, or a PC change.
-8. Load the patched avatar.
-9. Open `Expressions → PrismStudio → Toggle PrismStudio`.
-10. Select `Fix Position to World Origin`, `Fix Position to Current`, or `Do not fix position` as appropriate. The official guide generally does not recommend leaving the position unfixed.
-11. When using VRCLens, open `Expressions → VRCLens → Settings` and disable `Stabilize`.
-12. Open the PrismStudio Unity Project in Unity Hub and select the current camera. Prefer `Play Mode` or `Build & Run` for production use.
-
-Follow the official manual for the full avatar, Unity, and UniversalPatcher instructions.
+> For complete PrismStudio, UniversalPatcher, avatar, Unity, and OSC installation and first-run setup, use the [official PrismStudio documentation](https://docs.haruna.dev/en/vrcprismstudio/). This README does not duplicate the official tutorial.
 
 ### Get a Spout2 Preview
 
@@ -119,12 +104,24 @@ PrismStudio/the third-party camera or VRChat Native Streaming must publish a fra
 
 For the VRChat Native camera, click `Enable VRChat Spout stream` in PSC to send `/usercamera/Streaming`, then select an available sender.
 
+### Integral Viewfinder + Captured Result
+
+> [!WARNING]
+> `IntegralCaptureBridge-1.0.0` has not been tested in the Unity Editor or VRChat. Only the package structure, metadata, editor-only configuration, and automated tests have been verified. Compatibility with specific Unity, NDMF, Modular Avatar, or Integral versions is not guaranteed. Back up the Unity project before use.
+
+1. Install NDMF and Modular Avatar through VPM. Patch Integral with PrismStudio 1.17 UniversalPatcher, import `IntegralCaptureBridge-1.0.0.unitypackage` through `Assets → Import Package → Custom Package`, and upload the Avatar. The NDMF-only package adjusts the existing Integral Preview Display and adds no runtime component; VPM dependencies are not bundled.
+2. Run VRChat windowed or borderless. Open the official camera in Stream Camera mode and confirm `VRCSender1` is available.
+3. Select Integral in PSC and enable "Viewfinder + result". The live viewfinder is the main view and the captured result is a top-right inset; click the inset or use "Swap".
+4. If FOV, aspect ratio, or Avatar layout changes, use "Calibrate viewfinder" to frame the PrismStudio Integral Preview HUD again. The normalized crop is persisted.
+
+The viewfinder uses Windows Graphics Capture when available and falls back to Win32 `PrintWindow`/`BitBlt` if the capture service is unavailable or fails to initialize. The result comes from VRChat's official-camera Spout output. PSC disables the user-camera UI mask before enabling its result stream so the UI-layer viewfinder does not contaminate the captured result.
+
 ## Install PSC
 
 ### Installer: Recommended for Most Users
 
 1. Open [GitHub Releases](https://github.com/mcpvplock09/VRChatPrismStudioController/releases).
-2. Download `VRChatPrismStudioController-2.0.0-Setup.exe`.
+2. Download `VRChatPrismStudioController-2.2.0-Setup.exe`.
 3. Run the installer.
 4. Select a desktop shortcut if desired and finish installation.
 
@@ -132,14 +129,14 @@ For the VRChat Native camera, click `Enable VRChat Spout stream` in PSC to send 
 - No administrator privileges or system Python are required.
 - Creates an empty `model/`; model weights are not included.
 - Creates `config.json` on first launch.
-- Keeps `config.json` and `model/` during upgrades.
-- Keeps user settings and models by default during uninstall. They are removed only when `Yes` is explicitly selected in the interactive uninstaller.
+- Keeps `config.json`, `plugin-data/`, and `model/` during upgrades.
+- Keeps user settings, plugin favorites, and models by default during uninstall. They are removed only when `Yes` is explicitly selected in the interactive uninstaller.
 
 > The current executable is unsigned, so Windows SmartScreen may show an "Unknown publisher" warning. Verify that the file comes from this project's GitHub Releases.
 
 ### Portable ZIP
 
-1. Download `VRChatPrismStudioController-portable-2.0.0.zip`.
+1. Download `VRChatPrismStudioController-portable-2.2.0.zip`.
 2. **Extract it completely** to a local folder.
 3. Run `VRChatPrismStudioController.exe`.
 
@@ -162,7 +159,7 @@ python -m pip install --upgrade pip
 4. Install the dependencies used in the verified environment:
 
 ```powershell
-python -m pip install numpy==2.2.6 Pillow==11.3.0 SpoutGL==0.1.1
+python -m pip install numpy==2.2.6 Pillow==11.3.0 SpoutGL==0.1.1 wgc-python==2.1.1
 ```
 
 5. Start:
@@ -177,11 +174,11 @@ You can also double-click `start.bat`. The old `python vrc_psc.py` entry point h
 
 ## Versions and Dependencies
 
-Last manual verification: **2026-11-14**.
+Last manual verification: **2026-11-16**.
 
 | Component | Version | Purpose |
 | --- | --- | --- |
-| PSC | `2.0.0` | Project version |
+| PSC | `2.2.0` | Project version |
 | Windows | 10 Pro 24H2 build `26100.4770`, AMD64 | Verified OS |
 | VRChat | Latest stable Steam release | Auto-updating; no fixed build |
 | PrismStudio | Latest official stable release | Not pinned; check official release notes |
@@ -190,13 +187,32 @@ Last manual verification: **2026-11-14**.
 | NumPy | `2.2.6` | Image and numerical processing |
 | Pillow | `11.3.0` | Images and metadata |
 | SpoutGL | `0.1.1` | Spout2 receiving |
+| wgc-python | `2.1.1` | Windows Graphics Capture |
 | PyTorch | `2.14.1+cu132` | Optional external TorchScript models |
-| OpenCV | `5.0.0.93` | Optional |
+| OpenCV | `5.0.0.93` | Built-in CV and source mode; included in this release package |
 | ONNX Runtime | Not part of the base verified environment | Optional external ONNX models |
 | PyInstaller | `6.22.3` | Release build |
 | Inno Setup | `6.7.3` | Windows installer build |
 
-The basic installer does not include PyTorch, OpenCV, ONNX Runtime, or model weights. The built-in CV evaluator works without an external model.
+The basic installer includes OpenCV for built-in CV but does not include PyTorch, ONNX Runtime, or model weights. The built-in CV evaluator works without an external model.
+
+## Version History
+
+### 2.2.0 — 2026-11-16
+
+- Split camera control into independently loaded adapters so VRCLens, VirtualLens2, Integral, FlexFishEye, and VRChat Native can retain their own compatible settings.
+- Added the Integral live viewfinder plus captured-result dual view, picture-in-picture swapping, persistent viewfinder calibration, and automatic Win32 fallback when Windows Graphics Capture fails.
+- Added the built-in plugin workspace and DecoVision v1.3.5b with 65 OSC controls and a searchable, sortable, importable, and exportable favorites library.
+- Added Camera, Monitor/VRChat, and Plugins workspace tabs with improved responsive layout, scrolling, theming, and control interaction.
+- Upgraded Config to schema v4 with v1–v3 migrations, per-camera adapter settings, and plugin workspace state; the installer preserves `plugin-data/`.
+- Added `wgc-python`, Tcl/Tk runtime fixes, and `IntegralCaptureBridge-1.0.0` ZIP/Unity package outputs to release builds.
+- `IntegralCaptureBridge-1.0.0` has not been tested in the Unity Editor or VRChat; only package structure, metadata, and automated tests have been verified.
+
+### 2.0.0 — 2026-11-14
+
+- Modularized camera, Spout2, photo metadata, world tracking, AI, UI, config, and localization code.
+- Added Traditional Chinese, Simplified Chinese, Japanese, and English documentation, MPL-2.0, progressive UI loading, a per-user installer, a portable ZIP, and SHA256 checksums.
+- Removed the runtime dependency on VRChat login credentials and API access.
 
 ## First Run
 
@@ -242,6 +258,10 @@ Releasing RMB stops keyboard control and focal-length wheel input.
 ### Workspace
 
 - Drag the sash between the preview and bottom dock to resize the dock.
+- The bottom workspace has Camera, Monitor / VRChat, and Plugins tabs.
+- Plugins uses one scrollable plugin row. DecoVision v1.3.5b exposes all 65 OSC controls.
+- DecoVision includes filter controls and a favorites library with save, rename, apply, search, reorder, import, and export.
+- DecoVision uses the Avatar's generated OSC parameters directly and requires no Unity component.
 - When AI is enabled, drag the AI timeline width.
 - Valid sizes are saved and restored on the next launch.
 - The AI section cannot be disabled while a scan or model load is active.
@@ -315,7 +335,7 @@ python start.py --config-migration-test
 python start.py --smoke-test-seconds 5
 ```
 
-The current release uses 42 automated tests covering camera conversion, OSC, config, world logs, EXIF/XMP, preview rendering, and UI interactions.
+The current release uses 75 automated tests covering camera conversion, OSC, config, world logs, EXIF/XMP, preview rendering, and UI interactions.
 
 Build a release:
 
@@ -335,17 +355,25 @@ Build only the onedir/portable ZIP:
 ```text
 start.py / start.bat       Entry points
 core/camera/               OSC, calibration, camera profiles, control
+core/camera/adapters/      Independent VRCLens, VirtualLens2, Integral, FlexFishEye, and Native modules
+core/capture/              VRChat window capture and normalized crops
 core/spout2/               Spout2 receiver and Windows OpenGL context
 core/photo/                EXIF, XMP, and photo watcher
 core/world/                Local VRChat process and world log tracking
-core/config/               Config v2, atomic writes, v1 migration
+core/config/               Config v4, atomic writes, legacy migration
 core/startup/              Background tasks and service state
 ai/                        Aesthetic evaluation and experimental AI framing
 ui/                        Tk UI, themes, and fonts
+plugins/                   Auto-discovered built-in plugins and DecoVision
 lang/                      Four-language strings
 installer/                 Inno Setup and installer translations
 tests/                     Automated tests
+unity/IntegralCaptureBridge  Editor-only NDMF bridge for the Integral Preview HUD
 ```
+
+### Camera Adapter Settings
+
+Focal length, aperture, calibration ranges, sensitivity, and pose controls stay in the shared area. VirtualLens2, Integral, and future cameras declare dedicated fields through `settings_schema()` and manage values/OSC through `read_setting()`/`write_setting()`. Per-camera values are stored under `camera.adapters.<profile>` and restored when switching. Cameras without a schema show a fallback; adding one requires an enum entry, OSC adapter, schema, and `ADAPTER_SPECS` loader rather than editing the Camera Dock.
 
 ## Contributing
 
@@ -362,7 +390,7 @@ When submitting an Issue or Pull Request, include:
 - Spout sender name and OSC settings.
 - Full error text and reproduction steps.
 
-Do not upload passwords, cookies, private logs, or sensitive photos. After changing code, run all 42 tests, the headless self-test, and a real Windows GUI smoke test.
+Do not upload passwords, cookies, private logs, or sensitive photos. After changing code, run all 94 tests, the headless self-test, and a real Windows GUI smoke test.
 
 ## AI Assistance
 
@@ -370,7 +398,7 @@ AI collaboration on this project is disclosed centrally here:
 
 - **Initial framework and feature completion: Gemini**
 - **Subsequent AI feature development and code refactoring: DeepSeek**
-- All delivered features have been manually integrated and tested.
+- Except for `IntegralCaptureBridge`, which is explicitly marked as not hardware-tested in Unity or VRChat, delivered features have been manually integrated and automatically tested.
 
 Manual testing is not a guarantee that the program is error-free. AI-assisted code can be especially prone to:
 
@@ -382,7 +410,7 @@ Manual testing is not a guarantee that the program is error-free. AI-assisted co
 - Tests covering only the happy path.
 - Treating experimental AI candidate framing as reliable photographic judgment.
 
-AI coding assistance is separate from the application's AI candidate framing. Contributors should judge quality through code review, the 42 tests, real VRChat/PrismStudio testing, and manual photo inspection rather than treating AI generation or passing tests as a complete guarantee.
+AI coding assistance is separate from the application's AI candidate framing. Contributors should judge quality through code review, the 94 tests, real VRChat/PrismStudio testing, and manual photo inspection rather than treating AI generation or passing tests as a complete guarantee.
 
 ## License
 
@@ -396,7 +424,8 @@ This license applies only to this project's own code. PrismStudio, VRChat, VRCLe
 
 - **[haruna](https://github.com/github-harunadev)**: creator of PrismStudio and the external real-time camera control, Unity workflow, and UniversalPatcher foundation used with this project.
 - **[Official VRCPrismStudio documentation](https://docs.haruna.dev/en/vrcprismstudio/)**: installation, camera patching, and frame stabilization guidance.
-- The VRChat, Spout2, SpoutGL, NumPy, Pillow, PyInstaller, and Inno Setup ecosystems.
+- **[wgc-python](https://github.com/XuanChenStar/wgc_python)**: Windows Graphics Capture window capture.
+- The VRChat, Spout2, SpoutGL, OpenCV, NumPy, Pillow, PyInstaller, and Inno Setup ecosystems.
 
 Special thanks do not imply official affiliation, partnership, sponsorship, or endorsement.
 

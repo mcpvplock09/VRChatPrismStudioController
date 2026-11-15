@@ -7,7 +7,10 @@ import numpy as np
 from ai.aesthetic import AestheticPredictorEngine
 from core.camera.types import FocusMode
 from core.i18n import Translator
-from core.preview.renderer import render_camera_overlays
+from core.preview.renderer import (
+    render_camera_overlays,
+    render_integral_dual_preview,
+)
 from core.preview.types import GuideLineType, OverlaySettings
 from ui.theme import ThemeMode, resolve_obs_palette
 
@@ -97,6 +100,38 @@ class PreviewTests(unittest.TestCase):
         )
 
         self.assertFalse(self._has_green_focus_box(result))
+
+    def test_integral_dual_preview_keeps_sources_distinct(self) -> None:
+        viewfinder = np.full((90, 160, 3), (20, 160, 220), dtype=np.uint8)
+        captured = np.full((90, 160, 3), (230, 60, 40), dtype=np.uint8)
+        settings = OverlaySettings(
+            show_histogram=False,
+            guide_type=GuideLineType.NONE,
+            show_hud_info=False,
+            dual_view_0_and_90=False,
+        )
+        result = render_integral_dual_preview(
+            viewfinder,
+            captured,
+            settings,
+            main_is_viewfinder=True,
+            pip_visible=True,
+            target_width=640,
+            target_height=360,
+        )
+        self.assertEqual(result.shape, (360, 640, 3))
+        self.assertEqual(tuple(result[180, 160]), (20, 160, 220))
+        from core.preview.types import LAST_VIEWPORT_RECTS
+
+        self.assertTrue(LAST_VIEWPORT_RECTS.integral_mode)
+        x, y, width, height = LAST_VIEWPORT_RECTS.pip_rect
+        self.assertGreater(width, 0)
+        self.assertGreater(height, 0)
+        pixel = result[
+            y + min(height - 8, 24 + max(1, (height - 24) // 2)),
+            x + width // 2,
+        ]
+        self.assertGreater(int(pixel[0]), int(pixel[2]))
 
 
 if __name__ == "__main__":

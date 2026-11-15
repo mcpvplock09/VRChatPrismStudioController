@@ -24,13 +24,11 @@ from core.camera.controller import CameraController
 from core.camera.types import (
     CameraSettings,
     CLIENT_CAMERA_TYPE_ALIASES,
-    FOCUS_MODE_ALIASES,
-    VL2_RESOLUTION_ALIASES,
     ClientCameraType,
     FocusMode,
     HotkeyControlConfig,
-    VL2Resolution,
 )
+from core.capture.types import CapturedFrame, NormalizedCrop
 from core.config.schema import AppConfigV2
 from core.config.store import ConfigStore
 from core.i18n import Translator
@@ -38,7 +36,10 @@ from core.math_utils import clamp, clamp01
 from core.paths import AppPaths
 from core.photo.metadata import PhotoCaptureMetadata
 from core.photo.watcher import VRChatPhotoWatcher
-from core.preview.renderer import render_camera_overlays
+from core.preview.renderer import (
+    render_camera_overlays,
+    render_integral_dual_preview,
+)
 from core.preview.types import GuideLineType, OverlaySettings, ViewportSubRects
 from core.spout2.receiver import Spout2FrameReceiver
 from core.startup.service_state import ServiceState
@@ -49,12 +50,15 @@ from ui.docks.ai_timeline import AiTimelineDockMixin
 from ui.docks.camera import CameraDockMixin
 from ui.docks.preview import PreviewDockMixin
 from ui.docks.vrchat import VrchatDockMixin
+from ui.integral_calibration import IntegralCropDialog
+from ui.plugins import PluginWorkspace
 from ui.theme import (
     OBSThemePalette,
     ThemeMode,
     apply_obs_ttk_theme,
     resolve_obs_palette,
 )
+from ui.widgets import VerticalScrolledFrame
 
 
 class DesktopApplication(
@@ -104,13 +108,33 @@ class DesktopApplication(
         self._preview_stop = threading.Event()
         self._preview_thread: threading.Thread | None = None
         self._pending_spout_sender: str | None = None
+        self._initial_spout_sender = config.preview.spout_sender_name
+        self._preview_render_size = (860, 440)
+        self._overlay_snapshot = OverlaySettings()
+        self._ai_status_text = ""
         self._detected_senders: list[str] = []
         self._worker_running = True
         self._last_tick = time.perf_counter()
+        self._last_adapter_ui_sync = 0.0
+        self._integral_capture_enabled = bool(
+            config.preview.integral_capture_enabled
+        )
+        self._integral_pip_visible = bool(config.preview.integral_pip_visible)
+        self._integral_window_process = config.preview.integral_window_process
+        self._integral_crop = NormalizedCrop.from_values(
+            config.preview.integral_crop
+        )
+        self._pending_integral_crop: NormalizedCrop | None = None
+        self._pending_integral_restart = False
+        self._integral_window_source: object | None = None
+        self._integral_main_is_viewfinder = True
+        self._integral_viewfinder_live = False
+        self._integral_result_live = False
         self._displayed_seq = 0
         self._photo_image: ImageTk.PhotoImage | None = None
         self._pressed_keys: set[str] = set()
         self._dock_height_ready = False
+        self._workspace_tabs_ready = False
         self._timeline_width_ready = False
         self._rmb_active = False
         self._rmb_last = (0, 0)
@@ -142,12 +166,6 @@ class DesktopApplication(
         profile = CLIENT_CAMERA_TYPE_ALIASES.get(
             config.camera.profile, ClientCameraType.VRCLENS
         )
-        focus = FOCUS_MODE_ALIASES.get(
-            config.camera.default_focus_mode, FocusMode.POINT_AF
-        )
-        resolution = VL2_RESOLUTION_ALIASES.get(
-            config.camera.vl2_resolution, VL2Resolution.FHD_1080P
-        )
         self.camera = CameraController(
             sender_ip=config.osc.sender_ip,
             sender_port=config.osc.sender_port,
@@ -156,9 +174,8 @@ class DesktopApplication(
             camera_type=profile,
             calibration=self.calibration,
             hotkey_config=hotkeys,
+            adapter_settings=config.camera.adapters,
         )
-        self.camera.state.focus_mode = focus
-        self.camera.state.vl2_resolution = resolution
         self.world_tracker = VRChatLogWorldTracker(
             config.paths.vrchat_log_dir or None,
             poll_interval_sec=1.0,
@@ -306,6 +323,7 @@ class DesktopApplication(
         self.video_label.bind("<MouseWheel>", self._on_preview_wheel)
         self.video_label.bind("<Button-4>", self._on_preview_wheel)
         self.video_label.bind("<Button-5>", self._on_preview_wheel)
+        self.video_label.bind("<Configure>", self._on_preview_configure)
 
         self._build_timeline(timeline_panel)
         self._build_dock_area(dock_outer)
@@ -451,34 +469,119 @@ class DesktopApplication(
         return self._clamp_timeline_width(width, total_width)
 
     def _build_dock_area(self, parent: ttk.Frame) -> None:
-        canvas = tk.Canvas(parent, highlightthickness=0, height=278)
-        scroll = ttk.Scrollbar(parent, orient=tk.VERTICAL, command=canvas.yview)
-        self.dock_canvas = canvas
-        self.dock_inner = ttk.Frame(canvas)
-        self.dock_window_id = canvas.create_window(
-            (0, 0), window=self.dock_inner, anchor="nw"
+        notebook = ttk.Notebook(parent)
+        notebook.pack(fill=tk.BOTH, expand=True)
+        self.workspace_notebook = notebook
+        self._workspace_tab_ids = ("camera", "monitor", "plugins")
+        self._workspace_tab_keys = (
+            "workspace.camera",
+            "workspace.monitor",
+            "workspace.plugins",
         )
-        canvas.configure(yscrollcommand=scroll.set)
-        canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
-        scroll.pack(side=tk.RIGHT, fill=tk.Y)
-        self.dock_panels: list[ttk.Widget] = []
-        self._dock_mode: int | None = None
-        canvas.bind("<Configure>", self._on_dock_configure)
-        self.dock_inner.bind(
+
+        camera_page = ttk.Frame(notebook)
+        camera_page.columnconfigure(0, weight=1)
+        camera_page.rowconfigure(0, weight=1)
+        camera_scroll = VerticalScrolledFrame(camera_page)
+        camera_scroll.grid(row=0, column=0, sticky="nsew")
+        camera_scroll.body.columnconfigure(0, weight=1)
+        self.camera_dock_page = camera_scroll.body
+        self._build_camera_dock(camera_scroll.body)
+
+        monitor_page = ttk.Frame(notebook)
+        monitor_page.columnconfigure(0, weight=1)
+        monitor_page.rowconfigure(0, weight=1)
+        monitor_scroll = VerticalScrolledFrame(monitor_page)
+        monitor_scroll.grid(row=0, column=0, sticky="nsew")
+        monitor_scroll.body.columnconfigure(0, weight=1)
+        monitor_scroll.body.columnconfigure(1, weight=1)
+        self.monitor_dock_page = monitor_scroll.body
+        self._build_preview_dock(monitor_scroll.body)
+        self._build_vrchat_dock(monitor_scroll.body)
+        self._monitor_dock_mode: int | None = None
+        monitor_scroll.canvas.bind(
             "<Configure>",
-            lambda _event: canvas.configure(scrollregion=canvas.bbox("all")),
+            self._on_monitor_page_configure,
+            add="+",
         )
 
-        self._build_camera_dock()
-        self._build_preview_dock()
-        self._build_vrchat_dock()
-        self._relayout_docks(1200)
+        plugin_page = ttk.Frame(notebook)
+        plugin_page.columnconfigure(0, weight=1)
+        plugin_page.rowconfigure(0, weight=1)
+        self.plugin_workspace = PluginWorkspace(plugin_page, self)
+        self.plugin_workspace.grid(row=0, column=0, sticky="nsew")
 
-    def _append_dock(self, frame: ttk.Widget) -> None:
-        self.dock_panels.append(frame)
+        self.workspace_pages = {
+            "camera": camera_page,
+            "monitor": monitor_page,
+            "plugins": plugin_page,
+        }
+        for tab_id, key in zip(
+            self._workspace_tab_ids,
+            self._workspace_tab_keys,
+        ):
+            notebook.add(self.workspace_pages[tab_id], text=self.tr(key))
 
+        self._workspace_scrolls = (camera_scroll, monitor_scroll)
+        self.dock_canvas = camera_scroll.canvas
+        self.dock_inner = camera_scroll.body
+        saved_tab = self.config.plugins.active_workspace
+        tab_index = (
+            self._workspace_tab_ids.index(saved_tab)
+            if saved_tab in self._workspace_tab_ids
+            else 0
+        )
+        notebook.select(tab_index)
+        notebook.bind("<<NotebookTabChanged>>", self._on_workspace_tab_changed)
+        self._workspace_tabs_ready = True
+        self._layout_monitor_docks(1200)
 
+    def _on_workspace_tab_changed(self, _event: tk.Event | None = None) -> None:
+        try:
+            index = int(self.workspace_notebook.index("current"))
+        except (tk.TclError, ValueError):
+            return
+        if not 0 <= index < len(self._workspace_tab_ids):
+            return
+        tab_id = self._workspace_tab_ids[index]
+        self.config.plugins.active_workspace = tab_id
+        if self._workspace_tabs_ready:
+            self._schedule_save()
 
+    def _on_monitor_page_configure(self, event: tk.Event) -> None:
+        self._layout_monitor_docks(int(event.width))
+
+    def _layout_monitor_docks(self, width: int) -> None:
+        mode = 2 if width >= 820 else 1
+        if mode == self._monitor_dock_mode:
+            return
+        self._monitor_dock_mode = mode
+        children = list(self.monitor_dock_page.winfo_children())
+        for child in children:
+            child.pack_forget()
+            child.grid_forget()
+        for column in (0, 1):
+            self.monitor_dock_page.columnconfigure(
+                column,
+                weight=1 if column < mode else 0,
+            )
+        if not children:
+            return
+        children[0].grid(
+            row=0,
+            column=0,
+            sticky="nsew",
+            padx=(2, 4),
+            pady=2,
+        )
+        if len(children) > 1:
+            children[1].grid(
+                row=0 if mode == 2 else 1,
+                column=1 if mode == 2 else 0,
+                sticky="nsew",
+                padx=(4, 2) if mode == 2 else 2,
+                pady=2,
+            )
 
     def _model_choices(self) -> list[str]:
         return [self.tr("ai.builtin")] + [
@@ -493,39 +596,6 @@ class DesktopApplication(
     def _model_key(self, display: str) -> str:
         return AI_BUILTIN_MODEL_KEY if display == self.tr("ai.builtin") else display
 
-    def _on_dock_configure(self, event: tk.Event) -> None:
-        self.dock_canvas.itemconfigure(self.dock_window_id, width=event.width)
-        self._relayout_docks(event.width)
-
-    def _relayout_docks(self, width: int) -> None:
-        mode = 3 if width >= 1500 else (2 if width >= 760 else 1)
-        if mode == self._dock_mode:
-            return
-        self._dock_mode = mode
-        for panel in self.dock_panels:
-            panel.grid_forget()
-        for column in range(3):
-            self.dock_inner.columnconfigure(column, weight=0)
-        for row in range(3):
-            self.dock_inner.rowconfigure(row, weight=0)
-        if mode == 3:
-            for column, panel in enumerate(self.dock_panels[:3]):
-                panel.grid(row=0, column=column, sticky="nsew", padx=3, pady=2)
-                self.dock_inner.columnconfigure(column, weight=1, uniform="dock")
-            self.dock_inner.rowconfigure(0, weight=1)
-        elif mode == 2:
-            self.dock_panels[0].grid(row=0, column=0, sticky="nsew", padx=3, pady=2)
-            self.dock_panels[1].grid(row=0, column=1, sticky="nsew", padx=3, pady=2)
-            self.dock_panels[2].grid(
-                row=1, column=0, columnspan=2, sticky="nsew", padx=3, pady=2
-            )
-            self.dock_inner.columnconfigure(0, weight=1, uniform="dock2")
-            self.dock_inner.columnconfigure(1, weight=1, uniform="dock2")
-        else:
-            for row, panel in enumerate(self.dock_panels[:3]):
-                panel.grid(row=row, column=0, sticky="nsew", padx=3, pady=2)
-            self.dock_inner.columnconfigure(0, weight=1)
-
     def _format_pose(self) -> str:
         state = self.camera.snapshot()
         return self.tr(
@@ -537,6 +607,11 @@ class DesktopApplication(
             yaw=state.yaw_deg,
             roll=state.roll_deg,
         )
+
+    def _on_preview_configure(self, event: tk.Event) -> None:
+        width = max(200, int(event.width))
+        height = max(120, int(event.height))
+        self._preview_render_size = (width, height)
 
     def _start_deferred_services(self) -> None:
         if self.closing:
@@ -558,10 +633,12 @@ class DesktopApplication(
             self.camera.start_listener()
         except Exception as exc:
             self.preview_status_var.set(self.tr("errors.camera_listener", error=exc))
+        else:
+            self.plugin_workspace.on_listener_started()
 
     def _apply_config_notice(self) -> None:
         notice = self.config_store.last_notice
-        if notice == "config_migrated_v1":
+        if notice == "config_migrated":
             self.status_var.set(self.tr("config.migrated"))
         elif notice.startswith("config_invalid"):
             self.status_var.set(self.tr("config.invalid"))
@@ -570,15 +647,17 @@ class DesktopApplication(
 
     def _preview_worker_loop(self) -> None:
         receiver: Spout2FrameReceiver | None = None
+        window_source: object | None = None
         try:
             receiver = Spout2FrameReceiver(
-                sender_name=self.spout_sender_var.get(),
+                sender_name=self._initial_spout_sender,
                 width=640,
                 height=360,
             )
             self._spout_receiver = receiver
             self._service_queue.put(("spout_ready", None))
             sequence = 0
+            last_integral_status = 0.0
             while not self._preview_stop.is_set():
                 requested = self._pending_spout_sender
                 if requested is not None:
@@ -602,39 +681,156 @@ class DesktopApplication(
                     camera_pose=pose,
                     exposure_ev=exposure,
                 )
+                result_live = bool(receiver.is_receiving_live)
+                result_frame = raw if result_live else None
+                integral_mode = (
+                    self.camera.camera_type == ClientCameraType.INTEGRAL
+                    and self._integral_capture_enabled
+                )
+                if integral_mode:
+                    if window_source is None or self._pending_integral_restart:
+                        if window_source is not None:
+                            close_source = getattr(window_source, "close", None)
+                            if callable(close_source):
+                                close_source()
+                        from core.capture.window import VRChatWindowFrameSource
+
+                        window_source = VRChatWindowFrameSource(
+                            process_name=self._integral_window_process,
+                            crop=self._integral_crop,
+                            fps=30,
+                        )
+                        window_source.ensure_started()
+                        self._integral_window_source = window_source
+                        self._pending_integral_restart = False
+                    if self._pending_integral_crop is not None:
+                        window_source.set_crop(self._pending_integral_crop)
+                        self._pending_integral_crop = None
+                    viewfinder_capture: CapturedFrame | None = (
+                        window_source.latest_crop()
+                    )
+                    viewfinder_frame = (
+                        viewfinder_capture.rgb
+                        if viewfinder_capture is not None
+                        else None
+                    )
+                    self._integral_viewfinder_live = viewfinder_frame is not None
+                    self._integral_result_live = result_live
+                else:
+                    if window_source is not None:
+                        close_source = getattr(window_source, "close", None)
+                        if callable(close_source):
+                            close_source()
+                        window_source = None
+                        self._integral_window_source = None
+                    viewfinder_frame = None
+                    self._integral_viewfinder_live = False
+                    self._integral_result_live = False
+
                 world = self.world_tracker.current()
-                settings = self._overlay_settings()
+                settings = dataclasses.replace(self._overlay_snapshot)
                 spout_status = (
                     self.tr("preview.live", sender=receiver.connected_sender)
                     if receiver.is_receiving_live
                     else self.tr("preview.preview")
                 )
-                width = max(200, self.video_label.winfo_width())
-                height = max(120, self.video_label.winfo_height())
-                ai_status = ""
-                if self._ai_scan_thread and self._ai_scan_thread.is_alive():
-                    ai_status = self.status_var.get()
-                composed = render_camera_overlays(
-                    raw,
-                    settings,
-                    focal_mm=focal,
-                    aperture_f=aperture,
-                    exposure_ev=exposure,
-                    focus_mode_str=self.tr(state.focus_mode.translation_key),
-                    focus_point_xy=(state.focus_x, state.focus_y),
-                    focus_box_active=state.focus_box_active,
-                    world_name=world.world_name or self.tr("vrchat.unknown_world"),
-                    world_id=world.world_id,
-                    camera_pose=pose,
-                    spout_status=spout_status,
-                    target_width=width,
-                    target_height=height,
-                    palette=self.palette,
-                    ai_status_text=ai_status,
-                    language=self.translator.language,
-                    translate=self.tr,
-                    focus_mode=state.focus_mode,
-                )
+                width, height = self._preview_render_size
+                ai_status = self._ai_status_text
+                if integral_mode:
+                    viewfinder_status = (
+                        self.tr("preview.integral.status_live")
+                        if viewfinder_frame is not None
+                        else self.tr("preview.integral.status_offline")
+                    )
+                    result_status = (
+                        self.tr(
+                            "preview.integral.status_result_live",
+                            sender=receiver.connected_sender,
+                        )
+                        if result_live
+                        else self.tr("preview.integral.status_offline")
+                    )
+                    main_frame = (
+                        viewfinder_frame
+                        if self._integral_main_is_viewfinder
+                        else result_frame
+                    )
+                    secondary_frame = (
+                        result_frame
+                        if self._integral_main_is_viewfinder
+                        else viewfinder_frame
+                    )
+                    composed = render_integral_dual_preview(
+                        main_frame,
+                        secondary_frame,
+                        settings,
+                        main_is_viewfinder=self._integral_main_is_viewfinder,
+                        pip_visible=self._integral_pip_visible,
+                        viewfinder_status=viewfinder_status,
+                        result_status=result_status,
+                        focal_mm=focal,
+                        aperture_f=aperture,
+                        exposure_ev=exposure,
+                        focus_mode_str=self.tr(
+                            state.focus_mode.translation_key
+                        ),
+                        focus_point_xy=(state.focus_x, state.focus_y),
+                        focus_box_active=state.focus_box_active,
+                        world_name=world.world_name
+                        or self.tr("vrchat.unknown_world"),
+                        world_id=world.world_id,
+                        camera_pose=pose,
+                        target_width=width,
+                        target_height=height,
+                        palette=self.palette,
+                        ai_status_text=ai_status,
+                        language=self.translator.language,
+                        translate=self.tr,
+                        focus_mode=state.focus_mode,
+                    )
+                    now = time.perf_counter()
+                    if now - last_integral_status >= 0.5:
+                        last_integral_status = now
+                        current_window = window_source.window
+                        self._service_queue.put(
+                            (
+                                "integral_status",
+                                {
+                                    "viewfinder_live": viewfinder_frame
+                                    is not None,
+                                    "result_live": result_live,
+                                    "window": current_window.display_name
+                                    if current_window is not None
+                                    else "",
+                                    "error": window_source.last_error,
+                                },
+                            )
+                        )
+                else:
+                    composed = render_camera_overlays(
+                        raw,
+                        settings,
+                        focal_mm=focal,
+                        aperture_f=aperture,
+                        exposure_ev=exposure,
+                        focus_mode_str=self.tr(
+                            state.focus_mode.translation_key
+                        ),
+                        focus_point_xy=(state.focus_x, state.focus_y),
+                        focus_box_active=state.focus_box_active,
+                        world_name=world.world_name
+                        or self.tr("vrchat.unknown_world"),
+                        world_id=world.world_id,
+                        camera_pose=pose,
+                        spout_status=spout_status,
+                        target_width=width,
+                        target_height=height,
+                        palette=self.palette,
+                        ai_status_text=ai_status,
+                        language=self.translator.language,
+                        translate=self.tr,
+                        focus_mode=state.focus_mode,
+                    )
                 rects = dataclasses.replace(self._viewport_rects)
                 # Renderer writes the shared viewport object; snapshot it before
                 # handing the frame to the Tk thread.
@@ -643,6 +839,14 @@ class DesktopApplication(
                 rects.rect_0 = LAST_VIEWPORT_RECTS.rect_0
                 rects.rect_90 = LAST_VIEWPORT_RECTS.rect_90
                 rects.dual_mode = LAST_VIEWPORT_RECTS.dual_mode
+                rects.main_rect = LAST_VIEWPORT_RECTS.main_rect
+                rects.pip_rect = LAST_VIEWPORT_RECTS.pip_rect
+                rects.integral_mode = LAST_VIEWPORT_RECTS.integral_mode
+                rects.main_is_viewfinder = (
+                    LAST_VIEWPORT_RECTS.main_is_viewfinder
+                )
+                rects.pip_visible = LAST_VIEWPORT_RECTS.pip_visible
+                rects.main_valid = LAST_VIEWPORT_RECTS.main_valid
                 sequence += 1
                 item = (sequence, Image.fromarray(composed), rects)
                 try:
@@ -657,11 +861,16 @@ class DesktopApplication(
         except Exception as exc:
             self._service_queue.put(("spout_error", str(exc)))
         finally:
+            if window_source is not None:
+                close_source = getattr(window_source, "close", None)
+                if callable(close_source):
+                    close_source()
+            self._integral_window_source = None
             if receiver:
                 receiver.close()
             self._spout_receiver = None
 
-    def _overlay_settings(self) -> OverlaySettings:
+    def _read_overlay_settings(self) -> OverlaySettings:
         guide_display = self.guide_var.get()
         guide = next(
             (
@@ -698,6 +907,23 @@ class DesktopApplication(
         def handle(result: TaskResult) -> None:
             if result.name == "ai_model":
                 self._finish_model_load(result)
+            elif result.name == "integral_calibration":
+                if result.error is not None or result.value is None:
+                    self.status_var.set(
+                        self.tr(
+                            "preview.integral.calibration_unavailable",
+                            error=result.error or "",
+                        )
+                    )
+                    return
+                image = Image.fromarray(result.value)
+                IntegralCropDialog(
+                    self.root,
+                    image,
+                    self._integral_crop,
+                    self.translator,
+                    self._apply_integral_crop,
+                )
 
         self.tasks.drain(handle)
 
@@ -717,14 +943,74 @@ class DesktopApplication(
                 self.status_var.set(self.tr("app.ready"))
             elif event == "spout_error":
                 self.preview_status_var.set(self.tr("errors.spout", error=value))
+            elif event == "integral_status":
+                payload = value if isinstance(value, dict) else {}
+                self._integral_viewfinder_live = bool(
+                    payload.get("viewfinder_live")
+                )
+                self._integral_result_live = bool(
+                    payload.get("result_live")
+                )
+                window_name = str(payload.get("window") or "")
+                if self._integral_viewfinder_live:
+                    self.integral_viewfinder_status_var.set(
+                        self.tr(
+                            "preview.integral.viewfinder_live_window",
+                            window=window_name or self._integral_window_process,
+                        )
+                    )
+                else:
+                    error = str(payload.get("error") or "")
+                    self.integral_viewfinder_status_var.set(
+                        self.tr(
+                            "preview.integral.capture_error",
+                            error=error,
+                        )
+                        if error
+                        else self.tr("preview.integral.viewfinder_offline")
+                    )
+                if self._integral_result_live:
+                    self.integral_result_status_var.set(
+                        self.tr(
+                            "preview.integral.result_live",
+                            sender=self.spout_sender_var.get()
+                            or "VRCSender1",
+                        )
+                    )
+                else:
+                    self.integral_result_status_var.set(
+                        self.tr("preview.integral.result_offline")
+                    )
+                self.preview_status_var.set(
+                    self.tr(
+                        "preview.integral.overall_status",
+                        viewfinder=self.tr(
+                            "preview.integral.status_live"
+                        )
+                        if self._integral_viewfinder_live
+                        else self.tr(
+                            "preview.integral.status_offline"
+                        ),
+                        result=self.tr(
+                            "preview.integral.status_live"
+                        )
+                        if self._integral_result_live
+                        else self.tr(
+                            "preview.integral.status_offline"
+                        ),
+                    )
+                )
             elif event == "photo_tagged":
                 self.status_var.set(self.tr("metadata.write_success", name=value))
+            elif event in ("plugin_osc", "plugin_avatar_change"):
+                self.plugin_workspace.drain_event(event, value)
             elif event == "ai_progress":
                 self.ai_timeline_meta_var.set(
                     self.tr("ai.scan_progress", **value)
                 )
             elif event == "ai_status":
-                self.status_var.set(str(value))
+                self._ai_status_text = str(value)
+                self.status_var.set(self._ai_status_text)
             elif event == "ai_record":
                 self._append_timeline_record(value)
             elif event == "ai_done":
@@ -748,14 +1034,12 @@ class DesktopApplication(
     def _refresh_runtime_labels(self) -> None:
         self.focal_value_var.set(f"{self.camera.current_focal_length_mm:.1f} mm")
         self.aperture_value_var.set(f"f/{self.camera.current_aperture_f:.2f}")
-        self.exposure_value_var.set(f"{self.camera.current_exposure_ev:+.2f} EV")
         self.sensitivity_value_var.set(f"{self.camera.current_sensitivity:.2f}x")
         self.pose_var.set(self._format_pose())
-        state = self.camera.snapshot()
-        if state.focus_mode == FocusMode.MANUAL_FOCUS:
-            self.focus_value_var.set(f"{state.focus_radial * 100:.0f}%")
-        else:
-            self.focus_value_var.set(self.tr("camera.af_auto"))
+        now = time.perf_counter()
+        if now - self._last_adapter_ui_sync >= 0.1:
+            self._last_adapter_ui_sync = now
+            self.adapter_settings_builder.sync_from_controller()
         world = self.world_tracker.current()
         if self.world_ready_ms is None and world.world_id:
             self.world_ready_ms = (time.perf_counter() - self.started_at) * 1000.0
@@ -798,11 +1082,25 @@ class DesktopApplication(
 
     def _on_left_click_focus(self, event: tk.Event) -> None:
         self.video_label.focus_set()
+        if self._viewport_rects.integral_mode:
+            if self._viewport_rects.pip_contains(event.x, event.y):
+                self._swap_integral_main_source()
+                return
+            if not self._viewport_rects.main_is_viewfinder:
+                self.status_var.set(
+                    self.tr("preview.integral.focus_requires_viewfinder")
+                )
+                return
+            uv = self._viewport_rects.map_main_click_to_uv(
+                event.x,
+                event.y,
+            )
+        else:
+            uv = self._viewport_rects.map_click_to_uv(event.x, event.y)
         state = self.camera.snapshot()
         if state.focus_mode not in (FocusMode.POINT_AF, FocusMode.MANUAL_FOCUS):
             self.status_var.set(self.tr("camera.point_disabled"))
             return
-        uv = self._viewport_rects.map_click_to_uv(event.x, event.y)
         if uv is None:
             return
         result = self.camera.set_focus_point_uv(uv[0], uv[1], send_now=True)
@@ -913,42 +1211,6 @@ class DesktopApplication(
         self.camera.set_aperture_slider_pos(float(value), send_now=True)
         self._schedule_save()
 
-    def _on_exposure_slider(self, value: str) -> None:
-        self.camera.apply_settings(
-            CameraSettings(exposure_radial=clamp01(float(value))),
-            send_now=True,
-        )
-        self._schedule_save()
-
-    def _on_focus_slider(self, value: str) -> None:
-        if self.camera.state.focus_mode == FocusMode.MANUAL_FOCUS:
-            self.camera.set_focus_radial(float(value), True)
-            self._schedule_save()
-
-    def _on_focus_mode_change(self, _event: tk.Event | None = None) -> None:
-        selected = self.focus_mode_var.get()
-        mode = next(
-            (
-                value
-                for value in FocusMode
-                if self.tr(value.translation_key) == selected
-            ),
-            FocusMode.POINT_AF,
-        )
-        self.camera.set_focus_mode(mode, send_now=True)
-        self.config.camera.default_focus_mode = mode.value
-        self._refresh_focus_widgets()
-        self._schedule_save()
-
-    def _refresh_focus_widgets(self) -> None:
-        manual = self.camera.state.focus_mode == FocusMode.MANUAL_FOCUS
-        self.focus_scale.configure(state="normal" if manual else "disabled")
-        self.focus_value_var.set(
-            f"{self.camera.state.focus_radial * 100:.0f}%"
-            if manual
-            else self.tr("camera.af_auto")
-        )
-
     def _on_sensitivity_slider(self, value: str) -> None:
         self.camera.set_sensitivity(float(value))
         self._schedule_save()
@@ -964,20 +1226,92 @@ class DesktopApplication(
             (value for value in ClientCameraType if value.display_name == display),
             ClientCameraType.VRCLENS,
         )
-        self.camera.set_camera_type(profile, send_now=True)
+        try:
+            self.camera.set_camera_type(profile, send_now=True)
+        except Exception as exc:
+            self.camera_profile_var.set(self.camera.camera_type.display_name)
+            self.status_var.set(
+                self.tr(
+                    "status.service_error",
+                    service=profile.display_name,
+                    error=exc,
+                )
+            )
+            return
         self.config.camera.profile = profile.value
+        self.adapter_settings_builder.refresh()
+        self._refresh_integral_controls()
+        self._refresh_integral_status_texts()
+        self.zoom_var.set(self.camera.state.zoom_radial)
+        self.aperture_var.set(self.camera.current_aperture_slider_pos)
         self.status_var.set(self.tr("camera.profile_switched", profile=display))
         self._schedule_save()
 
-    def _on_vl2_resolution_change(self, _event: tk.Event | None = None) -> None:
-        display = self.vl2_resolution_var.get()
-        resolution = next(
-            (value for value in VL2Resolution if value.display_name == display),
-            VL2Resolution.FHD_1080P,
+    def _on_integral_capture_change(self) -> None:
+        self._integral_capture_enabled = bool(
+            self.integral_capture_var.get()
         )
-        self.camera.set_vl2_resolution(resolution, True)
-        self.config.camera.vl2_resolution = resolution.value
+        self.config.preview.integral_capture_enabled = (
+            self._integral_capture_enabled
+        )
+        self._pending_integral_restart = True
         self._schedule_save()
+
+    def _on_integral_pip_change(self) -> None:
+        self._integral_pip_visible = bool(self.integral_pip_var.get())
+        self.config.preview.integral_pip_visible = self._integral_pip_visible
+        self._schedule_save()
+
+    def _swap_integral_main_source(self) -> None:
+        if self.camera.camera_type != ClientCameraType.INTEGRAL:
+            return
+        self._integral_main_is_viewfinder = (
+            not self._integral_main_is_viewfinder
+        )
+        self.status_var.set(
+            self.tr("preview.integral.swapped")
+        )
+
+    def _open_integral_calibration(self) -> None:
+        source = self._integral_window_source
+        if source is None or not hasattr(source, "latest_full"):
+            self.status_var.set(
+                self.tr("preview.integral.capture_not_ready")
+            )
+            return
+        self.tasks.submit(
+            "integral_calibration",
+            lambda: source.latest_full(timeout=1.5),
+        )
+        self.status_var.set(
+            self.tr("preview.integral.calibration_loading")
+        )
+
+    def _apply_integral_crop(self, crop: NormalizedCrop) -> None:
+        self._integral_crop = crop
+        self._pending_integral_crop = crop
+        self.config.preview.integral_crop = crop.as_tuple()
+        self.status_var.set(
+            self.tr("preview.integral.calibration_saved")
+        )
+        self._schedule_save()
+
+    def _refresh_integral_status_texts(self) -> None:
+        if not hasattr(self, "integral_viewfinder_status_var"):
+            return
+        self.integral_viewfinder_status_var.set(
+            self.tr("preview.integral.viewfinder_live")
+            if self._integral_viewfinder_live
+            else self.tr("preview.integral.viewfinder_offline")
+        )
+        self.integral_result_status_var.set(
+            self.tr(
+                "preview.integral.result_live",
+                sender=self.spout_sender_var.get() or "VRCSender1",
+            )
+            if self._integral_result_live
+            else self.tr("preview.integral.result_offline")
+        )
 
     def _refresh_spout(self) -> None:
         self._pending_spout_sender = self.spout_sender_var.get().strip()
@@ -1074,6 +1408,10 @@ class DesktopApplication(
             )
         except Exception:
             pass
+        for scroll in getattr(self, "_workspace_scrolls", ()):
+            scroll.apply_palette(self.palette)
+        if hasattr(self, "plugin_workspace"):
+            self.plugin_workspace.apply_theme(self.palette)
         try:
             apply_win32_titlebar_dark_mode(
                 self.root.winfo_id(), self.palette.is_dark
@@ -1100,7 +1438,7 @@ class DesktopApplication(
             label.pack(padx=18, pady=(18, 8))
         ttk.Label(
             dialog,
-            text=self.tr("app.version", version="2.0.0"),
+            text=self.tr("app.version", version="2.2.0"),
             anchor="center",
         ).pack(padx=18, pady=(0, 18))
 
@@ -1122,12 +1460,14 @@ class DesktopApplication(
         self.theme_combo.configure(
             values=[self.tr(f"theme.{value}") for value in ("auto", "dark", "light")]
         )
-        self.focus_mode_var.set(
-            self.tr(self.camera.state.focus_mode.translation_key)
-        )
-        self.focus_mode_combo.configure(
-            values=[self.tr(value.translation_key) for value in FocusMode]
-        )
+        self.adapter_settings_builder.refresh()
+        if hasattr(self, "workspace_notebook"):
+            for index, key in enumerate(self._workspace_tab_keys):
+                self.workspace_notebook.tab(index, text=self.tr(key))
+        if hasattr(self, "plugin_workspace"):
+            self.plugin_workspace.refresh_texts()
+        self._refresh_integral_controls()
+        self._refresh_integral_status_texts()
         self.guide_combo.configure(
             values=[self.tr(value.translation_key) for value in GuideLineType]
         )
@@ -1278,7 +1618,24 @@ class DesktopApplication(
         if not self.config.ai.enabled:
             return
         receiver = self._spout_receiver
-        if receiver is None:
+        frame_provider: Callable[[], Any] | None = None
+        if (
+            self.camera.camera_type == ClientCameraType.INTEGRAL
+            and self._integral_capture_enabled
+        ):
+            source = self._integral_window_source
+            if source is None or not hasattr(source, "latest_crop"):
+                self.status_var.set(
+                    self.tr("status.service_loading", service="Integral capture")
+                )
+                return
+
+            def provide_viewfinder() -> Any:
+                captured = source.latest_crop()
+                return None if captured is None else captured.rgb
+
+            frame_provider = provide_viewfinder
+        if receiver is None and frame_provider is None:
             self.status_var.set(self.tr("status.service_loading", service="Spout2"))
             return
         duration = max(1, min(60, int(self.ai_duration_var.get())))
@@ -1289,7 +1646,8 @@ class DesktopApplication(
         self._draw_timeline()
         framer = AIAutoFramingController(
             osc_controller=self.camera,
-            spout_receiver=receiver,
+            spout_receiver=receiver if frame_provider is None else None,
+            frame_provider=frame_provider,
             aesthetic_engine=self.aesthetic_engine,
             duration_sec=float(duration),
             orbit_radius_m=self.config.ai.orbit_radius_m,
@@ -1358,6 +1716,7 @@ class DesktopApplication(
         framer: AIAutoFramingController,
         error: BaseException | None = None,
     ) -> None:
+        self._ai_status_text = ""
         self.ai_button.configure(state="normal")
         self._refresh_ai_button_text()
         self.zoom_var.set(self.camera.state.zoom_radial)
@@ -1464,8 +1823,7 @@ class DesktopApplication(
         self.config.camera.lens.min_aperture_f = self.calibration.min_aperture_f
         self.config.camera.lens.max_aperture_f = self.calibration.max_aperture_f
         self.config.camera.profile = self.camera.camera_type.value
-        self.config.camera.default_focus_mode = self.camera.state.focus_mode.value
-        self.config.camera.vl2_resolution = self.camera.state.vl2_resolution.value
+        self.config.camera.adapters = self.camera.export_adapter_settings()
         self.config.preview.spout_sender_name = self.spout_sender_var.get().strip()
         self.config.preview.dual_view = bool(self.dual_view_var.get())
         self.config.preview.show_histogram = bool(self.histogram_var.get())
@@ -1481,6 +1839,24 @@ class DesktopApplication(
         self.config.preview.show_crosshair = bool(self.crosshair_var.get())
         self.config.preview.show_safe_area = bool(self.safe_area_var.get())
         self.config.preview.show_hud_info = bool(self.osd_var.get())
+        if hasattr(self, "integral_capture_var"):
+            self._integral_capture_enabled = bool(
+                self.integral_capture_var.get()
+            )
+            self._integral_pip_visible = bool(self.integral_pip_var.get())
+            self._integral_window_process = (
+                self.integral_process_var.get().strip() or "VRChat.exe"
+            )
+        self.config.preview.integral_capture_enabled = (
+            self._integral_capture_enabled
+        )
+        self.config.preview.integral_window_process = (
+            self._integral_window_process
+        )
+        self.config.preview.integral_crop = self._integral_crop.as_tuple()
+        self.config.preview.integral_pip_visible = (
+            self._integral_pip_visible
+        )
         self.config.input.sensitivity = self.camera.current_sensitivity
         self.config.input.move_speed_mps = self.camera.hotkey_config.move_speed_mps
         self.config.input.sprint_multiplier = self.camera.hotkey_config.sprint_multiplier
@@ -1527,6 +1903,8 @@ class DesktopApplication(
         self.tasks.cancel_all(0.5)
         self.world_tracker.stop()
         self.photo_watcher.stop()
+        if hasattr(self, "plugin_workspace"):
+            self.plugin_workspace.shutdown()
         self.camera.stop()
         if self._preview_thread and self._preview_thread.is_alive():
             self._preview_thread.join(timeout=0.8)

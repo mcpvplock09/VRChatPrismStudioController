@@ -8,7 +8,7 @@ import shutil
 import threading
 from typing import Any
 
-from core.config.migrations import migrate_v1
+from core.config.migrations import migrate_v1, migrate_v2, migrate_v3
 from core.config.schema import AppConfigV2, CONFIG_SCHEMA_VERSION
 from core.paths import AppPaths
 
@@ -66,9 +66,14 @@ class ConfigStore:
                 return self.data
 
             if version_number < CONFIG_SCHEMA_VERSION:
-                self.last_notice = "config_migrated_v1"
-                self._backup_v1()
-                raw = migrate_v1(raw)
+                self.last_notice = "config_migrated"
+                self._backup_schema(version_number)
+                if version_number < 2:
+                    raw = migrate_v1(raw)
+                if version_number < 3:
+                    raw = migrate_v2(raw)
+                if version_number < 4:
+                    raw = migrate_v3(raw)
                 self.data = AppConfigV2.from_dict(raw)
                 self.save(self.data)
             elif version_number > CONFIG_SCHEMA_VERSION:
@@ -98,10 +103,10 @@ class ConfigStore:
                 except OSError:
                     pass
 
-    def _backup_v1(self) -> None:
+    def _backup_schema(self, version_number: int) -> None:
         if not self.path.exists():
             return
-        destination = self.path.with_suffix(".v1.bak.json")
+        destination = self.path.with_suffix(f".v{version_number}.bak.json")
         try:
             raw = json.loads(self.path.read_text(encoding="utf-8"))
             if not isinstance(raw, dict):

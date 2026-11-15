@@ -13,7 +13,7 @@ from core.i18n import Translator
 from core.paths import AppPaths
 
 
-APP_VERSION = "2.0.0"
+APP_VERSION = "2.2.0"
 
 
 def _protect_stdout() -> None:
@@ -42,7 +42,15 @@ def headless_self_test() -> int:
     from ai.auto_framing import AIAutoFramingController
     from core.camera.controller import CameraController
     from core.camera.osc_codec import decode_osc_packet, encode_osc_message
+    from core.camera.registry import (
+        clear_adapter_cache,
+        get_camera_adapter,
+    )
     from core.camera.types import ClientCameraType
+    from core.capture.types import NormalizedCrop
+    from core.capture.window import HAS_WINDOWS_CAPTURE
+    from core.plugins.registry import PluginRegistry
+    from plugins.decovision.manifest import PARAMETERS
 
     started = time.perf_counter()
     errors = Translator.validate_catalogues(AppPaths.discover().lang_dir)
@@ -53,9 +61,31 @@ def headless_self_test() -> int:
     decoded = decode_osc_packet(packet)
     if not decoded or decoded[0][0] != "/test/value":
         errors.append("OSC round-trip failed")
+    clear_adapter_cache()
+    vl2_schema = get_camera_adapter(
+        ClientCameraType.VIRTUALLENS2
+    ).settings_schema()
+    integral_schema = get_camera_adapter(
+        ClientCameraType.INTEGRAL
+    ).settings_schema()
+    vl2_fields = {field.key for field in vl2_schema.fields}
+    integral_fields = {field.key for field in integral_schema.fields}
+    if "resolution" not in vl2_fields or "resolution" in integral_fields:
+        errors.append("adapter settings schema failed")
+    crop = NormalizedCrop.from_values((0.6, 0.1, 0.9, 0.4))
+    if crop.pixel_rect(1920, 1080)[2] <= crop.pixel_rect(1920, 1080)[0]:
+        errors.append("normalized crop failed")
+    if not HAS_WINDOWS_CAPTURE:
+        errors.append("Windows Graphics Capture dependency missing")
+    registry = PluginRegistry.discover()
+    if [item.plugin_id for item in registry.manifests] != ["decovision"]:
+        errors.append("built-in plugin discovery failed")
+    if len(PARAMETERS) != 65:
+        errors.append("DecoVision parameter manifest failed")
     engine = AestheticPredictorEngine()
     if engine.loaded_model_path is not None:
         errors.append("AI model loaded eagerly")
+    clear_adapter_cache()
     del AIAutoFramingController, CameraController, ClientCameraType
     elapsed = (time.perf_counter() - started) * 1000.0
     if errors:
@@ -64,7 +94,7 @@ def headless_self_test() -> int:
         return 1
     print(
         f"[SelfTest] version={APP_VERSION} "
-        f"languages=4 osc=ok camera=ok lazy_ai=ok "
+        f"languages=4 osc=ok camera=ok capture=ok plugins=ok lazy_ai=ok "
         f"elapsed_ms={elapsed:.1f}"
     )
     return 0
@@ -86,6 +116,10 @@ def config_migration_test() -> int:
         if "must-not-survive" in text or "world_name_cache" in text:
             return 1
         if data.camera.profile != "virtual_lens2":
+            return 1
+        if "virtual_lens2" not in data.camera.adapters:
+            return 1
+        if '"schema_version": 4' not in text:
             return 1
     print("[SelfTest] config migration ok")
     del paths

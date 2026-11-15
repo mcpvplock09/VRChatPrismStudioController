@@ -34,6 +34,10 @@ class AppPaths:
         return self.app_root / "model"
 
     @property
+    def plugin_data_dir(self) -> Path:
+        return self.app_root / "plugin-data"
+
+    @property
     def lang_dir(self) -> Path:
         return self.resource_root / "lang"
 
@@ -57,7 +61,7 @@ class AppPaths:
         return self.resource_root / "build" / "logo-transparent.png"
 
     def ensure_user_dirs(self) -> None:
-        for path in (self.app_root, self.model_dir):
+        for path in (self.app_root, self.model_dir, self.plugin_data_dir):
             path.mkdir(parents=True, exist_ok=True)
 
 

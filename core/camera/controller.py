@@ -1,21 +1,27 @@
 from __future__ import annotations
 
 import dataclasses
+import copy
 import socket
 import threading
 import time
-from typing import Any, Callable, Dict, List, Optional, Set, Tuple
+from typing import Any, Callable, Dict, List, Mapping, Optional, Set, Tuple
 
+from core.camera.adapters.base import (
+    CameraAdapter,
+    CameraSettingSpec,
+    CameraSettingsSchema,
+    PoseVectors,
+)
 from core.camera.calibration import LensCalibrationConfig
 from core.camera.osc_codec import decode_osc_packet, encode_osc_message
-from core.camera.profiles import CAMERA_PROFILES
+from core.camera.registry import get_camera_adapter
 from core.camera.types import (
     CameraSettings,
     ClientCameraType,
     FocusMode,
     HotkeyControlConfig,
     PrismCameraState,
-    VL2Resolution,
 )
 from core.math_utils import (
     clamp,
@@ -28,43 +34,6 @@ from core.math_utils import (
 
 class VRCPrismOSCController:
     """VRCPrismStudio 雙向 OSC 核心控制器。"""
-
-    ZOOM_ADDRESS_MAP: Dict[ClientCameraType, str] = {
-        key: value.zoom_address for key, value in CAMERA_PROFILES.items()
-    }
-
-    APERTURE_ADDRESS_MAP: Dict[ClientCameraType, str] = {
-        key: value.aperture_address for key, value in CAMERA_PROFILES.items()
-    }
-
-    FOCUS_ADDRESS_MAP: Dict[ClientCameraType, str] = {
-        key: value.focus_address for key, value in CAMERA_PROFILES.items()
-    }
-
-    EXPOSURE_ADDRESS_MAP: Dict[ClientCameraType, str] = {
-        key: value.exposure_address for key, value in CAMERA_PROFILES.items()
-    }
-
-    VL2_AF_MODE_VALUES: Dict[FocusMode, float] = {
-        FocusMode.POINT_AF: 0.0,
-        FocusMode.FACE_DETECTION: 1.0,
-        FocusMode.SELFIE_AF: 2.0,
-        FocusMode.MANUAL_FOCUS: 0.0,
-    }
-
-    VL2_RESOLUTION_VALUES: Dict[VL2Resolution, int] = {
-        VL2Resolution.FHD_1080P: 0,
-        VL2Resolution.QHD_1440P: 1,
-        VL2Resolution.UHD_4K_2160P: 2,
-        VL2Resolution.UHD_8K_4320P: 3,
-    }
-
-    VL2_INDEX_TO_RESOLUTION: Dict[int, VL2Resolution] = {
-        0: VL2Resolution.FHD_1080P,
-        1: VL2Resolution.QHD_1440P,
-        2: VL2Resolution.UHD_4K_2160P,
-        3: VL2Resolution.UHD_8K_4320P,
-    }
 
     BONE_SUFFIXES = ("root", "head", "chest", "hips", "lhand", "rhand", "lfoot", "rfoot")
     POSE_VECTOR_ADDRESSES = frozenset(
@@ -90,6 +59,7 @@ class VRCPrismOSCController:
         camera_type: ClientCameraType = ClientCameraType.VRCLENS,
         calibration: Optional[LensCalibrationConfig] = None,
         hotkey_config: Optional[HotkeyControlConfig] = None,
+        adapter_settings: Optional[Mapping[str, Mapping[str, Any]]] = None,
         on_state_updated: Optional[Callable[[PrismCameraState], None]] = None,
     ) -> None:
         self.sender_ip = sender_ip
@@ -108,15 +78,101 @@ class VRCPrismOSCController:
         self._running = False
         self._lock = threading.Lock()
         self._last_sent_values: Dict[str, Any] = {}
+        self._parameter_listeners: list[
+            Callable[[str, List[Any]], bool]
+        ] = []
         self._pose_sync_pending = False
         self._pose_sync_timer: Optional[threading.Timer] = None
         self._pose_feedback_ignore_until = 0.0
         self._recv_forward_vec = [0.0, 0.0, 50.0]
         self._recv_up_vec = [0.0, 1.0, 0.0]
+        self._adapter_settings: Dict[str, Dict[str, Any]] = {
+            str(key): copy.deepcopy(dict(value))
+            for key, value in (adapter_settings or {}).items()
+            if isinstance(value, Mapping)
+        }
+        with self._lock:
+            normalized = self.camera_adapter.apply_settings(
+                self._adapter_settings.get(camera_type.value, {}),
+                self.state,
+                self.calibration,
+            )
+            self._adapter_settings[camera_type.value] = normalized
+
+    @property
+    def camera_type(self) -> ClientCameraType:
+        return self._camera_type
+
+    @camera_type.setter
+    def camera_type(self, camera_type: ClientCameraType) -> None:
+        self._camera_type = camera_type
+
+    @property
+    def camera_adapter(self) -> CameraAdapter:
+        return get_camera_adapter(self.camera_type)
 
     def snapshot(self) -> PrismCameraState:
         with self._lock:
-            return dataclasses.replace(self.state)
+            snapshot = dataclasses.replace(self.state)
+            snapshot.adapter_values = copy.deepcopy(self.state.adapter_values)
+            return snapshot
+
+    def current_adapter_schema(self) -> CameraSettingsSchema:
+        return self.camera_adapter.settings_schema()
+
+    def get_adapter_setting(self, key: str) -> Any:
+        with self._lock:
+            return self.camera_adapter.read_setting(
+                key,
+                self.state,
+                self.calibration,
+            )
+
+    def set_adapter_setting(
+        self,
+        key: str,
+        value: Any,
+        *,
+        send_now: bool = True,
+    ) -> bool:
+        with self._lock:
+            changed = self.camera_adapter.write_setting(
+                key,
+                value,
+                self.state,
+                self.calibration,
+            )
+        if changed and send_now:
+            self.send_camera_properties(immediate=True)
+        return changed
+
+    def format_adapter_setting(self, key: str, value: Any) -> str:
+        return self.camera_adapter.format_setting(
+            key,
+            value,
+            self.calibration,
+        )
+
+    def adapter_setting_is_visible(
+        self,
+        field: CameraSettingSpec,
+    ) -> bool:
+        with self._lock:
+            return self.camera_adapter.setting_is_visible(
+                field,
+                self.state,
+                self.calibration,
+            )
+
+    def export_adapter_settings(self) -> Dict[str, Dict[str, Any]]:
+        with self._lock:
+            self._adapter_settings[
+                self.camera_type.value
+            ] = self.camera_adapter.capture_settings(
+                self.state,
+                self.calibration,
+            )
+            return copy.deepcopy(self._adapter_settings)
 
     def apply_settings(
         self,
@@ -153,9 +209,8 @@ class VRCPrismOSCController:
                 self.state.focus_box_active = bool(settings.focus_box_active)
             if settings.focus_mode is not None:
                 self.state.focus_mode = settings.focus_mode
-            if settings.vl2_resolution is not None:
-                self.state.vl2_resolution = settings.vl2_resolution
             snapshot = dataclasses.replace(self.state)
+            snapshot.adapter_values = copy.deepcopy(self.state.adapter_values)
         if send_now:
             self.send_all(immediate=True)
         return snapshot
@@ -166,7 +221,31 @@ class VRCPrismOSCController:
         *,
         send_now: bool = True,
     ) -> None:
-        self.camera_type = camera_type
+        with self._lock:
+            if camera_type == self.camera_type:
+                return
+            self._adapter_settings[
+                self.camera_type.value
+            ] = self.camera_adapter.capture_settings(
+                self.state,
+                self.calibration,
+            )
+            previous_state = dataclasses.replace(self.state)
+            previous_state.adapter_values = copy.deepcopy(
+                self.state.adapter_values
+            )
+            try:
+                target_adapter = get_camera_adapter(camera_type)
+                normalized = target_adapter.apply_settings(
+                    self._adapter_settings.get(camera_type.value, {}),
+                    self.state,
+                    self.calibration,
+                )
+            except Exception:
+                self.state = previous_state
+                raise
+            self._adapter_settings[camera_type.value] = normalized
+            self.camera_type = camera_type
         if send_now:
             self.send_all(immediate=True)
 
@@ -232,26 +311,21 @@ class VRCPrismOSCController:
 
     def set_focus_mode(self, mode: FocusMode | str, send_now: bool = True) -> FocusMode:
         resolved = FocusMode(mode) if not isinstance(mode, FocusMode) else mode
+        self.set_adapter_setting(
+            "focus_mode",
+            resolved.value,
+            send_now=send_now,
+        )
         with self._lock:
-            self.state.focus_mode = resolved
-            if resolved in (FocusMode.FACE_DETECTION, FocusMode.SELFIE_AF):
-                self.state.focus_box_active = False
-        if send_now:
-            self.send_camera_properties(immediate=True)
-        return resolved
+            return self.state.focus_mode
 
-    def set_vl2_resolution(self, resolution: VL2Resolution | str | int, send_now: bool = True) -> VL2Resolution:
-        if isinstance(resolution, VL2Resolution):
-            resolved = resolution
-        elif isinstance(resolution, int):
-            resolved = self.VL2_INDEX_TO_RESOLUTION.get(int(resolution), VL2Resolution.FHD_1080P)
-        else:
-            resolved = VL2Resolution(resolution)
-        with self._lock:
-            self.state.vl2_resolution = resolved
-        if send_now:
-            self.send_camera_properties(immediate=True)
-        return resolved
+    def set_vl2_resolution(self, resolution: Any, send_now: bool = True) -> Any:
+        self.set_adapter_setting(
+            "resolution",
+            resolution,
+            send_now=send_now,
+        )
+        return self.get_adapter_setting("resolution")
 
     def set_focus_radial(self, focus_radial: float, send_now: bool = True) -> float:
         with self._lock:
@@ -457,16 +531,19 @@ class VRCPrismOSCController:
 
     def build_camera_point_messages(self) -> List[Tuple[str, Tuple[Any, ...]]]:
         with self._lock:
-            px, py, pz = self.state.pos_x, self.state.pos_y, self.state.pos_z
-            pitch, yaw, roll = self.state.pitch_deg, self.state.yaw_deg, self.state.roll_deg
-            dist = self.state.point_forward_distance
-            cam_type = self.camera_type
+            state = dataclasses.replace(self.state)
+        adapter = self.camera_adapter
 
-        fwd, up = euler_unity_to_vectors(pitch, yaw, roll, forward_distance=dist)
+        fwd, up = euler_unity_to_vectors(
+            state.pitch_deg,
+            state.yaw_deg,
+            state.roll_deg,
+            forward_distance=state.point_forward_distance,
+        )
         messages: List[Tuple[str, Tuple[Any, ...]]] = [
-            ("/avatar/parameters/ps_x", (float(px),)),
-            ("/avatar/parameters/ps_y", (float(py),)),
-            ("/avatar/parameters/ps_z", (float(pz),)),
+            ("/avatar/parameters/ps_x", (float(state.pos_x),)),
+            ("/avatar/parameters/ps_y", (float(state.pos_y),)),
+            ("/avatar/parameters/ps_z", (float(state.pos_z),)),
             ("/avatar/parameters/ps_rx", (float(fwd[0]),)),
             ("/avatar/parameters/ps_ry", (float(fwd[1]),)),
             ("/avatar/parameters/ps_rz", (float(fwd[2]),)),
@@ -474,53 +551,30 @@ class VRCPrismOSCController:
             ("/avatar/parameters/ps_uy", (float(up[1]),)),
             ("/avatar/parameters/ps_uz", (float(up[2]),)),
         ]
-        if cam_type == ClientCameraType.VRCHAT_NATIVE:
-            messages.append(
-                ("/usercamera/Pose", (float(px), float(py), float(pz), float(pitch), float(yaw), float(roll)))
+        messages.extend(
+            adapter.build_pose_messages(
+                state,
+                PoseVectors(
+                    position=(state.pos_x, state.pos_y, state.pos_z),
+                    rotation=(state.pitch_deg, state.yaw_deg, state.roll_deg),
+                    forward=(fwd[0], fwd[1], fwd[2]),
+                    up=(up[0], up[1], up[2]),
+                ),
             )
+        )
         return messages
 
     def build_camera_property_messages(self) -> List[Tuple[str, Tuple[Any, ...]]]:
         with self._lock:
             s = dataclasses.replace(self.state)
-            cam_type = self.camera_type
             cal = dataclasses.replace(self.calibration)
+        adapter = self.camera_adapter
+        messages = adapter.build_property_messages(s, cal)
 
-        zoom_addr = self.ZOOM_ADDRESS_MAP[cam_type]
-        aperture_addr = self.APERTURE_ADDRESS_MAP[cam_type]
-        focus_addr = self.FOCUS_ADDRESS_MAP[cam_type]
-        exposure_addr = self.EXPOSURE_ADDRESS_MAP[cam_type]
-
-        effective_focus_radial = clamp01(s.focus_radial) if s.focus_mode == FocusMode.MANUAL_FOCUS else 0.0
-
-        if cam_type == ClientCameraType.VRCHAT_NATIVE:
-            zoom_val = cal.radial_to_focal_mm(s.zoom_radial)
-            aperture_val = cal.radial_to_aperture_f(s.aperture_radial)
-            focus_val = cal.radial_to_focus_m(effective_focus_radial)
-            exposure_val = cal.radial_to_exposure_ev(s.exposure_radial)
-        else:
-            zoom_val = clamp01(s.zoom_radial)
-            aperture_val = clamp01(s.aperture_radial)
-            focus_val = effective_focus_radial
-            exposure_val = clamp01(s.exposure_radial)
-
-        vl2_af_mode_val = self.VL2_AF_MODE_VALUES.get(s.focus_mode, 0.0)
-        vl2_res_val = self.VL2_RESOLUTION_VALUES.get(s.vl2_resolution, 0)
-        integral_focus_mode_val = 1 if s.focus_mode == FocusMode.MANUAL_FOCUS else 0
-        touch_override = 1.0 if (s.focus_box_active and s.focus_mode in (FocusMode.POINT_AF, FocusMode.MANUAL_FOCUS)) else 0.0
-
-        messages: List[Tuple[str, Tuple[Any, ...]]] = [
-            (zoom_addr, (float(zoom_val),)),
-            (aperture_addr, (float(aperture_val),)),
-            (focus_addr, (float(focus_val),)),
-            ("/avatar/parameters/VirtualLens2_AFMode", (float(vl2_af_mode_val),)),
-            ("/avatar/parameters/VirtualLens2_Resolution", (int(vl2_res_val),)),
-            ("/avatar/parameters/Integral_FocusMode", (int(integral_focus_mode_val),)),
+        messages.extend(
+            [
             ("/avatar/parameters/ps_fx", (float(s.focus_x),)),
             ("/avatar/parameters/ps_fy", (float(s.focus_y),)),
-            ("/avatar/parameters/VirtualLens2_TouchOverride", (float(touch_override),)),
-            ("/avatar/parameters/VirtualLens2_TouchOverrideX", (float(s.focus_x),)),
-            ("/avatar/parameters/VirtualLens2_TouchOverrideY", (float(s.focus_y),)),
             ("/avatar/parameters/ps_incognito", (bool(s.incognito),)),
             ("/avatar/parameters/ps_rp", (float(s.camera_root_pos_active),)),
             ("/avatar/parameters/ps_rr", (float(s.camera_root_rot_active),)),
@@ -528,9 +582,8 @@ class VRCPrismOSCController:
             ("/avatar/parameters/ps_lx", (float(s.lookat_offset_x),)),
             ("/avatar/parameters/ps_ly", (float(s.lookat_offset_y),)),
             ("/avatar/parameters/ps_lz", (float(s.lookat_offset_z),)),
-        ]
-        if exposure_addr != "/none":
-            messages.append((exposure_addr, (float(exposure_val),)))
+            ]
+        )
 
         for bone in self.BONE_SUFFIXES:
             active_val = 1.0 if s.anchor_bone == bone else 0.0
@@ -570,9 +623,49 @@ class VRCPrismOSCController:
         pkt_true = encode_osc_message("/usercamera/Capture", True)
         self._tx_sock.sendto(pkt_true, (self.sender_ip, self.sender_port))
 
+    def add_parameter_listener(
+        self,
+        listener: Callable[[str, List[Any]], bool],
+    ) -> None:
+        """Register a non-camera OSC parameter listener."""
+        with self._lock:
+            if listener not in self._parameter_listeners:
+                self._parameter_listeners.append(listener)
+
+    def remove_parameter_listener(
+        self,
+        listener: Callable[[str, List[Any]], bool],
+    ) -> None:
+        with self._lock:
+            try:
+                self._parameter_listeners.remove(listener)
+            except ValueError:
+                pass
+
+    def send_parameter(self, address: str, value: Any) -> int:
+        """Send one avatar parameter through the shared OSC transport."""
+        if not address.startswith("/avatar/"):
+            raise ValueError("avatar parameter address must start with /avatar/")
+        if not isinstance(value, (bool, int, float)):
+            raise TypeError("OSC parameter value must be bool, int, or float")
+        packet = encode_osc_message(address, value)
+        self._tx_sock.sendto(packet, (self.sender_ip, self.sender_port))
+        return 1
+
     def enable_vrchat_spout_stream(self, enabled: bool = True) -> None:
         pkt = encode_osc_message("/usercamera/Streaming", bool(enabled))
         self._tx_sock.sendto(pkt, (self.sender_ip, self.sender_port))
+
+    def configure_integral_stream(self, enabled: bool = True) -> None:
+        target = (self.sender_ip, self.sender_port)
+        self._tx_sock.sendto(
+            encode_osc_message("/usercamera/ShowUIInCamera", False),
+            target,
+        )
+        self._tx_sock.sendto(
+            encode_osc_message("/usercamera/Streaming", bool(enabled)),
+            target,
+        )
 
     def handle_incoming_osc(self, address: str, args: List[Any]) -> bool:
         if not args:
@@ -582,86 +675,41 @@ class VRCPrismOSCController:
         pose_vector_changed = False
 
         with self._lock:
-            if address in (
-                "/avatar/parameters/VRCLZoomRadial",
-                "/avatar/parameters/VirtualLens2_Zoom",
-                "/avatar/parameters/Integral_Zoom",
-                "/avatar/parameters/FishEye_SensorSize",
-            ):
-                self.state.zoom_radial = clamp01(float(val))
-                updated = True
-            elif address == "/usercamera/Zoom":
-                self.state.zoom_radial = self.calibration.focal_mm_to_radial(float(val))
-                updated = True
-            elif address in (
-                "/avatar/parameters/VRCLApertureRadial",
-                "/avatar/parameters/VirtualLens2_Aperture",
-                "/avatar/parameters/Integral_Aperture",
-                "/avatar/parameters/FishEye_Aperture",
-            ):
-                self.state.aperture_radial = clamp01(float(val))
-                updated = True
-            elif address == "/usercamera/Aperture":
-                self.state.aperture_radial = self.calibration.aperture_f_to_radial(float(val))
-                updated = True
-            elif address in (
-                "/avatar/parameters/VRCLFocusRadial",
-                "/avatar/parameters/VirtualLens2_Distance",
-                "/avatar/parameters/Integral_Focus",
-                "/avatar/parameters/FishEye_FocusLength",
-            ):
-                f_val = clamp01(float(val))
-                self.state.focus_radial = f_val
-                if f_val > 1e-4:
-                    self.state.focus_mode = FocusMode.MANUAL_FOCUS
-                updated = True
-            elif address == "/avatar/parameters/VirtualLens2_AFMode":
-                mode_idx = int(round(float(val)))
-                if mode_idx == 0 and self.state.focus_mode != FocusMode.MANUAL_FOCUS:
-                    self.state.focus_mode = FocusMode.POINT_AF
-                elif mode_idx == 1:
-                    self.state.focus_mode = FocusMode.FACE_DETECTION
-                    self.state.focus_box_active = False
-                elif mode_idx == 2:
-                    self.state.focus_mode = FocusMode.SELFIE_AF
-                    self.state.focus_box_active = False
-                updated = True
-            elif address == "/avatar/parameters/VirtualLens2_Resolution":
-                res_idx = int(round(float(val)))
-                if res_idx in self.VL2_INDEX_TO_RESOLUTION:
-                    self.state.vl2_resolution = self.VL2_INDEX_TO_RESOLUTION[res_idx]
-                    updated = True
-            elif address == "/avatar/parameters/ps_fx":
+            updated = self.camera_adapter.handle_incoming(
+                address,
+                val,
+                self.state,
+                self.calibration,
+            )
+            if not updated and address == "/avatar/parameters/ps_fx":
                 self.state.focus_x = clamp(float(val), -1.0, 1.0)
                 updated = True
-            elif address == "/avatar/parameters/ps_fy":
+            elif not updated and address == "/avatar/parameters/ps_fy":
                 self.state.focus_y = clamp(float(val), -1.0, 1.0)
                 updated = True
-            elif address in (
-                "/avatar/parameters/VRCLExposureRadial",
-                "/avatar/parameters/VirtualLens2_Exposure",
-                "/avatar/parameters/Integral_Exposure",
-            ):
-                self.state.exposure_radial = clamp01(float(val))
-                updated = True
-            elif address == "/usercamera/Exposure":
-                self.state.exposure_radial = self.calibration.exposure_ev_to_radial(float(val))
-                updated = True
-            elif address == "/avatar/parameters/ps_x":
+            elif not updated and address == "/avatar/parameters/ps_x":
                 self.state.pos_x = float(val)
                 updated = True
-            elif address == "/avatar/parameters/ps_y":
+            elif not updated and address == "/avatar/parameters/ps_y":
                 self.state.pos_y = float(val)
                 updated = True
-            elif address == "/avatar/parameters/ps_z":
+            elif not updated and address == "/avatar/parameters/ps_z":
                 self.state.pos_z = float(val)
                 updated = True
-            elif address in ("/avatar/parameters/ps_rx", "/avatar/parameters/ps_ry", "/avatar/parameters/ps_rz"):
+            elif not updated and address in (
+                "/avatar/parameters/ps_rx",
+                "/avatar/parameters/ps_ry",
+                "/avatar/parameters/ps_rz",
+            ):
                 idx = {"ps_rx": 0, "ps_ry": 1, "ps_rz": 2}[address.rsplit("/", 1)[-1]]
                 self._recv_forward_vec[idx] = float(val)
                 pose_vector_changed = True
                 updated = True
-            elif address in ("/avatar/parameters/ps_ux", "/avatar/parameters/ps_uy", "/avatar/parameters/ps_uz"):
+            elif not updated and address in (
+                "/avatar/parameters/ps_ux",
+                "/avatar/parameters/ps_uy",
+                "/avatar/parameters/ps_uz",
+            ):
                 idx = {"ps_ux": 0, "ps_uy": 1, "ps_uz": 2}[address.rsplit("/", 1)[-1]]
                 self._recv_up_vec[idx] = float(val)
                 pose_vector_changed = True
@@ -672,6 +720,16 @@ class VRCPrismOSCController:
                 if updated and not pose_vector_changed
                 else None
             )
+
+        if not updated:
+            with self._lock:
+                listeners = tuple(self._parameter_listeners)
+            for listener in listeners:
+                try:
+                    if listener(address, args):
+                        updated = True
+                except Exception:
+                    continue
 
         if pose_vector_changed:
             self._schedule_pose_vector_sync()

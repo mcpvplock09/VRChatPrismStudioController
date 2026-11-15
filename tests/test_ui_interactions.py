@@ -3,7 +3,10 @@ from __future__ import annotations
 from types import SimpleNamespace
 import unittest
 
+from core.camera.types import ClientCameraType
+from core.preview.types import ViewportSubRects
 from ui.main_window import DesktopApplication
+from ui.widgets import PositionScale
 
 
 class FakeVar:
@@ -21,9 +24,47 @@ class FakeWidget:
     def configure(self, **kwargs: object) -> None:
         self.cursor = str(kwargs.get("cursor", self.cursor))
 
+    def focus_set(self) -> None:
+        pass
+
+
+class FakeScale:
+    def __init__(
+        self,
+        *,
+        region: str,
+        mapped: float = 0.5,
+        orient: str = "horizontal",
+    ) -> None:
+        self.region = region
+        self.mapped = mapped
+        self.orient = orient
+
+    def identify(self, _x: float, _y: float) -> str:
+        return self.region
+
+    def get(self, _x: float | None = None, _y: float | None = None) -> float:
+        return self.mapped
+
+    def cget(self, key: str):
+        if key == "from":
+            return 0.0
+        if key == "to":
+            return 1.0
+        if key == "orient":
+            return self.orient
+        raise KeyError(key)
+
+    def winfo_width(self) -> int:
+        return 101
+
+    def winfo_height(self) -> int:
+        return 101
+
 
 class FakeCamera:
     def __init__(self) -> None:
+        self.camera_type = ClientCameraType.INTEGRAL
         self.state = SimpleNamespace(zoom_radial=0.25, focus_mode=None)
         self.zoom_calls = 0
         self.sensitivity_calls = 0
@@ -140,6 +181,41 @@ class UiInteractionTests(unittest.TestCase):
             is_alive=lambda: True,
         )
         self.assertTrue(self.app._ai_is_busy())
+
+    def test_clicking_integral_inset_swaps_and_does_not_set_focus(self) -> None:
+        self.app._integral_main_is_viewfinder = True
+        self.app._viewport_rects = ViewportSubRects(
+            integral_mode=True,
+            main_rect=(0, 0, 320, 180),
+            pip_rect=(220, 10, 90, 60),
+            pip_visible=True,
+            main_is_viewfinder=True,
+        )
+        self.app._on_left_click_focus(SimpleNamespace(x=250, y=20))
+        self.assertFalse(self.app._integral_main_is_viewfinder)
+        self.assertEqual(self.app.status_var.value, "preview.integral.swapped:")
+
+    def test_position_scale_uses_clicked_track_value(self) -> None:
+        scale = FakeScale(region="trough", mapped=0.42)
+        value = PositionScale._pointer_value(
+            scale,  # type: ignore[arg-type]
+            SimpleNamespace(x=50, y=10),
+        )
+        self.assertAlmostEqual(value, 0.42)
+
+    def test_position_scale_interpolates_when_outside_track(self) -> None:
+        horizontal = FakeScale(region="")
+        horizontal_value = PositionScale._pointer_value(
+            horizontal,  # type: ignore[arg-type]
+            SimpleNamespace(x=25, y=10),
+        )
+        self.assertAlmostEqual(horizontal_value, 0.25)
+        vertical = FakeScale(region="", orient="vertical")
+        vertical_value = PositionScale._pointer_value(
+            vertical,  # type: ignore[arg-type]
+            SimpleNamespace(x=10, y=75),
+        )
+        self.assertAlmostEqual(vertical_value, 0.75)
 
 
 if __name__ == "__main__":

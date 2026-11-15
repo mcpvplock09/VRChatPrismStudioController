@@ -6,19 +6,17 @@ from typing import Any, Mapping
 
 from core.camera.types import (
     CLIENT_CAMERA_TYPE_ALIASES,
-    FOCUS_MODE_ALIASES,
-    VL2_RESOLUTION_ALIASES,
     ClientCameraType,
-    FocusMode,
-    VL2Resolution,
 )
+from core.capture.types import DEFAULT_INTEGRAL_CROP, NormalizedCrop
 from core.math_utils import clamp
 from core.preview.types import GuideLineType
 
 
-CONFIG_SCHEMA_VERSION = 2
+CONFIG_SCHEMA_VERSION = 4
 LANGUAGES = ("auto", "en", "zh-TW", "zh-CN", "ja")
 THEME_VALUES = ("auto", "dark", "light")
+WORKSPACE_TABS = ("camera", "monitor", "plugins")
 GUIDE_ALIASES = {
     "off": GuideLineType.NONE,
     "無參考線 (Off)": GuideLineType.NONE,
@@ -74,6 +72,13 @@ def _int(value: Any, default: int, low: int, high: int) -> int:
     except (TypeError, ValueError):
         result = default
     return int(clamp(result, low, high))
+
+
+def _normalized_crop(
+    value: Any,
+) -> tuple[float, float, float, float]:
+    crop = NormalizedCrop.from_values(value, DEFAULT_INTEGRAL_CROP)
+    return crop.as_tuple()
 
 
 @dataclass
@@ -138,24 +143,21 @@ class LensConfig:
 class CameraConfig:
     profile: str = ClientCameraType.VRCLENS.value
     lens: LensConfig = field(default_factory=LensConfig)
-    default_focus_mode: str = FocusMode.POINT_AF.value
-    vl2_resolution: str = VL2Resolution.FHD_1080P.value
+    adapters: dict[str, dict[str, Any]] = field(default_factory=dict)
 
     @classmethod
     def from_dict(cls, raw: Mapping[str, Any]) -> "CameraConfig":
         profile_value = _str(raw.get("profile"), ClientCameraType.VRCLENS.value)
         profile = CLIENT_CAMERA_TYPE_ALIASES.get(profile_value, ClientCameraType.VRCLENS)
-        focus_value = _str(raw.get("default_focus_mode"), FocusMode.POINT_AF.value)
-        focus = FOCUS_MODE_ALIASES.get(focus_value, FocusMode.POINT_AF)
-        resolution_value = _str(raw.get("vl2_resolution"), VL2Resolution.FHD_1080P.value)
-        resolution = VL2_RESOLUTION_ALIASES.get(
-            resolution_value, VL2Resolution.FHD_1080P
-        )
+        adapters_raw = _mapping(raw.get("adapters"))
+        adapters: dict[str, dict[str, Any]] = {}
+        for key, value in adapters_raw.items():
+            if isinstance(value, Mapping):
+                adapters[str(key)] = dict(value)
         return cls(
             profile=profile.value,
             lens=LensConfig.from_dict(_mapping(raw.get("lens"))),
-            default_focus_mode=focus.value,
-            vl2_resolution=resolution.value,
+            adapters=adapters,
         )
 
 
@@ -168,6 +170,10 @@ class PreviewConfig:
     show_crosshair: bool = False
     show_safe_area: bool = False
     show_hud_info: bool = True
+    integral_capture_enabled: bool = True
+    integral_window_process: str = "VRChat.exe"
+    integral_crop: tuple[float, float, float, float] = DEFAULT_INTEGRAL_CROP
+    integral_pip_visible: bool = True
 
     @classmethod
     def from_dict(cls, raw: Mapping[str, Any]) -> "PreviewConfig":
@@ -175,6 +181,10 @@ class PreviewConfig:
             _str(raw.get("guide_type"), GuideLineType.RULE_OF_THIRDS.value),
             GuideLineType.RULE_OF_THIRDS,
         )
+        integral_process = _str(
+            raw.get("integral_window_process"),
+            "VRChat.exe",
+        ) or "VRChat.exe"
         return cls(
             spout_sender_name=_str(raw.get("spout_sender_name"), "VRCSender1"),
             dual_view=_bool(raw.get("dual_view"), True),
@@ -183,6 +193,16 @@ class PreviewConfig:
             show_crosshair=_bool(raw.get("show_crosshair"), False),
             show_safe_area=_bool(raw.get("show_safe_area"), False),
             show_hud_info=_bool(raw.get("show_hud_info"), True),
+            integral_capture_enabled=_bool(
+                raw.get("integral_capture_enabled"),
+                True,
+            ),
+            integral_window_process=integral_process,
+            integral_crop=_normalized_crop(raw.get("integral_crop")),
+            integral_pip_visible=_bool(
+                raw.get("integral_pip_visible"),
+                True,
+            ),
         )
 
 
@@ -286,6 +306,31 @@ class MetadataConfig:
 
 
 @dataclass
+class PluginsConfig:
+    active_workspace: str = "camera"
+    active_plugin: str = ""
+    plugin_pages: dict[str, str] = field(default_factory=dict)
+
+    @classmethod
+    def from_dict(cls, raw: Mapping[str, Any]) -> "PluginsConfig":
+        workspace = _str(raw.get("active_workspace"), "camera")
+        if workspace not in WORKSPACE_TABS:
+            workspace = "camera"
+        pages_raw = _mapping(raw.get("plugin_pages"))
+        pages: dict[str, str] = {}
+        for key, value in pages_raw.items():
+            plugin_id = str(key).strip()
+            page_id = _str(value)
+            if plugin_id and page_id:
+                pages[plugin_id[:64]] = page_id[:64]
+        return cls(
+            active_workspace=workspace,
+            active_plugin=_str(raw.get("active_plugin"))[:64],
+            plugin_pages=pages,
+        )
+
+
+@dataclass
 class AppConfigV2:
     app: AppUiConfig = field(default_factory=AppUiConfig)
     osc: OscConfig = field(default_factory=OscConfig)
@@ -295,6 +340,7 @@ class AppConfigV2:
     ai: AIConfig = field(default_factory=AIConfig)
     paths: PathsConfig = field(default_factory=PathsConfig)
     metadata: MetadataConfig = field(default_factory=MetadataConfig)
+    plugins: PluginsConfig = field(default_factory=PluginsConfig)
 
     @classmethod
     def from_dict(cls, raw: Mapping[str, Any]) -> "AppConfigV2":
@@ -307,6 +353,7 @@ class AppConfigV2:
             ai=AIConfig.from_dict(_mapping(raw.get("ai"))),
             paths=PathsConfig.from_dict(_mapping(raw.get("paths"))),
             metadata=MetadataConfig.from_dict(_mapping(raw.get("metadata"))),
+            plugins=PluginsConfig.from_dict(_mapping(raw.get("plugins"))),
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -345,26 +392,6 @@ class AppConfigV2:
     def camera_type(self, value: str) -> None:
         self.camera.profile = CLIENT_CAMERA_TYPE_ALIASES.get(
             value, ClientCameraType.VRCLENS
-        ).value
-
-    @property
-    def focus_mode(self) -> str:
-        return self.camera.default_focus_mode
-
-    @focus_mode.setter
-    def focus_mode(self, value: str) -> None:
-        self.camera.default_focus_mode = FOCUS_MODE_ALIASES.get(
-            value, FocusMode.POINT_AF
-        ).value
-
-    @property
-    def vl2_resolution(self) -> str:
-        return self.camera.vl2_resolution
-
-    @vl2_resolution.setter
-    def vl2_resolution(self, value: str) -> None:
-        self.camera.vl2_resolution = VL2_RESOLUTION_ALIASES.get(
-            value, VL2Resolution.FHD_1080P
         ).value
 
     @property

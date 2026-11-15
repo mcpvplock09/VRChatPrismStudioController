@@ -2,19 +2,277 @@ from __future__ import annotations
 
 import tkinter as tk
 from tkinter import ttk
+from typing import Any, Dict, Optional
 
-from core.camera.types import ClientCameraType, FocusMode, VL2Resolution
+from core.camera.adapters.base import (
+    CameraSettingSpec,
+    CameraSettingsSchema,
+    SettingKind,
+)
+from core.camera.controller import CameraController
+from core.camera.types import ClientCameraType
+from ui.widgets import PositionScale
+
+
+class CameraAdapterSettingsBuilder:
+    """Render adapter-declared controls without any brand-specific UI logic."""
+
+    def __init__(
+        self,
+        app: Any,
+        parent: ttk.LabelFrame,
+    ) -> None:
+        self.app = app
+        self.camera: CameraController = app.camera
+        self.parent = parent
+        self._field_frames: Dict[str, ttk.Frame] = {}
+        self._select_vars: Dict[str, tk.StringVar] = {}
+        self._slider_vars: Dict[str, tk.DoubleVar] = {}
+        self._value_vars: Dict[str, tk.StringVar] = {}
+        self._checkbox_vars: Dict[str, tk.BooleanVar] = {}
+        self._options: Dict[str, Dict[str, Any]] = {}
+        self._visible_keys: set[str] = set()
+        self.refresh()
+
+    def refresh(self) -> None:
+        for child in self.parent.winfo_children():
+            child.destroy()
+        self._field_frames.clear()
+        self._select_vars.clear()
+        self._slider_vars.clear()
+        self._value_vars.clear()
+        self._checkbox_vars.clear()
+        self._options.clear()
+        self._visible_keys.clear()
+
+        schema = self.camera.current_adapter_schema()
+        self.parent.configure(text=self.app.tr(schema.title_key))
+        self.parent.columnconfigure(1, weight=1)
+        if not schema.fields:
+            ttk.Label(
+                self.parent,
+                text=self.app.tr("camera.adapter.unsupported"),
+                style="Secondary.TLabel",
+                wraplength=280,
+                justify=tk.LEFT,
+            ).grid(row=0, column=0, columnspan=3, sticky="w", padx=5, pady=5)
+            return
+
+        for row, field in enumerate(schema.fields):
+            frame = ttk.Frame(self.parent)
+            self._field_frames[field.key] = frame
+            frame.columnconfigure(1, weight=1)
+            ttk.Label(frame, text=self.app.tr(field.label_key)).grid(
+                row=0,
+                column=0,
+                sticky="w",
+                padx=(4, 2),
+                pady=1,
+            )
+            if field.kind == SettingKind.SELECT:
+                self._build_select(frame, field)
+            elif field.kind == SettingKind.SLIDER:
+                self._build_slider(frame, field)
+            elif field.kind == SettingKind.TOGGLE:
+                self._build_toggle(frame, field)
+            frame.grid(row=row, column=0, columnspan=3, sticky="ew")
+        self._refresh_visibility()
+        self.sync_from_controller()
+
+    def _build_select(
+        self,
+        frame: ttk.Frame,
+        field: CameraSettingSpec,
+    ) -> None:
+        labels = [self.app.tr(option.label_key) for option in field.options]
+        mapping = {
+            self.app.tr(option.label_key): option.value
+            for option in field.options
+        }
+        self._options[field.key] = mapping
+        variable = tk.StringVar()
+        combo = ttk.Combobox(
+            frame,
+            textvariable=variable,
+            values=labels,
+            state="readonly",
+            width=17,
+        )
+        combo.grid(row=0, column=1, columnspan=2, sticky="ew", padx=2, pady=1)
+        self._select_vars[field.key] = variable
+        combo.bind(
+            "<<ComboboxSelected>>",
+            lambda _event, spec=field, var=variable: self._on_select(spec, var),
+        )
+
+    def _build_slider(
+        self,
+        frame: ttk.Frame,
+        field: CameraSettingSpec,
+    ) -> None:
+        variable = tk.DoubleVar(value=float(field.default))
+        scale = PositionScale(
+            frame,
+            from_=float(field.minimum if field.minimum is not None else 0.0),
+            to=float(field.maximum if field.maximum is not None else 1.0),
+            variable=variable,
+            command=lambda value, spec=field: self._on_slider(spec, value),
+        )
+        scale.grid(row=0, column=1, sticky="ew", padx=2, pady=1)
+        value_var = tk.StringVar()
+        ttk.Label(
+            frame,
+            textvariable=value_var,
+            width=11,
+            anchor="e",
+        ).grid(row=0, column=2, sticky="e", padx=(2, 4))
+        self._slider_vars[field.key] = variable
+        self._value_vars[field.key] = value_var
+
+    def _build_toggle(
+        self,
+        frame: ttk.Frame,
+        field: CameraSettingSpec,
+    ) -> None:
+        variable = tk.BooleanVar(value=bool(field.default))
+        check = ttk.Checkbutton(
+            frame,
+            variable=variable,
+            command=lambda spec=field, var=variable: self._on_toggle(
+                spec,
+                var,
+            ),
+        )
+        check.grid(row=0, column=1, sticky="w", padx=2, pady=1)
+        self._checkbox_vars[field.key] = variable
+
+    def _on_select(
+        self,
+        field: CameraSettingSpec,
+        variable: tk.StringVar,
+    ) -> None:
+        value = self._options.get(field.key, {}).get(variable.get())
+        if value is not None and self.camera.set_adapter_setting(field.key, value):
+            self.app._schedule_save()
+            self._refresh_visibility()
+            self.sync_from_controller()
+
+    def _on_slider(self, field: CameraSettingSpec, value: str) -> None:
+        if self.camera.set_adapter_setting(field.key, float(value)):
+            self.app._schedule_save()
+            self._refresh_visibility()
+            self.sync_from_controller()
+
+    def _on_toggle(
+        self,
+        field: CameraSettingSpec,
+        variable: tk.BooleanVar,
+    ) -> None:
+        if self.camera.set_adapter_setting(field.key, bool(variable.get())):
+            self.app._schedule_save()
+            self._refresh_visibility()
+            self.sync_from_controller()
+
+    def _refresh_visibility(self) -> None:
+        schema = self.camera.current_adapter_schema()
+        visible_fields: list[CameraSettingSpec] = []
+        for field in schema.fields:
+            frame = self._field_frames.get(field.key)
+            if frame is None:
+                continue
+            if self.camera.adapter_setting_is_visible(field):
+                visible_fields.append(field)
+        visible_keys = {field.key for field in visible_fields}
+        if visible_keys == self._visible_keys:
+            return
+        for frame in self._field_frames.values():
+            frame.grid_remove()
+        for row, field in enumerate(visible_fields):
+            frame = self._field_frames.get(field.key)
+            if frame is not None:
+                frame.grid(row=row, sticky="ew")
+        self._visible_keys = visible_keys
+
+    def sync_from_controller(self) -> None:
+        schema = self.camera.current_adapter_schema()
+        for field in schema.fields:
+            value: Optional[Any]
+            try:
+                value = self.camera.get_adapter_setting(field.key)
+            except Exception:
+                value = None
+            if field.kind == SettingKind.SELECT:
+                variable = self._select_vars.get(field.key)
+                mapping = self._options.get(field.key, {})
+                if variable is None:
+                    continue
+                label = next(
+                    (
+                        option_label
+                        for option_label, option_value in mapping.items()
+                        if option_value == value
+                        or str(option_value) == str(value)
+                    ),
+                    "",
+                )
+                if variable.get() != label:
+                    variable.set(label)
+            elif field.kind == SettingKind.SLIDER:
+                variable = self._slider_vars.get(field.key)
+                if variable is None or value is None:
+                    continue
+                numeric = float(value)
+                if abs(float(variable.get()) - numeric) > 0.0005:
+                    variable.set(numeric)
+                text_var = self._value_vars.get(field.key)
+                if text_var is not None:
+                    text_var.set(
+                        self.camera.format_adapter_setting(field.key, numeric)
+                    )
+            elif field.kind == SettingKind.TOGGLE:
+                variable = self._checkbox_vars.get(field.key)
+                if variable is not None and value is not None:
+                    variable.set(bool(value))
+        self._refresh_visibility()
 
 
 class CameraDockMixin:
-    def _build_camera_dock(self) -> None:
-        frame = self._labelframe(self.dock_inner, "dock.camera")
-        self._append_dock(frame)
-        frame.columnconfigure(1, weight=1)
-        frame.columnconfigure(2, minsize=82)
+    def _build_camera_dock(self, parent: tk.Misc | None = None) -> None:
+        host = parent if parent is not None else self.dock_inner
+        frame = self._labelframe(host, "dock.camera")
+        frame.pack(fill=tk.BOTH, expand=True, padx=2, pady=2)
+        frame.columnconfigure(0, weight=1)
 
-        range_frame = ttk.Frame(frame)
-        range_frame.grid(row=0, column=0, columnspan=3, sticky="ew", padx=3, pady=3)
+        module_row = ttk.Frame(frame)
+        module_row.grid(row=0, column=0, sticky="ew", padx=3, pady=(3, 2))
+        self._label(module_row, "dock.module").pack(side=tk.LEFT)
+        self.camera_profile_var = tk.StringVar(
+            value=self.camera.camera_type.display_name
+        )
+        self.camera_profile_combo = ttk.Combobox(
+            module_row,
+            textvariable=self.camera_profile_var,
+            values=[value.display_name for value in ClientCameraType],
+            state="readonly",
+            width=17,
+        )
+        self.camera_profile_combo.pack(side=tk.LEFT, padx=(4, 0))
+        self.camera_profile_combo.bind(
+            "<<ComboboxSelected>>",
+            self._on_camera_profile_change,
+        )
+
+        common = ttk.LabelFrame(
+            frame,
+            text=self.tr("dock.common_lens"),
+        )
+        self._remember_text(common, "dock.common_lens")
+        common.grid(row=1, column=0, sticky="ew", padx=3, pady=2)
+        common.columnconfigure(1, weight=1)
+        common.columnconfigure(2, minsize=82)
+
+        range_frame = ttk.Frame(common)
+        range_frame.grid(row=0, column=0, columnspan=3, sticky="ew", padx=3, pady=2)
         self._label(range_frame, "dock.focal_range").pack(side=tk.LEFT)
         self.min_focal_var = tk.DoubleVar(value=self.calibration.min_focal_mm)
         self.max_focal_var = tk.DoubleVar(value=self.calibration.max_focal_mm)
@@ -43,151 +301,85 @@ class CameraDockMixin:
         ):
             variable.trace_add("write", lambda *_args: self._schedule_save())
 
-        module_row = ttk.Frame(frame)
-        module_row.grid(row=1, column=0, columnspan=3, sticky="ew", padx=3, pady=2)
-        self._label(module_row, "dock.module").pack(side=tk.LEFT)
-        self.camera_profile_var = tk.StringVar(
-            value=self.camera.camera_type.display_name
-        )
-        self.camera_profile_combo = ttk.Combobox(
-            module_row,
-            textvariable=self.camera_profile_var,
-            values=[
-                value.display_name for value in ClientCameraType
-            ],
-            state="readonly",
-            width=15,
-        )
-        self.camera_profile_combo.pack(side=tk.LEFT, padx=(4, 8))
-        self.camera_profile_combo.bind(
-            "<<ComboboxSelected>>", self._on_camera_profile_change
-        )
-        self._label(module_row, "dock.vl2_resolution").pack(side=tk.LEFT)
-        self.vl2_resolution_var = tk.StringVar(
-            value=self.camera.state.vl2_resolution.display_name
-        )
-        self.vl2_resolution_combo = ttk.Combobox(
-            module_row,
-            textvariable=self.vl2_resolution_var,
-            values=[value.display_name for value in VL2Resolution],
-            state="readonly",
-            width=18,
-        )
-        self.vl2_resolution_combo.pack(side=tk.LEFT, padx=4)
-        self.vl2_resolution_combo.bind(
-            "<<ComboboxSelected>>", self._on_vl2_resolution_change
-        )
-
-        self._label(frame, "dock.focal_wheel").grid(
-            row=2, column=0, sticky="w", padx=4, pady=2
+        self._label(common, "dock.focal_wheel").grid(
+            row=1, column=0, sticky="w", padx=4, pady=2
         )
         self.zoom_var = tk.DoubleVar(value=self.camera.state.zoom_radial)
-        ttk.Scale(
-            frame,
+        PositionScale(
+            common,
             from_=0.0,
             to=1.0,
             variable=self.zoom_var,
             command=self._on_zoom_slider,
-        ).grid(row=2, column=1, sticky="ew", padx=4, pady=2)
+        ).grid(row=1, column=1, sticky="ew", padx=4, pady=2)
         self.focal_value_var = tk.StringVar(
             value=f"{self.camera.current_focal_length_mm:.1f} mm"
         )
-        ttk.Label(frame, textvariable=self.focal_value_var, width=11, anchor="e").grid(
-            row=2, column=2, sticky="e", padx=4
-        )
+        ttk.Label(
+            common,
+            textvariable=self.focal_value_var,
+            width=11,
+            anchor="e",
+        ).grid(row=1, column=2, sticky="e", padx=4)
 
-        self._label(frame, "dock.aperture").grid(
-            row=3, column=0, sticky="w", padx=4, pady=2
+        self._label(common, "dock.aperture").grid(
+            row=2, column=0, sticky="w", padx=4, pady=2
         )
-        self.aperture_var = tk.DoubleVar(value=self.camera.current_aperture_slider_pos)
-        ttk.Scale(
-            frame,
+        self.aperture_var = tk.DoubleVar(
+            value=self.camera.current_aperture_slider_pos
+        )
+        PositionScale(
+            common,
             from_=0.0,
             to=1.0,
             variable=self.aperture_var,
             command=self._on_aperture_slider,
-        ).grid(row=3, column=1, sticky="ew", padx=4, pady=2)
+        ).grid(row=2, column=1, sticky="ew", padx=4, pady=2)
         self.aperture_value_var = tk.StringVar(
             value=f"f/{self.camera.current_aperture_f:.2f}"
         )
-        ttk.Label(frame, textvariable=self.aperture_value_var, width=11, anchor="e").grid(
-            row=3, column=2, sticky="e", padx=4
+        ttk.Label(
+            common,
+            textvariable=self.aperture_value_var,
+            width=11,
+            anchor="e",
+        ).grid(row=2, column=2, sticky="e", padx=4)
+
+        adapter_frame = ttk.LabelFrame(frame, text=self.tr("dock.adapter_section"))
+        adapter_frame.grid(row=2, column=0, sticky="ew", padx=3, pady=2)
+        self.adapter_settings_builder = CameraAdapterSettingsBuilder(
+            self,
+            adapter_frame,
         )
 
-        self._label(frame, "dock.exposure").grid(
-            row=4, column=0, sticky="w", padx=4, pady=2
-        )
-        self.exposure_var = tk.DoubleVar(value=self.camera.state.exposure_radial)
-        ttk.Scale(
-            frame,
-            from_=0.0,
-            to=1.0,
-            variable=self.exposure_var,
-            command=self._on_exposure_slider,
-        ).grid(row=4, column=1, sticky="ew", padx=4, pady=2)
-        self.exposure_value_var = tk.StringVar(
-            value=f"{self.camera.current_exposure_ev:+.2f} EV"
-        )
-        ttk.Label(frame, textvariable=self.exposure_value_var, width=11, anchor="e").grid(
-            row=4, column=2, sticky="e", padx=4
-        )
-
-        self._label(frame, "dock.focus_mode").grid(
-            row=5, column=0, sticky="w", padx=4, pady=2
-        )
-        self.focus_mode_var = tk.StringVar(
-            value=self.tr(self.camera.state.focus_mode.translation_key)
-        )
-        self.focus_mode_combo = ttk.Combobox(
-            frame,
-            textvariable=self.focus_mode_var,
-            values=[self.tr(value.translation_key) for value in FocusMode],
-            state="readonly",
-            width=16,
-        )
-        self.focus_mode_combo.grid(
-            row=5, column=1, columnspan=2, sticky="ew", padx=4, pady=2
-        )
-        self.focus_mode_combo.bind("<<ComboboxSelected>>", self._on_focus_mode_change)
-
-        self._label(frame, "dock.focus_slider").grid(
-            row=6, column=0, sticky="w", padx=4, pady=2
-        )
-        self.focus_var = tk.DoubleVar(value=self.camera.state.focus_radial)
-        self.focus_scale = ttk.Scale(
-            frame,
-            from_=0.0,
-            to=1.0,
-            variable=self.focus_var,
-            command=self._on_focus_slider,
-        )
-        self.focus_scale.grid(row=6, column=1, sticky="ew", padx=4, pady=2)
-        self.focus_value_var = tk.StringVar(value=self.tr("camera.af_auto"))
-        ttk.Label(frame, textvariable=self.focus_value_var, width=11, anchor="e").grid(
-            row=6, column=2, sticky="e", padx=4
-        )
-        self._refresh_focus_widgets()
-
-        self._label(frame, "dock.sensitivity").grid(
-            row=7, column=0, sticky="w", padx=4, pady=2
+        tools = ttk.LabelFrame(frame, text=self.tr("dock.tools"))
+        self._remember_text(tools, "dock.tools")
+        tools.grid(row=3, column=0, sticky="ew", padx=3, pady=2)
+        tools.columnconfigure(1, weight=1)
+        tools.columnconfigure(2, minsize=82)
+        self._label(tools, "dock.sensitivity").grid(
+            row=0, column=0, sticky="w", padx=4, pady=2
         )
         self.sensitivity_var = tk.DoubleVar(value=self.camera.current_sensitivity)
-        ttk.Scale(
-            frame,
+        PositionScale(
+            tools,
             from_=self.camera.hotkey_config.min_sensitivity,
             to=self.camera.hotkey_config.max_sensitivity,
             variable=self.sensitivity_var,
             command=self._on_sensitivity_slider,
-        ).grid(row=7, column=1, sticky="ew", padx=4, pady=2)
+        ).grid(row=0, column=1, sticky="ew", padx=4, pady=2)
         self.sensitivity_value_var = tk.StringVar(
             value=f"{self.camera.current_sensitivity:.2f}x"
         )
         ttk.Label(
-            frame, textvariable=self.sensitivity_value_var, width=11, anchor="e"
-        ).grid(row=7, column=2, sticky="e", padx=4)
+            tools,
+            textvariable=self.sensitivity_value_var,
+            width=11,
+            anchor="e",
+        ).grid(row=0, column=2, sticky="e", padx=4)
 
-        pose_row = ttk.Frame(frame)
-        pose_row.grid(row=8, column=0, columnspan=3, sticky="ew", padx=4, pady=(4, 2))
+        pose_row = ttk.Frame(tools)
+        pose_row.grid(row=1, column=0, columnspan=3, sticky="ew", padx=4, pady=(4, 2))
         pose_row.columnconfigure(0, weight=1)
         self.pose_var = tk.StringVar(value=self._format_pose())
         ttk.Label(pose_row, textvariable=self.pose_var, anchor="w").grid(

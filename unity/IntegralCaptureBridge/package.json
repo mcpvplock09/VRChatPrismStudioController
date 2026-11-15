@@ -1,0 +1,11 @@
+{
+  "name": "dev.mcpvplock09.psc.integral-capture-bridge",
+  "displayName": "PSC Integral Capture Bridge",
+  "version": "1.0.0",
+  "unity": "2022.3",
+  "description": "Editor-only NDMF pass that anchors PrismStudio's Integral Preview display for VRChat window capture.",
+  "vpmDependencies": {
+    "nadena.dev.ndmf": ">=1.8.0",
+    "nadena.dev.modular-avatar": ">=1.14.0"
+  }
+}

@@ -1,5 +1,5 @@
 #define AppName "VRChat Prism Studio Controller"
-#define AppVersion "2.0.0"
+#define AppVersion "2.2.0"
 #define AppPublisher "VRChat Prism Studio Controller"
 #define AppExeName "VRChatPrismStudioController.exe"
 
@@ -8,6 +8,8 @@ AppId={{B6E2A8A7-4085-4C5A-9E51-90C9F57D8DF3}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppPublisher={#AppPublisher}
+VersionInfoVersion={#AppVersion}
+VersionInfoProductVersion={#AppVersion}
 DefaultDirName={localappdata}\Programs\VRChatPrismStudioController
 DefaultGroupName={#AppName}
 UninstallDisplayIcon={app}\{#AppExeName}
@@ -37,12 +39,13 @@ Name: "chinesetraditional"; MessagesFile: "languages\ChineseTraditional.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-Source: "..\dist\VRChatPrismStudioController\*"; DestDir: "{app}"; Excludes: "config.json"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\dist\VRChatPrismStudioController\*"; DestDir: "{app}"; Excludes: "config.json,plugin-data\*"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\README*.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 
 [Dirs]
 Name: "{app}\model"
+Name: "{app}\plugin-data"
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExeName}"; WorkingDir: "{app}"
@@ -62,13 +65,14 @@ begin
       Exit;
     RemoveUserData := MsgBox(
       'Remove configuration and user models as well?' + #13#10 +
-      'Default: No. Choosing Yes deletes config.json and the model folder.',
+      'Default: No. Choosing Yes deletes config.json, plugin-data, and the model folder.',
       mbConfirmation,
       MB_YESNO or MB_DEFBUTTON2
     );
     if RemoveUserData = IDYES then
     begin
       DeleteFile(ExpandConstant('{app}\config.json'));
+      DelTree(ExpandConstant('{app}\plugin-data'), True, True, True);
       DelTree(ExpandConstant('{app}\model'), True, True, True);
     end;
   end;

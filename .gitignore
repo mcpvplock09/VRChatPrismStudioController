@@ -4,8 +4,9 @@ __pycache__/
 .runtime/
 build/
 dist/
-config.v1.bak.json
+config.v*.bak.json
 config.invalid-*.json
 config.json
+plugin-data/
 *.tmp
 .smyw/

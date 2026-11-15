@@ -4,7 +4,7 @@ import dataclasses
 import math
 import threading
 import time
-from typing import Callable, List, Optional, Tuple
+from typing import Any, Callable, List, Optional, Tuple
 
 from ai.aesthetic import AI_BUILTIN_MODEL_KEY, AICandidateShot, AestheticEvaluationResult, AestheticPredictorEngine
 from core.camera.calibration import LensCalibrationConfig
@@ -27,7 +27,8 @@ class AIAutoFramingController:
     def __init__(
         self,
         osc_controller: VRCPrismOSCController,
-        spout_receiver: Spout2FrameReceiver,
+        spout_receiver: Optional[Spout2FrameReceiver] = None,
+        frame_provider: Optional[Callable[[], Optional[Any]]] = None,
         aesthetic_engine: Optional[AestheticPredictorEngine] = None,
         duration_sec: float = 8.0,
         orbit_radius_m: float = 2.0,
@@ -35,6 +36,7 @@ class AIAutoFramingController:
     ) -> None:
         self.osc_controller = osc_controller
         self.spout_receiver = spout_receiver
+        self.frame_provider = frame_provider
         self.aesthetic_engine = aesthetic_engine or AestheticPredictorEngine()
         self.duration_sec = clamp(float(duration_sec), 1.0, 60.0)
         self.sampling_interval_sec = 1.0
@@ -218,12 +220,22 @@ class AIAutoFramingController:
                 exposure_ev = self.osc_controller.current_exposure_ev
                 pose_tuple = (cx, cy, cz, cpitch, cyaw, croll)
 
-                frame_rgb = self.spout_receiver.receive_frame(
-                    focal_mm=focal_mm,
-                    aperture_f=aperture_f,
-                    camera_pose=pose_tuple,
-                    exposure_ev=exposure_ev,
-                )
+                if self.frame_provider is not None:
+                    frame_rgb = self.frame_provider()
+                elif self.spout_receiver is not None:
+                    frame_rgb = self.spout_receiver.receive_frame(
+                        focal_mm=focal_mm,
+                        aperture_f=aperture_f,
+                        camera_pose=pose_tuple,
+                        exposure_ev=exposure_ev,
+                    )
+                else:
+                    frame_rgb = None
+                if frame_rgb is None:
+                    self.status_overlay_text = self.translate(
+                        "ai.viewfinder_unavailable"
+                    )
+                    return None
                 eval_res = self.aesthetic_engine.evaluate_frame(frame_rgb)
                 elapsed_sec = time.perf_counter() - scan_started_at
 

@@ -6,19 +6,19 @@ $ErrorActionPreference = "Stop"
 $Root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
 Set-Location -LiteralPath $Root
 
-Write-Host "[1/5] Generating transparent branding assets"
+Write-Host "[1/6] Generating transparent branding assets"
 python scripts/prepare_branding.py
 if ($LASTEXITCODE -ne 0) { throw "Branding generation failed." }
 
-Write-Host "[2/5] Running unit tests"
+Write-Host "[2/6] Running unit tests"
 python -m unittest discover -s tests -v
 if ($LASTEXITCODE -ne 0) { throw "Unit tests failed." }
 
-Write-Host "[3/5] Running headless self-test"
+Write-Host "[3/6] Running headless self-test"
 python start.py --headless-self-test
 if ($LASTEXITCODE -ne 0) { throw "Headless self-test failed." }
 
-Write-Host "[4/5] Building PyInstaller onedir bundle"
+Write-Host "[4/6] Building PyInstaller onedir bundle"
 python -m PyInstaller --noconfirm --clean VRChatPrismStudioController.spec
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller build failed." }
 
@@ -29,8 +29,12 @@ $ConfigPath = Join-Path $DistRoot "config.json"
 if (Test-Path -LiteralPath $ConfigPath) {
     Remove-Item -LiteralPath $ConfigPath -Force
 }
+$PluginDataDir = Join-Path $DistRoot "plugin-data"
+if (Test-Path -LiteralPath $PluginDataDir) {
+    Remove-Item -LiteralPath $PluginDataDir -Recurse -Force
+}
 
-$PortableZip = Join-Path $Root "dist\VRChatPrismStudioController-portable-2.0.0.zip"
+$PortableZip = Join-Path $Root "dist\VRChatPrismStudioController-portable-2.2.0.zip"
 if (Test-Path -LiteralPath $PortableZip) {
     Remove-Item -LiteralPath $PortableZip -Force
 }
@@ -50,10 +54,25 @@ for ($Attempt = 1; $Attempt -le 5; $Attempt++) {
 }
 if (-not $ArchiveComplete) { throw "Portable archive was not created." }
 
+Write-Host "[5/6] Packaging Integral Capture Bridge"
+$BridgeZip = Join-Path $Root "dist\IntegralCaptureBridge-1.0.0.zip"
+if (Test-Path -LiteralPath $BridgeZip) {
+    Remove-Item -LiteralPath $BridgeZip -Force
+}
+$BridgeSource = Join-Path $Root "unity\IntegralCaptureBridge\*"
+Compress-Archive -Path $BridgeSource -DestinationPath $BridgeZip -CompressionLevel Optimal
+$BridgePackage = Join-Path $Root "dist\IntegralCaptureBridge-1.0.0.unitypackage"
+& (Join-Path $Root "scripts\build_unitypackage.ps1") -OutputPath $BridgePackage
+if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $BridgePackage)) {
+    throw "Unity package build failed."
+}
+
 if ($SkipInstaller) {
-    Write-Host "[5/5] Installer skipped by request"
+    Write-Host "[6/6] Installer skipped by request"
     Write-Host "Portable bundle: $DistRoot"
     Write-Host "Portable archive: $PortableZip"
+    Write-Host "Unity bridge: $BridgeZip"
+    Write-Host "Unity package: $BridgePackage"
     exit 0
 }
 
@@ -67,20 +86,33 @@ if (-not $Iscc) {
     throw "Inno Setup 6 was not found. Install it or run with -SkipInstaller."
 }
 
-Write-Host "[5/5] Building per-user installer"
+Write-Host "[6/6] Building per-user installer"
 & $Iscc (Join-Path $Root "installer\VRChatPrismStudioController.iss")
 if ($LASTEXITCODE -ne 0) { throw "Inno Setup build failed." }
 
-$Installer = Join-Path $Root "dist\installer\VRChatPrismStudioController-2.0.0-Setup.exe"
+$Installer = Join-Path $Root "dist\installer\VRChatPrismStudioController-2.2.0-Setup.exe"
 $Checksums = Join-Path $Root "dist\SHA256SUMS.txt"
-$ChecksumLines = @(
-    (Get-FileHash -LiteralPath $PortableZip -Algorithm SHA256).Hash + "  " + (Split-Path -Leaf $PortableZip),
-    (Get-FileHash -LiteralPath $Installer -Algorithm SHA256).Hash + "  " + (Split-Path -Leaf $Installer)
+$Artifacts = @(
+    $PortableZip
+    $BridgeZip
+    $BridgePackage
+    $Installer
 )
-Set-Content -LiteralPath $Checksums -Value $ChecksumLines -Encoding ascii
+$ChecksumLines = $Artifacts | ForEach-Object {
+    (Get-FileHash -LiteralPath $_ -Algorithm SHA256).Hash +
+        "  " +
+        (Split-Path -Leaf $_)
+}
+[IO.File]::WriteAllLines(
+    $Checksums,
+    [string[]]$ChecksumLines,
+    [Text.Encoding]::ASCII
+)
 
 Write-Host "Release complete."
 Write-Host "Portable bundle: $DistRoot"
 Write-Host "Portable archive: $PortableZip"
+Write-Host "Unity bridge: $BridgeZip"
+Write-Host "Unity package: $BridgePackage"
 Write-Host "Installer: $Root\dist\installer"
 Write-Host "Checksums: $Checksums"

@@ -267,6 +267,32 @@ def apply_obs_ttk_theme(
     style.configure("Sash", sashthickness=5, gripcount=10, background=palette.border)
     style.configure("TFrame", background=palette.bg_dock)
     style.configure("Preview.TFrame", background=palette.bg_preview_well)
+    style.configure(
+        "TNotebook",
+        background=palette.bg_window,
+        bordercolor=palette.border,
+        lightcolor=palette.border,
+        darkcolor=palette.border,
+        tabmargins=(3, 3, 3, 0),
+    )
+    style.configure(
+        "TNotebook.Tab",
+        background=palette.bg_control,
+        foreground=palette.fg_secondary,
+        bordercolor=palette.border,
+        padding=(10, 4),
+    )
+    style.map(
+        "TNotebook.Tab",
+        background=[
+            ("selected", palette.bg_dock),
+            ("active", palette.bg_control_hover),
+        ],
+        foreground=[
+            ("selected", palette.fg_primary),
+            ("active", palette.fg_primary),
+        ],
+    )
 
     style.configure(
         "TLabelframe",
@@ -329,6 +355,39 @@ def apply_obs_ttk_theme(
         bordercolor=palette.accent_light,
         padding=(6, 3),
     )
+
+    style.configure(
+        "PluginTab.TButton",
+        background=palette.bg_control,
+        foreground=palette.fg_secondary,
+        padding=(8, 2),
+    )
+    style.map(
+        "PluginTab.TButton",
+        background=[
+            ("active", palette.bg_control_hover),
+            ("pressed", palette.bg_control_active),
+        ],
+        foreground=[
+            ("active", palette.fg_primary),
+            ("pressed", "#ffffff"),
+        ],
+    )
+    style.configure(
+        "PluginTabActive.TButton",
+        background=palette.accent,
+        foreground="#ffffff",
+        bordercolor=palette.accent_light,
+        padding=(8, 2),
+    )
+    style.map(
+        "PluginTabActive.TButton",
+        background=[
+            ("active", palette.accent_light),
+            ("pressed", palette.accent_light),
+        ],
+        foreground=[("active", "#ffffff"), ("pressed", "#ffffff")],
+    )
     style.map(
         "Accent.TButton",
         background=[
@@ -347,6 +406,22 @@ def apply_obs_ttk_theme(
     )
     style.map(
         "TCheckbutton",
+        background=[("active", palette.bg_dock)],
+        foreground=[("disabled", palette.fg_disabled)],
+        indicatorbackground=[
+            ("selected", palette.accent),
+            ("active", palette.bg_control_hover),
+        ],
+    )
+    style.configure(
+        "TRadiobutton",
+        background=palette.bg_dock,
+        foreground=palette.fg_primary,
+        indicatorbackground=palette.bg_input,
+        indicatorforeground=palette.accent_light,
+    )
+    style.map(
+        "TRadiobutton",
         background=[("active", palette.bg_dock)],
         foreground=[("disabled", palette.fg_disabled)],
         indicatorbackground=[
@@ -406,6 +481,28 @@ def apply_obs_ttk_theme(
         troughcolor=palette.bg_window,
         bordercolor=palette.border,
         arrowcolor=palette.fg_secondary,
+    )
+    style.configure(
+        "Treeview",
+        background=palette.bg_input,
+        fieldbackground=palette.bg_input,
+        foreground=palette.fg_primary,
+        bordercolor=palette.border,
+        lightcolor=palette.border,
+        darkcolor=palette.border,
+        rowheight=25,
+    )
+    style.map(
+        "Treeview",
+        background=[("selected", palette.accent)],
+        foreground=[("selected", "#ffffff")],
+    )
+    style.configure(
+        "Treeview.Heading",
+        background=palette.bg_dock_header,
+        foreground=palette.fg_primary,
+        bordercolor=palette.border,
+        padding=(5, 3),
     )
 
     if dock_canvas is not None:
