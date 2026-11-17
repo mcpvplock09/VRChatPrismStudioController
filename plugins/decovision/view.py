@@ -9,6 +9,7 @@ from typing import Any, Mapping
 
 from core.plugins.api import PluginHost
 from core.plugins.storage import atomic_write_json, read_json_object
+from core.constants import FAVORITES_IMPORT_MAX_BYTES
 from plugins.decovision.manifest import (
     PARAMETERS,
     PARAMETERS_BY_KEY,
@@ -46,6 +47,7 @@ class DecoVisionView:
         self._section_pages: dict[str, ttk.Frame] = {}
         self._section_rows: dict[str, list[ttk.Frame]] = {}
         self._section_buttons: dict[str, ttk.Button] = {}
+        self._section_columns: dict[str, int] = {}
         self._active_section = SECTIONS[0].section_id
         self._known_keys: set[str] = set()
         self._pending_float_values: dict[str, float] = {}
@@ -393,6 +395,9 @@ class DecoVisionView:
             return
         page = self._section_pages[section_id]
         columns = 2 if width >= 720 else 1
+        if self._section_columns.get(section_id) == columns:
+            return
+        self._section_columns[section_id] = columns
         for column in (0, 1):
             page.columnconfigure(column, weight=1 if column < columns else 0)
         for index, row in enumerate(rows):
@@ -724,7 +729,15 @@ class DecoVisionView:
         if not selected:
             return
         try:
-            payload = read_json_object(Path(selected))
+            path = Path(selected)
+            if path.stat().st_size > FAVORITES_IMPORT_MAX_BYTES:
+                messagebox.showerror(
+                    self.tr("plugins.decovision.favorites.error"),
+                    self.tr("plugins.decovision.favorites.import_too_large"),
+                    parent=self.widget,
+                )
+                return
+            payload = read_json_object(path)
             count = self.plugin.favorites.import_payload(payload)
         except (OSError, ValueError, TypeError) as exc:
             messagebox.showerror(

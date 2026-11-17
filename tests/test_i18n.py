@@ -25,7 +25,6 @@ class I18nTests(unittest.TestCase):
         available = set(Translator("en")._load("en"))
         used: set[str] = set()
         for path in [
-            *Path("ai").rglob("*.py"),
             *Path("core").rglob("*.py"),
             *Path("ui").rglob("*.py"),
             *Path("plugins").rglob("*.py"),

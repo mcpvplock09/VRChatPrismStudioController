@@ -30,10 +30,6 @@ class AppPaths:
         return self.app_root / "config.json"
 
     @property
-    def model_dir(self) -> Path:
-        return self.app_root / "model"
-
-    @property
     def plugin_data_dir(self) -> Path:
         return self.app_root / "plugin-data"
 
@@ -60,8 +56,12 @@ class AppPaths:
             return generated
         return self.resource_root / "build" / "logo-transparent.png"
 
+    @property
+    def log_path(self) -> Path:
+        return self.app_root / "vrcpsc.log"
+
     def ensure_user_dirs(self) -> None:
-        for path in (self.app_root, self.model_dir, self.plugin_data_dir):
+        for path in (self.app_root, self.plugin_data_dir):
             path.mkdir(parents=True, exist_ok=True)
 
 
@@ -71,12 +71,3 @@ def get_app_base_dir() -> Path:
 
 def get_default_config_path() -> Path:
     return AppPaths.discover().config_path
-
-
-def get_default_model_dir() -> Path:
-    paths = AppPaths.discover()
-    try:
-        paths.model_dir.mkdir(parents=True, exist_ok=True)
-    except OSError:
-        pass
-    return paths.model_dir

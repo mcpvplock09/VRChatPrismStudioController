@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import os
+import time
 import unittest
 
 import numpy as np
 
 from core.capture.types import DEFAULT_INTEGRAL_CROP, NormalizedCrop
 from core.capture.window import crop_bgra_to_rgb, find_process_window
+from core.spout2.receiver import Spout2FrameReceiver
 from core.preview.types import ViewportSubRects
 
 
@@ -60,6 +62,69 @@ class CaptureTests(unittest.TestCase):
         self.assertIsNone(
             find_process_window("psc-definitely-missing-process.exe")
         )
+
+    def test_disconnected_sender_dimensions_are_ignored(self) -> None:
+        class FakeSpout:
+            def receiveImage(self, *_args: object) -> bool:
+                return True
+
+            def isConnected(self) -> bool:
+                return False
+
+            def getSenderWidth(self) -> int:
+                return 1920
+
+            def getSenderHeight(self) -> int:
+                return 1080
+
+        receiver = Spout2FrameReceiver("Auto")
+        receiver._spout = FakeSpout()
+        receiver._last_sender_scan_ts = time.monotonic() + 60.0
+        receiver.is_receiving_live = False
+
+        receiver.receive_frame(
+            focal_mm=50.0,
+            aperture_f=2.8,
+            camera_pose=(0.0, 1.5, 2.0, 0.0, 180.0, 0.0),
+        )
+
+        self.assertEqual((receiver.width, receiver.height), (640, 360))
+
+    def test_successful_receive_is_accepted_even_if_is_connected_is_false(self) -> None:
+        import numpy as np
+
+        class FakeSpout:
+            def receiveImage(self, buffer: object, *_args: object) -> bool:
+                view = np.frombuffer(buffer, dtype=np.uint8)
+                view[:] = 64
+                return True
+
+            def isConnected(self) -> bool:
+                return False
+
+            def isUpdated(self) -> bool:
+                return False
+
+            def getSenderWidth(self) -> int:
+                return 640
+
+            def getSenderHeight(self) -> int:
+                return 360
+
+        receiver = Spout2FrameReceiver("Auto")
+        receiver._spout = FakeSpout()
+        receiver._last_sender_scan_ts = time.monotonic() + 60.0
+        receiver.is_receiving_live = False
+
+        frame = receiver.receive_frame(
+            focal_mm=50.0,
+            aperture_f=2.8,
+            camera_pose=(0.0, 1.5, 2.0, 0.0, 180.0, 0.0),
+        )
+
+        self.assertTrue(receiver.is_receiving_live)
+        self.assertEqual(frame.shape[:2], (360, 640))
+        self.assertEqual(int(frame[0, 0, 0]), 64)
 
 
 if __name__ == "__main__":

@@ -200,27 +200,16 @@ class ConfigTests(unittest.TestCase):
         )
         self.assertEqual(config.app.dock_height, 96)
 
-    def test_ai_visibility_and_timeline_width_are_persisted(self) -> None:
+    def test_monitor_panel_width_is_persisted_and_clamped(self) -> None:
         config = AppConfigV2.from_dict(
-            {
-                "ai": {
-                    "enabled": False,
-                    "timeline_width": 480,
-                }
-            }
+            {"app": {"monitor_panel_width": 880}}
         )
-        self.assertFalse(config.ai.enabled)
-        self.assertEqual(config.ai.timeline_width, 480)
+        self.assertEqual(config.app.monitor_panel_width, 880)
 
         config = AppConfigV2.from_dict(
-            {
-                "ai": {
-                    "timeline_width": 10,
-                }
-            }
+            {"app": {"monitor_panel_width": 10}}
         )
-        self.assertTrue(config.ai.enabled)
-        self.assertEqual(config.ai.timeline_width, 220)
+        self.assertEqual(config.app.monitor_panel_width, 360)
 
     def test_v3_migration_adds_plugin_preferences(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -242,11 +231,44 @@ class ConfigTests(unittest.TestCase):
             self.assertEqual(config.camera.profile, "integral")
             self.assertEqual(config.plugins.active_workspace, "camera")
             payload = json.loads(path.read_text(encoding="utf-8"))
-            self.assertEqual(payload["schema_version"], 4)
+            self.assertEqual(payload["schema_version"], CONFIG_SCHEMA_VERSION)
             self.assertEqual(
                 payload["plugins"]["plugin_pages"],
                 {},
             )
+
+    def test_v4_migration_removes_retired_ai_settings(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "config.json"
+            path.write_text(
+                json.dumps(
+                    {
+                        "schema_version": 4,
+                        "app": {"language": "ja", "dock_height": 400},
+                        "ai": {
+                            "enabled": True,
+                            "selected_model": "old-model.pth",
+                        },
+                        "paths": {
+                            "photo_dir": "C:\\Photos",
+                            "model_dir": "C:\\OldModels",
+                        },
+                        "plugins": {"active_workspace": "monitor"},
+                    }
+                ),
+                encoding="utf-8",
+            )
+            store = ConfigStore(path)
+            config = store.load()
+            self.assertEqual(store.last_notice, "config_migrated")
+            self.assertEqual(config.app.language, "ja")
+            self.assertEqual(config.app.monitor_panel_width, 760)
+            self.assertEqual(config.plugins.active_workspace, "camera")
+            self.assertFalse(hasattr(config, "ai"))
+            self.assertFalse(hasattr(config.paths, "model_dir"))
+            payload = json.loads(path.read_text(encoding="utf-8"))
+            self.assertNotIn("ai", payload)
+            self.assertNotIn("model_dir", payload["paths"])
 
     def test_plugin_workspace_preferences_round_trip(self) -> None:
         config = AppConfigV2.from_dict(

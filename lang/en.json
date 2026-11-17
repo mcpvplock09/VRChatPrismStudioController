@@ -245,6 +245,7 @@
         "applied": "Applied \"{name}\"",
         "delete_confirm": "Delete \"{name}\"?",
         "imported": "Imported {count} favorite(s)",
+        "import_too_large": "The favorites file is too large to import.",
         "exported": "Favorites exported"
       }
     }
@@ -259,45 +260,7 @@
     "browse": "Browse",
     "capture": "Capture",
     "tag_latest": "Tag latest photo",
-    "no_photos": "No photos found in {path}",
-    "language": "Language"
-  },
-  "ai": {
-    "builtin": "Builtin CV",
-    "enabled": "Enable AI features",
-    "enabled_status": "AI features enabled.",
-    "disabled_status": "AI features disabled.",
-    "disable_while_running": "AI framing or model loading is running. Wait for it to finish before disabling AI.",
-    "timeline": "AI score timeline",
-    "sampling": "Model score per second",
-    "clear": "Clear",
-    "not_started": "Not started",
-    "scan_seconds": "Scan duration",
-    "seconds_sampling": "seconds · sample every second",
-    "model": "Scoring model",
-    "rescan": "Rescan",
-    "threshold": "Keep score ≥ {score:.1f}",
-    "record_each": "Record score and camera pose every second",
-    "threshold_label": "Score threshold",
-    "empty": "No qualifying records yet.\nStart AI framing to show one score per second.",
-    "start": "AI framing capture ({seconds}s + shutter)",
-    "loading_model": "Loading AI model…",
-    "scanning": "AI scan in progress ({seconds}s)…",
-    "model_ready": "Model loaded: {model}",
-    "fallback": "Model loading failed; using Builtin CV.",
-    "filtered_disabled": "Scanning · per-second records disabled",
-    "complete": "{records} records | {filtered} filtered | best {best:.2f}",
-    "cleared": "Timeline cleared",
-    "record_enabled": "Per-second recording enabled",
-    "record_disabled": "Per-second recording disabled; best frame search continues",
-    "new_threshold": "New sample threshold ≥ {score:.1f}",
-    "records_summary": "{records} records | latest {elapsed:.1f}s / {score:.2f}",
-    "in_progress": "AI framing is already running.",
-    "scan_progress": "Scanning {current}/{total} | {elapsed:.1f}s / {score:.2f} | records {records} / filtered {filtered}",
-    "scan_unfinished": "Scan did not complete",
-    "progress": "[AI scan {current}/{total} | {elapsed:.1f}s] score: {score:.2f}/10 | best: {best:.2f}/10 ({focal:.0f}mm f/{aperture:.1f}) | records: {records} / filtered: {filtered} | model: {model}",
-    "progress_complete": "[AI framing complete and shutter triggered] best score: {score:.2f}/10 | records: {records} (filtered {filtered})",
-    "viewfinder_unavailable": "The live Integral viewfinder has no valid frame, so AI framing stopped."
+    "no_photos": "No photos found in {path}"
   },
   "metadata": {
     "photographer": "Photographer",
@@ -322,6 +285,7 @@
     "migrated": "Configuration was upgraded to the current format.",
     "invalid": "The configuration was invalid, backed up, and reset to defaults.",
     "newer": "The configuration was created by a newer version and was not overwritten.",
+    "listen_warning": "OSC listener is bound to {ip} and reachable from other machines.",
     "readonly": "Configuration could not be saved: {error}"
   },
   "errors": {

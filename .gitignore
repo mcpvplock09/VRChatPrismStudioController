@@ -8,5 +8,6 @@ config.v*.bak.json
 config.invalid-*.json
 config.json
 plugin-data/
+vrcpsc.log
 *.tmp
 .smyw/

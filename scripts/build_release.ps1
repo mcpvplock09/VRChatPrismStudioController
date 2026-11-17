@@ -10,6 +10,15 @@ Write-Host "[1/6] Generating transparent branding assets"
 python scripts/prepare_branding.py
 if ($LASTEXITCODE -ne 0) { throw "Branding generation failed." }
 
+Write-Host "[1/6] Running lint (ruff, skipped when unavailable)"
+python -c "import ruff" 2>$null
+if ($LASTEXITCODE -eq 0) {
+    python -m ruff check .
+    if ($LASTEXITCODE -ne 0) { throw "Lint failed." }
+} else {
+    Write-Host "  ruff is not installed; skipping lint."
+}
+
 Write-Host "[2/6] Running unit tests"
 python -m unittest discover -s tests -v
 if ($LASTEXITCODE -ne 0) { throw "Unit tests failed." }
@@ -23,8 +32,6 @@ python -m PyInstaller --noconfirm --clean VRChatPrismStudioController.spec
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller build failed." }
 
 $DistRoot = Join-Path $Root "dist\VRChatPrismStudioController"
-$ModelDir = Join-Path $DistRoot "model"
-New-Item -ItemType Directory -Path $ModelDir -Force | Out-Null
 $ConfigPath = Join-Path $DistRoot "config.json"
 if (Test-Path -LiteralPath $ConfigPath) {
     Remove-Item -LiteralPath $ConfigPath -Force

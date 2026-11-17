@@ -1,7 +1,10 @@
 from __future__ import annotations
 
 import struct
-from typing import Any, List, Tuple
+from typing import Any, List, Sequence, Tuple
+
+BUNDLE_PREFIX = b"#bundle\x00"
+IMMEDIATE_TIMETAG = b"\x00" * 8
 
 def _osc_pad4(data: bytes) -> bytes:
     rem = len(data) % 4
@@ -37,6 +40,8 @@ def encode_osc_message(address: str, *args: Any) -> bytes:
 
 
 def _read_osc_string(buf: bytes, offset: int) -> Tuple[str, int]:
+    if offset < 0 or offset >= len(buf):
+        raise ValueError("Invalid OSC string: offset out of range")
     end = buf.find(b"\x00", offset)
     if end == -1:
         raise ValueError("Invalid OSC string: missing null terminator")
@@ -45,13 +50,33 @@ def _read_osc_string(buf: bytes, offset: int) -> Tuple[str, int]:
     return s, next_offset
 
 
+def _require_bytes(packet: bytes, offset: int, count: int) -> None:
+    if offset < 0 or count < 0 or offset + count > len(packet):
+        raise ValueError("Truncated OSC packet")
+
+
+def encode_osc_bundle(
+    messages: Sequence[Tuple[str, Tuple[Any, ...]]],
+) -> bytes:
+    """Pack several OSC messages into one bundle with an immediate timetag."""
+    elements = [encode_osc_message(address, *args) for address, args in messages]
+    body = bytearray(BUNDLE_PREFIX + IMMEDIATE_TIMETAG)
+    for element in elements:
+        body.extend(struct.pack(">i", len(element)))
+        body.extend(element)
+    return bytes(body)
+
+
 def decode_osc_packet(packet: bytes) -> List[Tuple[str, List[Any]]]:
     if not packet:
         return []
-    if packet.startswith(b"#bundle\x00"):
+    if packet.startswith(BUNDLE_PREFIX):
+        if len(packet) < 16:
+            return []
         results: List[Tuple[str, List[Any]]] = []
         offset = 16
         while offset + 4 <= len(packet):
+            _require_bytes(packet, offset, 4)
             elem_size = struct.unpack(">i", packet[offset:offset + 4])[0]
             offset += 4
             if elem_size <= 0 or offset + elem_size > len(packet):
@@ -71,10 +96,12 @@ def decode_osc_packet(packet: bytes) -> List[Tuple[str, List[Any]]]:
     args: List[Any] = []
     for tag in type_tag[1:]:
         if tag == "f":
+            _require_bytes(packet, offset, 4)
             val = struct.unpack(">f", packet[offset:offset + 4])[0]
             args.append(float(val))
             offset += 4
         elif tag == "i":
+            _require_bytes(packet, offset, 4)
             val = struct.unpack(">i", packet[offset:offset + 4])[0]
             args.append(int(val))
             offset += 4
@@ -88,7 +115,21 @@ def decode_osc_packet(packet: bytes) -> List[Tuple[str, List[Any]]]:
             s_val, offset = _read_osc_string(packet, offset)
             args.append(s_val)
         elif tag == "d":
+            _require_bytes(packet, offset, 8)
             val = struct.unpack(">d", packet[offset:offset + 8])[0]
             args.append(float(val))
+            offset += 8
+        elif tag == "b":
+            _require_bytes(packet, offset, 4)
+            size = struct.unpack(">i", packet[offset:offset + 4])[0]
+            offset += 4
+            if size < 0:
+                raise ValueError("Invalid OSC blob size")
+            _require_bytes(packet, offset, size)
+            args.append(packet[offset:offset + size])
+            offset += (size + 3) & ~3
+        elif tag in ("h", "t", "c", "r", "m"):
+            # 64-bit tags share an 8-byte payload.
+            _require_bytes(packet, offset, 8)
             offset += 8
     return [(address, args)]

@@ -6,7 +6,7 @@ import unittest
 from core.camera.calibration import LensCalibrationConfig
 from core.camera.controller import CameraController
 from core.camera.osc_codec import decode_osc_packet, encode_osc_message
-from core.camera.profiles import CAMERA_PROFILES
+from core.camera.registry import CAMERA_ADAPTERS
 from core.camera.types import (
     CameraSettings,
     ClientCameraType,
@@ -125,7 +125,7 @@ class CameraTests(unittest.TestCase):
         controller.stop()
 
     def test_profiles_cover_all_camera_types(self) -> None:
-        self.assertEqual(set(CAMERA_PROFILES), set(ClientCameraType))
+        self.assertEqual(set(CAMERA_ADAPTERS), set(ClientCameraType))
 
     def test_snapshot_and_atomic_settings(self) -> None:
         controller = CameraController(sender_port=0, listen_port=0)

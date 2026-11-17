@@ -8,10 +8,14 @@ from core.preview.types import GuideLineType
 
 
 class PreviewDockMixin:
-    def _build_preview_dock(self, parent: tk.Misc | None = None) -> None:
+    def _build_preview_dock(
+        self,
+        parent: tk.Misc | None = None,
+    ) -> ttk.LabelFrame:
         host = parent if parent is not None else self.dock_inner
         frame = self._labelframe(host, "preview.dock")
-        frame.pack(fill=tk.BOTH, expand=True, padx=2, pady=2)
+        if parent is None:
+            frame.pack(fill=tk.BOTH, expand=True, padx=2, pady=2)
         frame.columnconfigure(1, weight=1)
         self._label(frame, "preview.spout_source").grid(
             row=0, column=0, sticky="w", padx=4, pady=2
@@ -185,6 +189,7 @@ class PreviewDockMixin:
             style="Secondary.TLabel",
         ).grid(row=5, column=0, columnspan=3, sticky="w", padx=4, pady=2)
         self._refresh_integral_controls()
+        return frame
 
     def _refresh_integral_controls(self) -> None:
         if self.camera.camera_type == ClientCameraType.INTEGRAL:

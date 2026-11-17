@@ -7,6 +7,67 @@ from typing import Optional
 class _Win32GLContext:
     """在 Windows 環境下建立位於螢幕 (0, 0) 的 1x1 極透明穿透 ToolWindow 與 OpenGL Context 供 `SpoutGL` 使用。"""
 
+    _PROTOTYPES_CONFIGURED = False
+
+    @classmethod
+    def _configure_prototypes(cls) -> None:
+        if cls._PROTOTYPES_CONFIGURED:
+            return
+        cls._PROTOTYPES_CONFIGURED = True
+        user32 = ctypes.windll.user32
+        gdi32 = ctypes.windll.gdi32
+        kernel32 = ctypes.windll.kernel32
+        opengl32 = ctypes.windll.opengl32
+
+        kernel32.GetModuleHandleW.argtypes = [ctypes.c_wchar_p]
+        kernel32.GetModuleHandleW.restype = ctypes.c_void_p
+        user32.CreateWindowExW.argtypes = [
+            ctypes.c_uint32,
+            ctypes.c_wchar_p,
+            ctypes.c_wchar_p,
+            ctypes.c_uint32,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_void_p,
+            ctypes.c_void_p,
+            ctypes.c_void_p,
+            ctypes.c_void_p,
+        ]
+        user32.CreateWindowExW.restype = ctypes.c_void_p
+        user32.GetDC.argtypes = [ctypes.c_void_p]
+        user32.GetDC.restype = ctypes.c_void_p
+        user32.ReleaseDC.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+        user32.ReleaseDC.restype = ctypes.c_int
+        user32.DestroyWindow.argtypes = [ctypes.c_void_p]
+        user32.DestroyWindow.restype = ctypes.c_int
+        user32.GetDesktopWindow.argtypes = []
+        user32.GetDesktopWindow.restype = ctypes.c_void_p
+        user32.SetLayeredWindowAttributes.argtypes = [
+            ctypes.c_void_p,
+            ctypes.c_uint32,
+            ctypes.c_uint8,
+            ctypes.c_uint32,
+        ]
+        user32.SetLayeredWindowAttributes.restype = ctypes.c_int
+        gdi32.ChoosePixelFormat.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+        gdi32.ChoosePixelFormat.restype = ctypes.c_int
+        gdi32.SetPixelFormat.argtypes = [
+            ctypes.c_void_p,
+            ctypes.c_int,
+            ctypes.c_void_p,
+        ]
+        gdi32.SetPixelFormat.restype = ctypes.c_int
+        opengl32.wglGetCurrentContext.argtypes = []
+        opengl32.wglGetCurrentContext.restype = ctypes.c_void_p
+        opengl32.wglCreateContext.argtypes = [ctypes.c_void_p]
+        opengl32.wglCreateContext.restype = ctypes.c_void_p
+        opengl32.wglMakeCurrent.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+        opengl32.wglMakeCurrent.restype = ctypes.c_int
+        opengl32.wglDeleteContext.argtypes = [ctypes.c_void_p]
+        opengl32.wglDeleteContext.restype = ctypes.c_int
+
     def __init__(self, hwnd: Optional[int] = None) -> None:
         self.hwnd = hwnd
         self._dummy_hwnd: Optional[int] = None
@@ -18,6 +79,7 @@ class _Win32GLContext:
         if sys.platform != "win32":
             return False
         try:
+            self._configure_prototypes()
             opengl32 = ctypes.windll.opengl32
             if self.initialized and self.hglrc:
                 if opengl32.wglGetCurrentContext() == self.hglrc:

@@ -9,7 +9,7 @@ from typing import Callable, Optional
 from core.camera.controller import CameraController
 from core.photo.exif_writer import PhotoMetadataWriter
 from core.photo.metadata import PhotoCaptureMetadata
-from core.world.tracker import WorldTracker
+from core.world.tracker import VRChatLogWorldTracker
 
 
 class VRChatPhotoWatcher:
@@ -18,7 +18,7 @@ class VRChatPhotoWatcher:
         photo_dir: str | Path | None = None,
         *,
         camera_controller: CameraController | None = None,
-        world_tracker: WorldTracker | None = None,
+        world_tracker: VRChatLogWorldTracker | None = None,
         photographer: str = "",
         copyright_text: str = "",
         keywords: list[str] | None = None,
@@ -39,6 +39,7 @@ class VRChatPhotoWatcher:
         self.on_photo_tagged = on_photo_tagged
         self._known_files: set[Path] = set()
         self._retry_counts: dict[Path, int] = {}
+        self._dir_cache: tuple[Path, int, set[Path]] | None = None
         self._running = False
         self._thread: threading.Thread | None = None
         self._stop_event = threading.Event()
@@ -57,10 +58,22 @@ class VRChatPhotoWatcher:
 
     def _list_photo_files(self) -> set[Path]:
         if not self.photo_dir.exists():
+            self._dir_cache = None
             return set()
+        try:
+            root_mtime = self.photo_dir.stat().st_mtime_ns
+        except OSError:
+            return set()
+        if (
+            self._dir_cache is not None
+            and self._dir_cache[0] == self.photo_dir
+            and self._dir_cache[1] == root_mtime
+        ):
+            return set(self._dir_cache[2])
         files: set[Path] = set()
         for pattern in ("*.png", "*.jpg", "*.jpeg"):
             files.update(self.photo_dir.rglob(pattern))
+        self._dir_cache = (self.photo_dir, root_mtime, set(files))
         return files
 
     def initialize_baseline(self) -> None:

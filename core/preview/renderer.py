@@ -440,7 +440,6 @@ def render_integral_dual_preview(
     target_width: Optional[int] = None,
     target_height: Optional[int] = None,
     palette: Optional[OBSThemePalette] = None,
-    ai_status_text: str = "",
     language: str = "en",
     translate: Callable[..., str] | None = None,
     focus_mode: FocusMode | str | None = None,
@@ -615,7 +614,7 @@ def render_integral_dual_preview(
             world=f"{world_name} ({world_id})" if world_id else world_name,
         )
         line1 += pose_text
-        line2 = ai_status_text or tr("preview.integral.swap_hint")
+        line2 = tr("preview.integral.swap_hint")
         canvas[out_h - footer_h:out_h, :] = _get_cached_osd_strip(
             out_w,
             footer_h,
@@ -654,7 +653,6 @@ def render_camera_overlays(
     target_width: Optional[int] = None,
     target_height: Optional[int] = None,
     palette: Optional[OBSThemePalette] = None,
-    ai_status_text: str = "",
     language: str = "en",
     translate: Callable[..., str] | None = None,
     focus_mode: FocusMode | str | None = None,
@@ -732,10 +730,7 @@ def render_camera_overlays(
                 world=f"{world_name} ({world_id})" if world_id else world_name,
             )
             line1 += pose_text
-            if ai_status_text:
-                line2 = ai_status_text
-            else:
-                line2 = tr("preview.osd_controls") if bar_h >= 48 else ""
+            line2 = tr("preview.osd_controls") if bar_h >= 48 else ""
 
             osd_strip = _get_cached_osd_strip(
                 w, bar_h, line1, line2, pal.osd_bar_rgb, pal.osd_text_rgb, pal.osd_subtext_rgb

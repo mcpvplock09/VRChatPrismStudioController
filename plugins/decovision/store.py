@@ -12,6 +12,7 @@ from core.plugins.storage import (
     backup_invalid_file,
     read_json_object,
 )
+from core.constants import FAVORITES_IMPORT_MAX_ITEMS
 from plugins.decovision.manifest import (
     PARAMETERS_BY_KEY,
     PARAMETER_KEYS,
@@ -231,6 +232,11 @@ class FavoritesRepository:
 
     def import_payload(self, payload: Mapping[str, Any]) -> int:
         imported = self._favorites_from_payload(payload)
+        if len(imported) > FAVORITES_IMPORT_MAX_ITEMS:
+            raise ValueError(
+                f"too many favorites to import: {len(imported)} "
+                f"(max {FAVORITES_IMPORT_MAX_ITEMS})"
+            )
         for favorite in imported:
             copied = Favorite(
                 uuid4().hex,

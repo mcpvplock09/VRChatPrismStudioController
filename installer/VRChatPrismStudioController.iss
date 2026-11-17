@@ -43,8 +43,10 @@ Source: "..\dist\VRChatPrismStudioController\*"; DestDir: "{app}"; Excludes: "co
 Source: "..\README*.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 
+[InstallDelete]
+Type: filesandordirs; Name: "{app}\model"
+
 [Dirs]
-Name: "{app}\model"
 Name: "{app}\plugin-data"
 
 [Icons]
@@ -64,8 +66,8 @@ begin
     if UninstallSilent then
       Exit;
     RemoveUserData := MsgBox(
-      'Remove configuration and user models as well?' + #13#10 +
-      'Default: No. Choosing Yes deletes config.json, plugin-data, and the model folder.',
+      'Remove configuration and plugin data as well?' + #13#10 +
+      'Default: No. Choosing Yes deletes config.json and plugin-data.',
       mbConfirmation,
       MB_YESNO or MB_DEFBUTTON2
     );
@@ -73,7 +75,6 @@ begin
     begin
       DeleteFile(ExpandConstant('{app}\config.json'));
       DelTree(ExpandConstant('{app}\plugin-data'), True, True, True);
-      DelTree(ExpandConstant('{app}\model'), True, True, True);
     end;
   end;
 end;

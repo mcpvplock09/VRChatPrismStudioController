@@ -49,19 +49,9 @@ PrismStudio 已經提供強大的底層相機框架。PSC 的工作不是重做 
 | 想快速調整對焦點 | Point AF／Manual Focus 下可直接點擊預覽 |
 | 想避免誤操作 | 只有按住右鍵時才啟用相機鍵鼠控制；放開即停止 |
 | 想快速調整操作速度 | 在視窗任何位置使用 `Ctrl+滾輪` 調整靈敏度 |
-| 想自訂工作區 | 可拖曳調整底部 Dock 高度與 AI 時間線寬度，程式會記住設定 |
+| 想自訂工作區 | 可調整底部 Dock 高度與右下角監看區寬度，程式會記住設定 |
 | 想整理照片資訊 | 從本機 VRChat log 取得世界資訊，寫入 EXIF/XMP |
-| 想暫時隱藏 AI 功能 | 可關閉 AI 控制列，相關時間線與設定會一起隱藏 |
-
-### 實驗性 AI 候選構圖
-
-AI 候選構圖是**測試中的初級輔助功能**，不是本專案的核心解法。啟用後，程式可以：
-
-- 讀取 Spout2 預覽並使用內建 CV 或外部模型評分。
-- 嘗試數個環繞、俯仰、焦段與光圈候選。
-- 將結果記錄到時間線，並可移動到最高分候選後觸發快門。
-
-這項功能沒有任何藝術品質保證，也可能選錯主體或產生不符合攝影者意圖的結果。拍攝後仍必須由人檢查原始照片。
+| 想切換介面語言 | 從視窗頂部工具列即時切換自動、繁體中文、簡體中文、日文或英文 |
 
 ## 資料流
 
@@ -73,7 +63,6 @@ flowchart LR
     V -->|Spout2 相機畫面| P
     P -->|預覽與操作| U[桌面使用者]
     P -->|EXIF / XMP| W[VRChat 照片資料夾]
-    P -.->|Optional / Experimental| AI[AI 候選構圖]
 ```
 
 ## 前置條件
@@ -130,10 +119,10 @@ PrismStudio／第三方相機或 VRChat Native Streaming 必須發布一個可�
 - 安裝到 `%LOCALAPPDATA%\Programs\VRChatPrismStudioController`。
 - 不需要管理員權限。
 - 不需要安裝 Python。
-- 會建立 `model/`，但不安裝模型權重。
+- 不建立或安裝 AI 模型目錄。
 - `config.json` 會在第一次啟動時建立。
-- 升級時保留 `config.json`、`plugin-data/` 與 `model/`。
-- 解除安裝預設保留使用者設定、插件收藏與模型；只有在互動式卸載中明確選擇 `Yes` 才會刪除。
+- 升級時保留 `config.json` 與 `plugin-data/`，並移除舊版 `model/` 目錄。
+- 解除安裝預設保留使用者設定與插件收藏；只有在互動式卸載中明確選擇 `Yes` 才會刪除。
 
 > 目前發行檔未進行程式碼簽章，Windows SmartScreen 可能顯示「未知發行者」。請確認檔案來自本專案的 GitHub Releases。
 
@@ -147,7 +136,7 @@ PrismStudio／第三方相機或 VRChat Native Streaming 必須發布一個可�
 
 ### 從原始碼啟動
 
-只有在開發、修改程式或需要使用未被基本安裝包包含的外部 AI 後端時，才需要這條路徑。
+只有在開發或修改程式時，才需要這條路徑。
 
 1. 安裝 64-bit Python `3.10.6`。安裝時保留 Tcl/Tk 與 pip。
 2. 開啟 PowerShell，進入專案資料夾。
@@ -191,13 +180,8 @@ python start.py
 | Pillow | `11.3.0` | 影像與 metadata |
 | SpoutGL | `0.1.1` | Spout2 接收 |
 | wgc-python | `2.1.1` | Windows Graphics Capture |
-| PyTorch | `2.14.1+cu132` | 選用，外部 TorchScript 模型 |
-| OpenCV | `5.0.0.93` | 內建 CV 與原始碼模式；本次發行包已包含 |
-| ONNX Runtime | 未列入基本驗證環境 | 選用，外部 ONNX 模型 |
 | PyInstaller | `6.22.3` | release build |
 | Inno Setup | `6.7.3` | Windows installer build |
-
-基本安裝包包含內建 CV 使用的 OpenCV，但不包含 PyTorch、ONNX Runtime 或模型權重。內建 CV 評估器不需要外部模型即可使用。
 
 ## 版本更新紀錄
 
@@ -206,8 +190,9 @@ python start.py
 - 相機控制改為可獨立載入的 adapter，VRCLens、VirtualLens2、Integral、FlexFishEye 與 VRChat Native 可分別保存相容的專屬設定。
 - 新增 Integral 即時取景器＋拍攝結果雙畫面、PiP 交換、可保存的取景器校準，以及 Windows Graphics Capture 失敗時自動退回 Win32。
 - 新增內建插件工作區與 DecoVision v1.3.5b，提供 65 項 OSC 控制及可搜尋、排序、匯入與匯出的收藏庫。
-- 新增相機參數、監看／VRChat、插件三分頁工作區，改善響應式排版、捲動、主題與控制項操作。
-- Config 升級至 schema v4，支援 v1–v3 遷移、相機 adapter 設定與插件工作區狀態；安裝器保留 `plugin-data/`。
+- 將「監看／VRChat」獨立為右下角可調寬工作區；垂直空間不足時，兩張控制卡會自動並排。
+- 語言與主題切換移至全域工具列，支援自動、繁中、簡中、日文與英文即時切換。
+- 移除 AI 候選構圖、模型載入、評分時間線與相關設定；Config 升級至 schema v5，並清理舊版 AI 設定。
 - Release 建置加入 `wgc-python`、Tcl/Tk runtime 修正，以及 `IntegralCaptureBridge-1.0.0` 的 ZIP／Unity 套件產物。
 - `IntegralCaptureBridge-1.0.0` 尚未在 Unity Editor 或 VRChat 實機測試，目前僅進行套件結構、metadata 與自動測試驗證。
 
@@ -261,13 +246,14 @@ PSC 為避免在輸入欄位或普通 UI 操作時誤移動相機，**相機鍵�
 ### 工作區調整
 
 - 拖曳預覽與底部 Dock 之間的 sash 可調整 Dock 高度。
-- 底部工作區分為「相機參數」、「監看／VRChat」與「插件類」三個頁籤。
+- 左下工作區採用 Master-Detail：主列表提供「相機參數」與「插件」，右側顯示目前選取內容。
+- 「監看／VRChat」是右下角的獨立工作區，可拖曳分隔線調整寬度。
+- 右下控制區優先上下排列；垂直空間不足時，監看與 VRChat 控制卡會自動並排。
+- 視窗頂部工具列可直接切換介面語言與主題。
 - 「插件類」以單排可捲動插件列導覽；目前內建 DecoVision v1.3.5b，共 65 項 OSC 控制。
 - DecoVision 提供濾鏡控制與收藏庫；收藏可保存、命名、套用、搜尋、排序、匯入與匯出。
 - DecoVision 直接使用 Avatar 已產生的 OSC 參數，不需要安裝任何 Unity 組件。
-- AI 啟用時，可拖曳 AI 時間線寬度。
 - 設定會在允許範圍內保存並於下次啟動還原。
-- AI 正在掃描或載入模型時不能關閉 AI 控制列。
 
 ## 照片 Metadata
 
@@ -310,12 +296,6 @@ PSC 不會捏造 ISO 或曝光時間。JPEG 只替換 metadata segments，PNG �
 - 確認 OSC 已啟用且 Avatar 沒有被重置到未 patch 狀態。
 - 確認 PSC 的相機 profile 與實際使用的相機一致。
 - 檢查 OSC ports `9000/9001` 沒有被其他程式佔用。
-
-### AI 模型無法載入
-
-- 基本安裝包只包含內建 CV。
-- 外部 `.onnx`、`.pt`、`.pth`、`.ts` 模型需要對應的 runtime。
-- 載入失敗時程式會回退內建評估器；請查看介面狀態與模型檔案格式。
 
 ### 世界資訊空白
 
@@ -365,9 +345,8 @@ core/capture/              VRChat 視窗擷取與 normalized crop
 core/spout2/               Spout2 receiver 與 Windows OpenGL context
 core/photo/                EXIF、XMP 與照片 watcher
 core/world/                本機 VRChat 行程與世界 log
-core/config/               Config v4、原子寫入與舊版遷移
+core/config/               Config v5、原子寫入與舊版遷移
 core/startup/              背景工作與服務狀態
-ai/                        美學評估與實驗性 AI 取景
 ui/                        Tk 介面、主題與字型
 plugins/                   可自動探索的內建插件與 DecoVision
 lang/                      四語系字串
@@ -395,15 +374,16 @@ unity/IntegralCaptureBridge  Integral Preview HUD 的 editor-only NDMF 套件
 - Spout sender 名稱與 OSC 設定。
 - 完整錯誤訊息與可重現步驟。
 
-請勿上傳帳號密碼、Cookie、私人 log 或含敏感資訊的照片。修改程式後請執行 94 項測試、headless self-test 與實際 Windows GUI smoke test。
+請勿上傳帳號密碼、Cookie、私人 log 或含敏感資訊的照片。修改程式後請執行 93 項測試、headless self-test 與實際 Windows GUI smoke test。
 
 ## AI Assistance
 
 本專案的 AI 協作方式集中揭露如下：
 
 - **初始框架與功能補全：Gemini**
-- **後續 AI 功能開發與程式重構：DeepSeek**
+- **後續程式重構：DeepSeek**
 - 除明確標示未經 Unity／VRChat 實機測試的 `IntegralCaptureBridge` 外，交付功能均經人工整合與自動測試。
+- 目前應用程式不包含 AI 取景、模型載入或 AI 控制列。
 
 人工測試不代表程式完全無錯。AI 輔助程式特別可能出現：
 
@@ -413,9 +393,8 @@ unity/IntegralCaptureBridge  Integral Preview HUD 的 editor-only NDMF 套件
 - 錯誤處理、fallback、資料保留與安全疏漏。
 - 重複、過度複雜或不一致的實作。
 - 測試只覆蓋 happy path，忽略真實第三方環境。
-- 將實驗性 AI 候選構圖誤認為可靠的攝影判斷。
 
-AI coding assistance 與應用程式內的「AI 候選構圖」是兩個不同概念。後續貢獻者應以 code review、94 項測試、真實 VRChat／PrismStudio 環境測試與人工照片檢查判斷品質，不應把 AI 生成或測試通過視為完整保證。
+後續貢獻者應以 code review、93 項測試、真實 VRChat／PrismStudio 環境測試與人工照片檢查判斷品質，不應把 AI 生成或測試通過視為完整保證。
 
 ## License
 
@@ -430,7 +409,7 @@ Copyright (c) 2026 mcpvplock09.
 - **[haruna](https://github.com/github-harunadev)**：建立 PrismStudio，以及本專案所搭配的外部即時相機控制、Unity 操作與 UniversalPatcher 底層。
 - **[VRCPrismStudio 官方文件](https://docs.haruna.dev/en/vrcprismstudio/)**：提供完整安裝、相機 patch 與 frame stabilization 指南。
 - **[wgc-python](https://github.com/XuanChenStar/wgc_python)**：Windows Graphics Capture 視窗擷取。
-- VRChat、Spout2、SpoutGL、OpenCV、NumPy、Pillow、PyInstaller 與 Inno Setup 的開源與工具生態。
+- VRChat、Spout2、SpoutGL、NumPy、Pillow、PyInstaller 與 Inno Setup 的開源與工具生態。
 
 特別鳴謝不代表任何官方隸屬、合作、贊助或背書。
 

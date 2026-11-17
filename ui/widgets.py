@@ -53,6 +53,7 @@ class VerticalScrolledFrame(ttk.Frame):
     def __init__(self, parent: tk.Misc, **kwargs: Any) -> None:
         super().__init__(parent, **kwargs)
         self.canvas = tk.Canvas(self, highlightthickness=0, borderwidth=0)
+        self._bbox_after_id: str | None = None
         self.scrollbar = ttk.Scrollbar(
             self,
             orient=tk.VERTICAL,
@@ -79,7 +80,15 @@ class VerticalScrolledFrame(ttk.Frame):
         )
 
     def _on_body_configure(self, _event: tk.Event) -> None:
-        self.canvas.configure(scrollregion=self.canvas.bbox("all"))
+        if self._bbox_after_id is None:
+            self._bbox_after_id = self.after_idle(self._refresh_scrollregion)
+
+    def _refresh_scrollregion(self) -> None:
+        self._bbox_after_id = None
+        try:
+            self.canvas.configure(scrollregion=self.canvas.bbox("all"))
+        except tk.TclError:
+            pass
 
     def _on_canvas_configure(self, event: tk.Event) -> None:
         self.canvas.itemconfigure(self.window_id, width=event.width)

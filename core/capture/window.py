@@ -80,6 +80,8 @@ def find_process_window(process_name: str = "VRChat.exe") -> Optional[WindowTarg
     candidates: List[tuple[int, WindowTarget]] = []
     user32 = ctypes.windll.user32
     callback_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    user32.EnumWindows.argtypes = [callback_type, wintypes.LPARAM]
+    user32.EnumWindows.restype = wintypes.BOOL
     user32.GetWindowThreadProcessId.argtypes = [
         wintypes.HWND,
         ctypes.POINTER(wintypes.DWORD),
@@ -377,12 +379,9 @@ class VRChatWindowFrameSource:
             frame = self._latest_crop
             if frame is None:
                 return None
-            return CapturedFrame(
-                sequence=frame.sequence,
-                rgb=frame.rgb.copy(),
-                captured_at=frame.captured_at,
-                source_size=frame.source_size,
-            )
+            # The producer replaces this snapshot atomically and never mutates
+            # the returned array, so sharing it with the reader is safe.
+            return frame
 
     def latest_full(self, timeout: float = 1.5) -> Optional[np.ndarray]:
         if not self.ensure_started():

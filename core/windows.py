@@ -10,8 +10,16 @@ def apply_win32_titlebar_dark_mode(hwnd: int, is_dark: bool) -> None:
         return
     try:
         value = ctypes.c_int(1 if is_dark else 0)
-        ctypes.windll.dwmapi.DwmSetWindowAttribute(
-            int(hwnd),
+        dwmapi = ctypes.windll.dwmapi
+        dwmapi.DwmSetWindowAttribute.argtypes = [
+            ctypes.c_void_p,
+            ctypes.c_uint32,
+            ctypes.c_void_p,
+            ctypes.c_uint32,
+        ]
+        dwmapi.DwmSetWindowAttribute.restype = ctypes.c_long
+        dwmapi.DwmSetWindowAttribute(
+            ctypes.c_void_p(int(hwnd)),
             20,
             ctypes.byref(value),
             ctypes.sizeof(value),
@@ -20,7 +28,7 @@ def apply_win32_titlebar_dark_mode(hwnd: int, is_dark: bool) -> None:
         try:
             value = ctypes.c_int(1 if is_dark else 0)
             ctypes.windll.dwmapi.DwmSetWindowAttribute(
-                int(hwnd),
+                ctypes.c_void_p(int(hwnd)),
                 19,
                 ctypes.byref(value),
                 ctypes.sizeof(value),
@@ -35,8 +43,22 @@ def disable_windows_background_throttling() -> bool:
         return False
     try:
         kernel32 = ctypes.windll.kernel32
+        kernel32.GetCurrentProcess.argtypes = []
+        kernel32.GetCurrentProcess.restype = ctypes.c_void_p
+        kernel32.SetPriorityClass.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
+        kernel32.SetPriorityClass.restype = ctypes.c_int
+        kernel32.SetProcessInformation.argtypes = [
+            ctypes.c_void_p,
+            ctypes.c_uint32,
+            ctypes.c_void_p,
+            ctypes.c_uint32,
+        ]
+        kernel32.SetProcessInformation.restype = ctypes.c_int
         try:
-            ctypes.windll.winmm.timeBeginPeriod(1)
+            winmm = ctypes.windll.winmm
+            winmm.timeBeginPeriod.argtypes = [ctypes.c_uint32]
+            winmm.timeBeginPeriod.restype = ctypes.c_uint32
+            winmm.timeBeginPeriod(1)
         except Exception:
             pass
         process = kernel32.GetCurrentProcess()

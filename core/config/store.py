@@ -4,11 +4,10 @@ import json
 import os
 from datetime import datetime
 from pathlib import Path
-import shutil
 import threading
 from typing import Any
 
-from core.config.migrations import migrate_v1, migrate_v2, migrate_v3
+from core.config.migrations import migrate_v1, migrate_v2, migrate_v3, migrate_v4
 from core.config.schema import AppConfigV2, CONFIG_SCHEMA_VERSION
 from core.paths import AppPaths
 
@@ -24,6 +23,19 @@ SENSITIVE_OR_TRANSIENT_KEYS = {
     "last_known_world_name",
     "world_name_cache",
 }
+
+
+def _sanitize_payload(value: Any) -> Any:
+    """Recursively strip sensitive or transient keys from a JSON payload."""
+    if isinstance(value, dict):
+        return {
+            str(key): _sanitize_payload(item)
+            for key, item in value.items()
+            if str(key) not in SENSITIVE_OR_TRANSIENT_KEYS
+        }
+    if isinstance(value, list):
+        return [_sanitize_payload(item) for item in value]
+    return value
 
 
 class ConfigStore:
@@ -74,6 +86,8 @@ class ConfigStore:
                     raw = migrate_v2(raw)
                 if version_number < 4:
                     raw = migrate_v3(raw)
+                if version_number < 5:
+                    raw = migrate_v4(raw)
                 self.data = AppConfigV2.from_dict(raw)
                 self.save(self.data)
             elif version_number > CONFIG_SCHEMA_VERSION:
@@ -130,7 +144,25 @@ class ConfigStore:
         stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
         destination = self.path.with_name(f"config.invalid-{stamp}.json")
         try:
-            shutil.copy2(self.path, destination)
+            raw = self.path.read_text(encoding="utf-8")
+            try:
+                parsed = json.loads(raw)
+            except ValueError:
+                parsed = None
+            if isinstance(parsed, dict):
+                payload = _sanitize_payload(parsed)
+            else:
+                payload = {
+                    "redacted": True,
+                    "note": (
+                        "Unparseable configuration was replaced; the raw "
+                        "content was withheld to avoid leaking secrets."
+                    ),
+                }
+            destination.write_text(
+                json.dumps(payload, indent=2, ensure_ascii=False) + "\n",
+                encoding="utf-8",
+            )
             self.last_backup_path = destination
         except OSError:
             pass

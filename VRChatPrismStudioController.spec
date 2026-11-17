@@ -65,7 +65,6 @@ if TRANSPARENT_LOGO.exists():
 hiddenimports = (
     collect_submodules("core")
     + collect_submodules("ui")
-    + collect_submodules("ai")
     + collect_submodules("plugins")
 )
 
@@ -83,7 +82,7 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=["torch", "onnxruntime"],
+    excludes=[],
     noarchive=False,
     optimize=1,
 )

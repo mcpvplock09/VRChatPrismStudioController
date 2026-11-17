@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
+import ipaddress
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -13,10 +14,10 @@ from core.math_utils import clamp
 from core.preview.types import GuideLineType
 
 
-CONFIG_SCHEMA_VERSION = 4
+CONFIG_SCHEMA_VERSION = 5
 LANGUAGES = ("auto", "en", "zh-TW", "zh-CN", "ja")
 THEME_VALUES = ("auto", "dark", "light")
-WORKSPACE_TABS = ("camera", "monitor", "plugins")
+WORKSPACE_TABS = ("camera", "plugins")
 GUIDE_ALIASES = {
     "off": GuideLineType.NONE,
     "無參考線 (Off)": GuideLineType.NONE,
@@ -47,6 +48,14 @@ def _mapping(value: Any) -> Mapping[str, Any]:
 
 def _str(value: Any, default: str = "") -> str:
     return value.strip() if isinstance(value, str) else default
+
+
+def _ip(value: Any, default: str) -> str:
+    candidate = _str(value, default)
+    try:
+        return str(ipaddress.ip_address(candidate))
+    except ValueError:
+        return default
 
 
 def _bool(value: Any, default: bool) -> bool:
@@ -87,6 +96,7 @@ class AppUiConfig:
     theme: str = "auto"
     window_geometry: str = "1120x820"
     dock_height: int = 282
+    monitor_panel_width: int = 760
 
     @classmethod
     def from_dict(cls, raw: Mapping[str, Any]) -> "AppUiConfig":
@@ -99,6 +109,12 @@ class AppUiConfig:
             theme=theme,
             window_geometry=_str(raw.get("window_geometry"), "1120x820"),
             dock_height=_int(raw.get("dock_height"), 282, 96, 2000),
+            monitor_panel_width=_int(
+                raw.get("monitor_panel_width"),
+                760,
+                360,
+                2000,
+            ),
         )
 
 
@@ -112,9 +128,9 @@ class OscConfig:
     @classmethod
     def from_dict(cls, raw: Mapping[str, Any]) -> "OscConfig":
         return cls(
-            sender_ip=_str(raw.get("sender_ip"), "127.0.0.1"),
+            sender_ip=_ip(raw.get("sender_ip"), "127.0.0.1"),
             sender_port=_int(raw.get("sender_port"), 9000, 1, 65535),
-            listen_ip=_str(raw.get("listen_ip"), "127.0.0.1"),
+            listen_ip=_ip(raw.get("listen_ip"), "127.0.0.1"),
             listen_port=_int(raw.get("listen_port"), 9001, 1, 65535),
         )
 
@@ -234,43 +250,11 @@ class InputConfig:
 
 
 @dataclass
-class AIConfig:
-    enabled: bool = True
-    timeline_width: int = 320
-    scan_duration_sec: float = 8.0
-    selected_model: str = ""
-    record_timeline: bool = True
-    score_threshold: float = 6.0
-    timeline_max_entries: int = 200
-    orbit_radius_m: float = 2.0
-
-    @classmethod
-    def from_dict(cls, raw: Mapping[str, Any]) -> "AIConfig":
-        return cls(
-            enabled=_bool(raw.get("enabled"), True),
-            timeline_width=_int(raw.get("timeline_width"), 320, 220, 2000),
-            scan_duration_sec=_float(
-                raw.get("scan_duration_sec"), 8.0, 1.0, 60.0
-            ),
-            selected_model=_str(raw.get("selected_model")),
-            record_timeline=_bool(raw.get("record_timeline"), True),
-            score_threshold=_float(
-                raw.get("score_threshold"), 6.0, 1.0, 10.0
-            ),
-            timeline_max_entries=_int(
-                raw.get("timeline_max_entries"), 200, 20, 5000
-            ),
-            orbit_radius_m=_float(raw.get("orbit_radius_m"), 2.0, 0.5, 30.0),
-        )
-
-
-@dataclass
 class PathsConfig:
     photo_dir: str = field(
         default_factory=lambda: str(Path.home() / "Pictures" / "VRChat")
     )
     vrchat_log_dir: str = ""
-    model_dir: str = ""
 
     @classmethod
     def from_dict(cls, raw: Mapping[str, Any]) -> "PathsConfig":
@@ -278,7 +262,6 @@ class PathsConfig:
         return cls(
             photo_dir=_str(raw.get("photo_dir"), default_photo),
             vrchat_log_dir=_str(raw.get("vrchat_log_dir")),
-            model_dir=_str(raw.get("model_dir")),
         )
 
 
@@ -337,7 +320,6 @@ class AppConfigV2:
     camera: CameraConfig = field(default_factory=CameraConfig)
     preview: PreviewConfig = field(default_factory=PreviewConfig)
     input: InputConfig = field(default_factory=InputConfig)
-    ai: AIConfig = field(default_factory=AIConfig)
     paths: PathsConfig = field(default_factory=PathsConfig)
     metadata: MetadataConfig = field(default_factory=MetadataConfig)
     plugins: PluginsConfig = field(default_factory=PluginsConfig)
@@ -350,7 +332,6 @@ class AppConfigV2:
             camera=CameraConfig.from_dict(_mapping(raw.get("camera"))),
             preview=PreviewConfig.from_dict(_mapping(raw.get("preview"))),
             input=InputConfig.from_dict(_mapping(raw.get("input"))),
-            ai=AIConfig.from_dict(_mapping(raw.get("ai"))),
             paths=PathsConfig.from_dict(_mapping(raw.get("paths"))),
             metadata=MetadataConfig.from_dict(_mapping(raw.get("metadata"))),
             plugins=PluginsConfig.from_dict(_mapping(raw.get("plugins"))),
@@ -441,11 +422,3 @@ class AppConfigV2:
     @vrchat_log_dir.setter
     def vrchat_log_dir(self, value: str) -> None:
         self.paths.vrchat_log_dir = value
-
-    @property
-    def model_dir(self) -> str:
-        return self.paths.model_dir
-
-    @model_dir.setter
-    def model_dir(self, value: str) -> None:
-        self.paths.model_dir = value

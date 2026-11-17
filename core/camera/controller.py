@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import dataclasses
 import copy
+import logging
+import queue
 import socket
 import threading
 import time
@@ -14,7 +16,11 @@ from core.camera.adapters.base import (
     PoseVectors,
 )
 from core.camera.calibration import LensCalibrationConfig
-from core.camera.osc_codec import decode_osc_packet, encode_osc_message
+from core.camera.osc_codec import (
+    decode_osc_packet,
+    encode_osc_bundle,
+    encode_osc_message,
+)
 from core.camera.registry import get_camera_adapter
 from core.camera.types import (
     CameraSettings,
@@ -23,6 +29,7 @@ from core.camera.types import (
     HotkeyControlConfig,
     PrismCameraState,
 )
+from core.constants import POSE_SEND_MAX_HZ, PROPERTY_SEND_MAX_HZ
 from core.math_utils import (
     clamp,
     clamp01,
@@ -32,7 +39,10 @@ from core.math_utils import (
     wrap_angle_180,
 )
 
-class VRCPrismOSCController:
+logger = logging.getLogger(__name__)
+
+
+class CameraController:
     """VRCPrismStudio 雙向 OSC 核心控制器。"""
 
     BONE_SUFFIXES = ("root", "head", "chest", "hips", "lhand", "rhand", "lfoot", "rfoot")
@@ -86,6 +96,11 @@ class VRCPrismOSCController:
         self._pose_feedback_ignore_until = 0.0
         self._recv_forward_vec = [0.0, 0.0, 50.0]
         self._recv_up_vec = [0.0, 1.0, 0.0]
+        self._tx_queue: queue.Queue[str] = queue.Queue()
+        self._tx_thread: Optional[threading.Thread] = None
+        self._tx_running = False
+        self._last_pose_send = 0.0
+        self._last_prop_send = 0.0
         self._adapter_settings: Dict[str, Dict[str, Any]] = {
             str(key): copy.deepcopy(dict(value))
             for key, value in (adapter_settings or {}).items()
@@ -502,8 +517,11 @@ class VRCPrismOSCController:
                 self.state.pos_z += dz
                 pose_changed = True
 
-        if send_now and pose_changed:
-            self.send_camera_point(immediate=True)
+        if pose_changed:
+            if send_now:
+                self.send_camera_point(immediate=True)
+            else:
+                self.queue_pose_send()
 
         return (pose_changed, lens_changed)
 
@@ -514,6 +532,8 @@ class VRCPrismOSCController:
             focal_mm = self.calibration.radial_to_focal_mm(self.state.zoom_radial)
         if send_now:
             self.send_camera_properties(immediate=True)
+        else:
+            self.queue_property_send()
         return focal_mm
 
     def apply_mouse_look(self, delta_x: float, delta_y: float, send_now: bool = True) -> None:
@@ -525,6 +545,8 @@ class VRCPrismOSCController:
                 self.state.yaw_deg = wrap_angle_180(self.state.yaw_deg + float(delta_x) * sens)
         if send_now:
             self.send_camera_point(immediate=True)
+        else:
+            self.queue_pose_send()
 
     def _near_vertical_pole(self, pitch_deg: float) -> bool:
         return abs(float(pitch_deg)) >= 90.0 - self.POLE_YAW_LOCK_DEG
@@ -605,6 +627,9 @@ class VRCPrismOSCController:
         return sent_count
 
     def send_camera_point(self, immediate: bool = True) -> int:
+        if not immediate:
+            self.queue_pose_send()
+            return 0
         with self._lock:
             self._pose_feedback_ignore_until = (
                 time.monotonic() + self.POSE_FEEDBACK_GRACE_SECONDS
@@ -612,12 +637,116 @@ class VRCPrismOSCController:
         return self._send_messages(self.build_camera_point_messages(), immediate=immediate)
 
     def send_camera_properties(self, immediate: bool = True) -> int:
+        if not immediate:
+            self.queue_property_send()
+            return 0
         return self._send_messages(self.build_camera_property_messages(), immediate=immediate)
 
     def send_all(self, immediate: bool = True) -> int:
         c1 = self.send_camera_point(immediate=immediate)
         c2 = self.send_camera_properties(immediate=immediate)
         return c1 + c2
+
+    def queue_pose_send(self) -> None:
+        """Rate-limited, non-blocking pose transmission for continuous input."""
+        self._ensure_tx_thread()
+        try:
+            self._tx_queue.put_nowait("pose")
+        except queue.Full:
+            pass
+
+    def queue_property_send(self) -> None:
+        """Rate-limited, non-blocking property transmission for slider drags."""
+        self._ensure_tx_thread()
+        try:
+            self._tx_queue.put_nowait("props")
+        except queue.Full:
+            pass
+
+    def queue_full_sync(self) -> None:
+        """Rate-limited, non-blocking transmission of pose and properties."""
+        self._ensure_tx_thread()
+        try:
+            self._tx_queue.put_nowait("all")
+        except queue.Full:
+            pass
+
+    def _ensure_tx_thread(self) -> None:
+        if self._tx_thread is not None and self._tx_thread.is_alive():
+            return
+        self._tx_running = True
+        self._tx_thread = threading.Thread(
+            target=self._tx_loop,
+            name="vrcpsc-osc-tx",
+            daemon=True,
+        )
+        self._tx_thread.start()
+
+    def _send_pose_bundle(self) -> int:
+        with self._lock:
+            self._pose_feedback_ignore_until = (
+                time.monotonic() + self.POSE_FEEDBACK_GRACE_SECONDS
+            )
+        messages = self.build_camera_point_messages()
+        for address, args in messages:
+            self._last_sent_values[address] = args
+        packet = encode_osc_bundle(messages)
+        self._tx_sock.sendto(packet, (self.sender_ip, self.sender_port))
+        return len(messages)
+
+    def _tx_loop(self) -> None:
+        pending_pose = False
+        pending_props = False
+        try:
+            while self._tx_running:
+                kind: Optional[str] = None
+                try:
+                    kind = self._tx_queue.get(timeout=0.05)
+                except queue.Empty:
+                    pass
+                if kind == "stop":
+                    break
+                if kind == "pose":
+                    pending_pose = True
+                elif kind == "props":
+                    pending_props = True
+                elif kind == "all":
+                    pending_pose = True
+                    pending_props = True
+
+                now = time.monotonic()
+                if pending_pose and now - self._last_pose_send >= (
+                    1.0 / POSE_SEND_MAX_HZ
+                ):
+                    self._send_pose_bundle()
+                    self._last_pose_send = time.monotonic()
+                    pending_pose = False
+                if pending_props and now - self._last_prop_send >= (
+                    1.0 / PROPERTY_SEND_MAX_HZ
+                ):
+                    self._send_messages(
+                        self.build_camera_property_messages(),
+                        immediate=True,
+                    )
+                    self._last_prop_send = time.monotonic()
+                    pending_props = False
+        except Exception:
+            logger.exception("OSC transmitter loop terminated unexpectedly")
+        finally:
+            try:
+                if pending_pose:
+                    self._send_pose_bundle()
+            except Exception:
+                logger.exception("Failed to flush pending pose bundle")
+            try:
+                if pending_props:
+                    self._send_messages(
+                        self.build_camera_property_messages(),
+                        immediate=True,
+                    )
+            except Exception:
+                logger.exception("Failed to flush pending properties")
+            self._tx_running = False
 
     def trigger_vrchat_capture(self) -> None:
         pkt_true = encode_osc_message("/usercamera/Capture", True)
@@ -791,12 +920,18 @@ class VRCPrismOSCController:
         while self._running and self._rx_sock is not None:
             try:
                 data, _ = self._rx_sock.recvfrom(65535)
-                for addr, args in decode_osc_packet(data):
-                    self.handle_incoming_osc(addr, args)
             except socket.timeout:
                 continue
             except OSError:
                 break
+            try:
+                for addr, args in decode_osc_packet(data):
+                    self.handle_incoming_osc(addr, args)
+            except Exception:
+                logger.debug(
+                    "Dropping malformed or unhandled OSC packet",
+                    exc_info=True,
+                )
 
     def stop(self) -> None:
         self._running = False
@@ -814,10 +949,15 @@ class VRCPrismOSCController:
             self._rx_sock = None
         if self._rx_thread is not None and self._rx_thread.is_alive():
             self._rx_thread.join(timeout=1.0)
+        if self._tx_thread is not None and self._tx_thread.is_alive():
+            self._tx_running = False
+            try:
+                self._tx_queue.put_nowait("stop")
+            except queue.Full:
+                pass
+            self._tx_thread.join(timeout=1.0)
+        self._tx_thread = None
         try:
             self._tx_sock.close()
         except OSError:
             pass
-
-
-CameraController = VRCPrismOSCController

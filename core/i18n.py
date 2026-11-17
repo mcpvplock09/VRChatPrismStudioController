@@ -5,6 +5,7 @@ import locale
 from pathlib import Path
 import re
 import sys
+import threading
 from typing import Any
 
 from core.paths import AppPaths
@@ -66,6 +67,7 @@ class Translator:
         self.lang_dir = lang_dir or AppPaths.discover().lang_dir
         self._catalogues: dict[str, dict[str, str]] = {}
         self.missing_keys: set[str] = set()
+        self._lock = threading.RLock()
         self.language = "en"
         self.set_language(language)
 
@@ -99,12 +101,14 @@ class Translator:
         if text is None:
             text = self._load("en").get(key)
         if text is None:
-            self.missing_keys.add(key)
+            with self._lock:
+                self.missing_keys.add(key)
             return key
         try:
             return text.format(**params)
         except (KeyError, ValueError):
-            self.missing_keys.add(key)
+            with self._lock:
+                self.missing_keys.add(key)
             return text
 
     t = translate

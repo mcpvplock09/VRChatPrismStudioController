@@ -10,6 +10,7 @@ import time
 from core.camera.calibration import LensCalibrationConfig
 from core.config.store import ConfigStore
 from core.i18n import Translator
+from core.logging_setup import configure_logging
 from core.paths import AppPaths
 
 
@@ -38,8 +39,6 @@ def _enable_dpi_awareness() -> None:
 
 
 def headless_self_test() -> int:
-    from ai.aesthetic import AestheticPredictorEngine
-    from ai.auto_framing import AIAutoFramingController
     from core.camera.controller import CameraController
     from core.camera.osc_codec import decode_osc_packet, encode_osc_message
     from core.camera.registry import (
@@ -82,11 +81,8 @@ def headless_self_test() -> int:
         errors.append("built-in plugin discovery failed")
     if len(PARAMETERS) != 65:
         errors.append("DecoVision parameter manifest failed")
-    engine = AestheticPredictorEngine()
-    if engine.loaded_model_path is not None:
-        errors.append("AI model loaded eagerly")
     clear_adapter_cache()
-    del AIAutoFramingController, CameraController, ClientCameraType
+    del CameraController, ClientCameraType
     elapsed = (time.perf_counter() - started) * 1000.0
     if errors:
         for error in errors:
@@ -94,7 +90,7 @@ def headless_self_test() -> int:
         return 1
     print(
         f"[SelfTest] version={APP_VERSION} "
-        f"languages=4 osc=ok camera=ok capture=ok plugins=ok lazy_ai=ok "
+        f"languages=4 osc=ok camera=ok capture=ok plugins=ok "
         f"elapsed_ms={elapsed:.1f}"
     )
     return 0
@@ -107,19 +103,25 @@ def config_migration_test() -> int:
         source.write_text(
             '{"schema_version":1,"camera_type":"VirtualLens2",'
             '"vrchat_password":"must-not-survive","world_name_cache":{"x":"y"},'
-            '"photo_dir":"C:\\\\Photos"}',
+            '"photo_dir":"C:\\\\Photos","ai_enabled":true,'
+            '"model_dir":"C:\\\\OldModels"}',
             encoding="utf-8",
         )
         store = ConfigStore(source)
         data = store.load()
         text = source.read_text(encoding="utf-8")
-        if "must-not-survive" in text or "world_name_cache" in text:
+        if (
+            "must-not-survive" in text
+            or "world_name_cache" in text
+            or '"ai"' in text
+            or "model_dir" in text
+        ):
             return 1
         if data.camera.profile != "virtual_lens2":
             return 1
         if "virtual_lens2" not in data.camera.adapters:
             return 1
-        if '"schema_version": 4' not in text:
+        if '"schema_version": 5' not in text:
             return 1
     print("[SelfTest] config migration ok")
     del paths
@@ -128,6 +130,7 @@ def config_migration_test() -> int:
 
 def run_gui(config_path: str | Path | None = None, *, smoke_seconds: float = 0.0) -> int:
     paths = AppPaths.discover()
+    configure_logging(paths.log_path)
     store = ConfigStore(config_path or paths.config_path)
     config = store.load()
     translator = Translator(config.app.language, lang_dir=paths.lang_dir)

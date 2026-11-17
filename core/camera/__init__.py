@@ -7,7 +7,7 @@ from core.camera.adapters.base import (
     SettingKind,
     SettingOption,
 )
-from core.camera.controller import CameraController, VRCPrismOSCController
+from core.camera.controller import CameraController
 from core.camera.registry import CAMERA_ADAPTERS, get_camera_adapter
 from core.camera.types import ClientCameraType, FocusMode, PrismCameraState
 
@@ -22,6 +22,5 @@ __all__ = [
     "PrismCameraState",
     "SettingKind",
     "SettingOption",
-    "VRCPrismOSCController",
     "get_camera_adapter",
 ]

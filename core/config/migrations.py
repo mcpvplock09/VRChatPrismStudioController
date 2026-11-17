@@ -83,20 +83,9 @@ def migrate_v1(raw: Mapping[str, Any]) -> dict[str, Any]:
             "wheel_zoom_step_radial": raw.get("wheel_zoom_step_radial", 0.04),
             "mouse_sensitivity": raw.get("mouse_sensitivity", 0.22),
         },
-        "ai": {
-            "enabled": raw.get("ai_enabled", True),
-            "timeline_width": raw.get("ai_timeline_width", 320),
-            "scan_duration_sec": raw.get("ai_scan_duration_sec", 8.0),
-            "selected_model": raw.get("ai_selected_model", ""),
-            "record_timeline": raw.get("ai_record_timeline", True),
-            "score_threshold": raw.get("ai_score_threshold", 6.0),
-            "timeline_max_entries": raw.get("ai_timeline_max_entries", 200),
-            "orbit_radius_m": raw.get("ai_orbit_radius_m", 2.0),
-        },
         "paths": {
             "photo_dir": raw.get("photo_dir", ""),
             "vrchat_log_dir": raw.get("vrchat_log_dir", ""),
-            "model_dir": raw.get("model_dir", ""),
         },
         "metadata": {
             "photographer": "",
@@ -164,5 +153,33 @@ def migrate_v3(raw: Mapping[str, Any]) -> dict[str, Any]:
     pages = plugins.get("plugin_pages")
     if not isinstance(pages, Mapping):
         plugins["plugin_pages"] = {}
+    migrated["plugins"] = plugins
+    return migrated
+
+
+def migrate_v4(raw: Mapping[str, Any]) -> dict[str, Any]:
+    """Remove the retired AI feature and reserve dock space for monitor controls."""
+    migrated = copy.deepcopy(dict(raw))
+    migrated["schema_version"] = 5
+    migrated.pop("ai", None)
+
+    app_raw = migrated.get("app")
+    app = copy.deepcopy(dict(app_raw)) if isinstance(app_raw, Mapping) else {}
+    app.setdefault("monitor_panel_width", 760)
+    migrated["app"] = app
+
+    paths_raw = migrated.get("paths")
+    paths = copy.deepcopy(dict(paths_raw)) if isinstance(paths_raw, Mapping) else {}
+    paths.pop("model_dir", None)
+    migrated["paths"] = paths
+
+    plugins_raw = migrated.get("plugins")
+    plugins = (
+        copy.deepcopy(dict(plugins_raw))
+        if isinstance(plugins_raw, Mapping)
+        else {}
+    )
+    if plugins.get("active_workspace") == "monitor":
+        plugins["active_workspace"] = "camera"
     migrated["plugins"] = plugins
     return migrated

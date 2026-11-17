@@ -128,7 +128,7 @@
   "workspace": {
     "camera": "相机参数",
     "monitor": "监看／VRChat",
-    "plugins": "插件类"
+    "plugins": "插件"
   },
   "plugins": {
     "plugin_label": "插件",
@@ -245,6 +245,7 @@
         "applied": "已应用“{name}”",
         "delete_confirm": "要删除“{name}”吗？",
         "imported": "已导入 {count} 笔收藏",
+        "import_too_large": "收藏文件太大，无法导入。",
         "exported": "收藏已导出"
       }
     }
@@ -259,45 +260,7 @@
     "browse": "浏览",
     "capture": "拍照",
     "tag_latest": "补写最新照片",
-    "no_photos": "在 {path} 找不到照片",
-    "language": "语言"
-  },
-  "ai": {
-    "builtin": "内置评估器 (Builtin CV)",
-    "enabled": "启用 AI 功能",
-    "enabled_status": "AI 功能已启用。",
-    "disabled_status": "AI 功能已关闭。",
-    "disable_while_running": "AI 取景或模型加载正在执行，请等待完成后再关闭。",
-    "timeline": "AI 评分时间线",
-    "sampling": "逐秒模型评分",
-    "clear": "清除",
-    "not_started": "尚未开始扫描",
-    "scan_seconds": "AI 扫描秒数",
-    "seconds_sampling": "秒 · 每秒取样",
-    "model": "评分模型",
-    "rescan": "重扫",
-    "threshold": "保留 ≥ {score:.1f}",
-    "record_each": "记录每秒分数与相机姿态",
-    "threshold_label": "分数阈值",
-    "empty": "尚无达标记录\n启动 AI 取景后，每秒分数会显示在这里",
-    "start": "AI 取景拍摄（{seconds} 秒 + 快门）",
-    "loading_model": "正在加载 AI 模型…",
-    "scanning": "AI 取景扫描中（{seconds} 秒）…",
-    "model_ready": "模型已加载：{model}",
-    "fallback": "模型加载失败，已改用内置评估器。",
-    "filtered_disabled": "扫描中 · 逐秒记录已停用",
-    "complete": "{records} 条达标 | 筛选 {filtered} 条 | 最佳 {best:.2f}",
-    "cleared": "时间线已清除",
-    "record_enabled": "逐秒记录已启用",
-    "record_disabled": "逐秒记录已停用（仍会搜索最佳快门角度）",
-    "new_threshold": "新采样阈值 ≥ {score:.1f}",
-    "records_summary": "{records} 条达标 | 最新 {elapsed:.1f}s / {score:.2f}",
-    "in_progress": "AI 取景拍摄正在进行中，请稍候。",
-    "scan_progress": "扫描 {current}/{total} | {elapsed:.1f}s / {score:.2f} | 记录 {records} / 筛选 {filtered}",
-    "scan_unfinished": "扫描未完成",
-    "progress": "[AI 取景扫描 {current}/{total} | {elapsed:.1f}s] 当前美学：{score:.2f}/10 | 最佳：{best:.2f}/10 ({focal:.0f}mm f/{aperture:.1f}) | 记录：{records} / 筛选：{filtered} | 模型：{model}",
-    "progress_complete": "[AI 取景完成并已触发快门] 最高美学分数：{score:.2f}/10 | 时间线：{records} 条（筛选 {filtered} 条）",
-    "viewfinder_unavailable": "Integral 实时取景器没有有效画面，AI 取景已停止。"
+    "no_photos": "在 {path} 找不到照片"
   },
   "metadata": {
     "photographer": "摄影者",
@@ -322,6 +285,7 @@
     "migrated": "设置已升级至当前格式。",
     "invalid": "设置文件格式错误，已备份并重置为默认值。",
     "newer": "设置文件来自较新版本，程序未覆盖原文件。",
+    "listen_warning": "OSC 监听绑定于 {ip}，局域网中的其他电脑可能可以连入。",
     "readonly": "无法保存设置：{error}"
   },
   "errors": {

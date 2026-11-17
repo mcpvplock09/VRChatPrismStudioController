@@ -245,6 +245,7 @@
         "applied": "「{name}」を適用しました",
         "delete_confirm": "「{name}」を削除しますか？",
         "imported": "{count} 件のお気に入りをインポートしました",
+        "import_too_large": "お気に入りファイルが大きすぎるためインポートできません。",
         "exported": "お気に入りをエクスポートしました"
       }
     }
@@ -259,45 +260,7 @@
     "browse": "参照",
     "capture": "撮影",
     "tag_latest": "最新写真に情報を付与",
-    "no_photos": "{path} に写真が見つかりません",
-    "language": "言語"
-  },
-  "ai": {
-    "builtin": "内蔵評価器 (Builtin CV)",
-    "enabled": "AI 機能を有効化",
-    "enabled_status": "AI 機能を有効にしました。",
-    "disabled_status": "AI 機能を無効にしました。",
-    "disable_while_running": "AI 構図撮影またはモデル読み込み中です。完了してから AI を無効にしてください。",
-    "timeline": "AI スコアタイムライン",
-    "sampling": "毎秒のモデル評価",
-    "clear": "消去",
-    "not_started": "スキャン開始前",
-    "scan_seconds": "AI スキャン秒数",
-    "seconds_sampling": "秒 · 毎秒サンプリング",
-    "model": "評価モデル",
-    "rescan": "再スキャン",
-    "threshold": "スコア ≥ {score:.1f} を保持",
-    "record_each": "毎秒のスコアとカメラ姿勢を記録",
-    "threshold_label": "スコアしきい値",
-    "empty": "基準を満たす記録はまだありません\nAI 構図撮影を開始すると毎秒のスコアが表示されます",
-    "start": "AI 構図撮影（{seconds} 秒 + シャッター）",
-    "loading_model": "AI モデルを読み込み中…",
-    "scanning": "AI 構図をスキャン中（{seconds} 秒）…",
-    "model_ready": "モデルを読み込みました：{model}",
-    "fallback": "モデルの読み込みに失敗したため、内蔵評価器を使用します。",
-    "filtered_disabled": "スキャン中 · 毎秒記録は無効",
-    "complete": "{records} 件記録 | {filtered} 件除外 | 最高 {best:.2f}",
-    "cleared": "タイムラインを消去しました",
-    "record_enabled": "毎秒記録を有効にしました",
-    "record_disabled": "毎秒記録は無効です（最高フレームの検索は継続します）",
-    "new_threshold": "新しいサンプルのしきい値 ≥ {score:.1f}",
-    "records_summary": "{records} 件記録 | 最新 {elapsed:.1f}s / {score:.2f}",
-    "in_progress": "AI 構図撮影はすでに実行中です。",
-    "scan_progress": "スキャン {current}/{total} | {elapsed:.1f}s / {score:.2f} | 記録 {records} / 除外 {filtered}",
-    "scan_unfinished": "スキャン未完了",
-    "progress": "[AI 構図スキャン {current}/{total} | {elapsed:.1f}s] 現在のスコア：{score:.2f}/10 | 最高：{best:.2f}/10 ({focal:.0f}mm f/{aperture:.1f}) | 記録：{records} / 除外：{filtered} | モデル：{model}",
-    "progress_complete": "[AI 構図撮影完了・シャッター済み] 最高スコア：{score:.2f}/10 | タイムライン：{records} 件（除外 {filtered} 件）",
-    "viewfinder_unavailable": "Integral のリアルタイムファインダーに有効な画面がないため、AI 構図撮影を停止しました。"
+    "no_photos": "{path} に写真が見つかりません"
   },
   "metadata": {
     "photographer": "撮影者",
@@ -322,6 +285,7 @@
     "migrated": "設定を現在の形式に更新しました。",
     "invalid": "設定が無効だったため、バックアップして初期値に戻しました。",
     "newer": "新しいバージョンの設定ファイルのため、上書きしていません。",
+    "listen_warning": "OSC リスナーは {ip} にバインドされており、他のマシンから到達可能です。",
     "readonly": "設定を保存できません：{error}"
   },
   "errors": {

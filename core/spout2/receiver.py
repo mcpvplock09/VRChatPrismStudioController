@@ -1,12 +1,15 @@
 from __future__ import annotations
 
 import math
+import logging
 import threading
 import time
 from typing import Any, List, Optional, Tuple
 import numpy as np
 
 from core.spout2.gl_context import _Win32GLContext
+
+logger = logging.getLogger(__name__)
 
 try:
     import SpoutGL  # type: ignore
@@ -34,6 +37,7 @@ class Spout2FrameReceiver:
         self._frame_idx = 0
         self._hwnd: Optional[int] = None
         self._last_sender_scan_ts: float = 0.0
+        self._last_logged_senders: Tuple[str, ...] = ()
         self._grid_cache: Optional[Tuple[int, int, np.ndarray, np.ndarray]] = None
         self._receive_lock = threading.RLock()
 
@@ -123,6 +127,10 @@ class Spout2FrameReceiver:
                 if not self.is_receiving_live and (now - self._last_sender_scan_ts) >= 1.5:
                     self._last_sender_scan_ts = now
                     available = self.list_available_senders()
+                    senders = tuple(available)
+                    if senders != self._last_logged_senders:
+                        self._last_logged_senders = senders
+                        logger.info("Spout2 senders: %s", list(senders))
                     if available:
                         target_name = self.sender_name
                         if not target_name or target_name.lower() == "auto" or target_name not in available:
@@ -137,28 +145,56 @@ class Spout2FrameReceiver:
                             self._rgba_buf = None
 
                 if self._rgba_buf is None or self._rgba_buf.shape[:2] != (self.height, self.width):
-                    self._rgba_buf = np.empty((self.height, self.width, 4), dtype=np.uint8)
+                    self._rgba_buf = np.zeros((self.height, self.width, 4), dtype=np.uint8)
 
                 gl_rgba = getattr(SpoutGL.enums, "GL_RGBA", 0x1908)
-                ok = self._spout.receiveImage(memoryview(self._rgba_buf), gl_rgba, False, 0)
+                ok = self._spout.receiveImage(
+                    memoryview(self._rgba_buf),
+                    gl_rgba,
+                    False,
+                    0,
+                )
                 if ok:
                     if self._spout.isUpdated():
                         new_w = int(self._spout.getSenderWidth())
                         new_h = int(self._spout.getSenderHeight())
-                        if new_w > 0 and new_h > 0 and (new_w != self.width or new_h != self.height):
+                        if (
+                            new_w > 0
+                            and new_h > 0
+                            and (
+                                new_w != self.width
+                                or new_h != self.height
+                            )
+                        ):
                             self.width, self.height = new_w, new_h
-                            self._rgba_buf = np.empty((self.height, self.width, 4), dtype=np.uint8)
-                            self._spout.receiveImage(memoryview(self._rgba_buf), gl_rgba, False, 0)
+                            self._rgba_buf = np.zeros(
+                                (self.height, self.width, 4),
+                                dtype=np.uint8,
+                            )
+                            self._spout.receiveImage(
+                                memoryview(self._rgba_buf),
+                                gl_rgba,
+                                False,
+                                0,
+                            )
 
                     if bool(np.any(self._rgba_buf[::16, ::16, :3])):
                         rgb_view = self._rgba_buf[:, :, :3]
                         self._last_valid_frame = rgb_view
+                        if not self.is_receiving_live:
+                            logger.info(
+                                "Spout2 live: %s (%dx%d)",
+                                self.connected_sender or self.sender_name,
+                                self.width,
+                                self.height,
+                            )
                         self.is_receiving_live = True
                         return rgb_view
 
                 if self._last_valid_frame is not None and self.is_receiving_live:
                     return self._last_valid_frame
             except Exception:
+                logger.debug("Spout2 receive failed", exc_info=True)
                 self.is_receiving_live = False
 
         self.is_receiving_live = False

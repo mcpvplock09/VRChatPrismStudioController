@@ -152,13 +152,23 @@ class CameraAdapterSettingsBuilder:
         variable: tk.StringVar,
     ) -> None:
         value = self._options.get(field.key, {}).get(variable.get())
-        if value is not None and self.camera.set_adapter_setting(field.key, value):
+        if value is not None and self.camera.set_adapter_setting(
+            field.key,
+            value,
+            send_now=False,
+        ):
+            self.camera.queue_property_send()
             self.app._schedule_save()
             self._refresh_visibility()
             self.sync_from_controller()
 
     def _on_slider(self, field: CameraSettingSpec, value: str) -> None:
-        if self.camera.set_adapter_setting(field.key, float(value)):
+        if self.camera.set_adapter_setting(
+            field.key,
+            float(value),
+            send_now=False,
+        ):
+            self.camera.queue_property_send()
             self.app._schedule_save()
             self._refresh_visibility()
             self.sync_from_controller()
@@ -168,7 +178,12 @@ class CameraAdapterSettingsBuilder:
         field: CameraSettingSpec,
         variable: tk.BooleanVar,
     ) -> None:
-        if self.camera.set_adapter_setting(field.key, bool(variable.get())):
+        if self.camera.set_adapter_setting(
+            field.key,
+            bool(variable.get()),
+            send_now=False,
+        ):
+            self.camera.queue_property_send()
             self.app._schedule_save()
             self._refresh_visibility()
             self.sync_from_controller()

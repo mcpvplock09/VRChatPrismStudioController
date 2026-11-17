@@ -1,12 +1,12 @@
 from __future__ import annotations
 
-import base64
-import ctypes
 from dataclasses import dataclass
 from enum import Enum
 import os
 import sys
 from typing import Any, Tuple
+
+from core.windows import apply_win32_titlebar_dark_mode
 
 # ============================================================================
 # 0.5 深色模式 / 淺色模式配色系統與系統自動偵測
@@ -177,56 +177,6 @@ def resolve_obs_palette(theme_mode: ThemeMode | str = ThemeMode.AUTO) -> OBSThem
     return OBS_YAMI_DARK_PALETTE if detect_system_dark_mode() else OBS_LIGHT_PALETTE
 
 
-def apply_win32_titlebar_dark_mode(hwnd: int, is_dark: bool) -> None:
-    """在 Windows 10/11 上透過 DWM API 同步切換原生標題列的深色/淺色外觀。"""
-    if sys.platform != "win32" or not hwnd:
-        return
-    try:
-        dwmapi = ctypes.windll.dwmapi
-        val = ctypes.c_int(1 if is_dark else 0)
-        res = dwmapi.DwmSetWindowAttribute(ctypes.c_void_p(hwnd), 20, ctypes.byref(val), ctypes.sizeof(val))
-        if res != 0:
-            dwmapi.DwmSetWindowAttribute(ctypes.c_void_p(hwnd), 19, ctypes.byref(val), ctypes.sizeof(val))
-    except Exception:
-        pass
-
-
-def disable_windows_background_throttling() -> bool:
-    """解除 Windows 10/11 對背景執行緒與 OpenGL / Spout2 的節流策略 (EcoQoS / Power Throttling / Timer Coalescing)。"""
-    os.environ.setdefault("__GL_Yield", "0")
-    if sys.platform != "win32":
-        return False
-    try:
-        kernel32 = ctypes.windll.kernel32
-        try:
-            ctypes.windll.winmm.timeBeginPeriod(1)
-        except Exception:
-            pass
-
-        current_proc = kernel32.GetCurrentProcess()
-        kernel32.SetPriorityClass(current_proc, 0x00008000)
-
-        class PROCESS_POWER_THROTTLING_STATE(ctypes.Structure):
-            _fields_ = [
-                ("Version", ctypes.c_uint32),
-                ("ControlMask", ctypes.c_uint32),
-                ("StateMask", ctypes.c_uint32),
-            ]
-
-        ppt = PROCESS_POWER_THROTTLING_STATE()
-        ppt.Version = 1
-        ppt.ControlMask = 0x1 | 0x4
-        ppt.StateMask = 0x0
-        kernel32.SetProcessInformation(
-            current_proc,
-            4,
-            ctypes.byref(ppt),
-            ctypes.sizeof(ppt),
-        )
-        return True
-    except Exception:
-        return False
-
 def apply_obs_ttk_theme(
     root: Any,
     style: Any,
@@ -346,6 +296,40 @@ def apply_obs_ttk_theme(
             ("active", palette.fg_primary),
             ("disabled", palette.fg_disabled),
         ],
+    )
+
+    style.configure(
+        "WorkspaceTab.TButton",
+        background=palette.bg_control,
+        foreground=palette.fg_secondary,
+        bordercolor=palette.border,
+        padding=(10, 2),
+    )
+    style.map(
+        "WorkspaceTab.TButton",
+        background=[
+            ("active", palette.bg_control_hover),
+            ("pressed", palette.bg_control_active),
+        ],
+        foreground=[
+            ("active", palette.fg_primary),
+            ("pressed", "#ffffff"),
+        ],
+    )
+    style.configure(
+        "WorkspaceTabActive.TButton",
+        background=palette.accent,
+        foreground="#ffffff",
+        bordercolor=palette.accent_light,
+        padding=(10, 2),
+    )
+    style.map(
+        "WorkspaceTabActive.TButton",
+        background=[
+            ("active", palette.accent_light),
+            ("pressed", palette.accent_light),
+        ],
+        foreground=[("active", "#ffffff"), ("pressed", "#ffffff")],
     )
 
     style.configure(

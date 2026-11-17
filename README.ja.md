@@ -49,19 +49,9 @@ PSC は PrismStudio を置き換えるものではありません。PrismStudio 
 | フォーカスポイントを素早く指定したい | Point AF／Manual Focus 中にプレビューを左クリック |
 | 誤操作を避けたい | RMB を押している間だけカメラ用キーボード・ホイールを有効化 |
 | 操作速度を素早く変えたい | ウィンドウの任意位置で `Ctrl+ホイール` |
-| ワークスペースを調整したい | 下部 Dock の高さと AI タイムライン幅をドラッグし、設定を保存 |
+| ワークスペースを調整したい | 下部 Dock の高さと右下のモニターパネル幅を調整し、設定を保存 |
 | 写真情報を整理したい | ローカル VRChat log からワールド情報を取得し EXIF/XMP に書き込み |
-| AI 機能を隠したい | AI コントロールを無効化すると、タイムラインと設定も非表示 |
-
-### 実験的な AI 候補構図
-
-AI 候補構図は**テスト中の初歩的な補助機能**であり、本プロジェクトの中心的な解決策ではありません。有効にすると次の処理を行えます。
-
-- Spout2 プレビューを読み取り、内蔵 CV または外部モデルで評価する。
-- 周回角度、俯仰、焦点距離、絞りの複数候補を試す。
-- 結果をタイムラインに記録し、最高スコア候補へ移動してシャッターを切れる。
-
-芸術的な品質は保証されず、被写体選択や撮影意図が不適切になる場合があります。撮影後は必ず人が元画像を確認してください。
+| 表示言語を切り替えたい | ウィンドウ上部のツールバーから自動、繁体字中国語、簡体字中国語、日本語、英語を即時切り替え |
 
 ## データフロー
 
@@ -73,7 +63,6 @@ flowchart LR
     V -->|Spout2 映像| P
     P -->|プレビューと操作| U[デスクトップユーザー]
     P -->|EXIF / XMP| W[VRChat 写真フォルダー]
-    P -.->|Optional / Experimental| AI[AI 候補構図]
 ```
 
 ## 必要な環境
@@ -127,9 +116,9 @@ VRChat Native カメラの場合、PSC の「VRChat Spout ストリームを有�
 
 - インストール先は `%LOCALAPPDATA%\Programs\VRChatPrismStudioController`。
 - 管理者権限と Python は不要。
-- 空の `model/` を作成しますが、モデル重みは含みません。
+- AI モデル用ディレクトリの作成やインストールは行いません。
 - `config.json` は初回起動時に作成されます。
-- アップグレード時は `config.json`、`plugin-data/`、`model/` を保持します。
+- アップグレード時は `config.json` と `plugin-data/` を保持し、旧版の `model/` ディレクトリを削除します。
 - アンインストールは既定で設定、プラグインのお気に入り、モデルを保持し、対話式アンインストーラーで明確に `Yes` を選んだ場合だけ削除します。
 
 > 現在の配布 exe はコード署名されていないため、SmartScreen が「不明な発行元」と表示する場合があります。必ず本プロジェクトの GitHub Releases から取得してください。
@@ -144,7 +133,7 @@ ZIP のプレビュー画面から直接 exe を起動しないでください�
 
 ### ソースから起動
 
-開発、コード変更、または基本インストーラーに含まれない外部 AI バックエンドを使う場合のみ必要です。
+開発またはコード変更を行う場合のみ必要です。
 
 1. 64-bit Python `3.10.6` を導入し、Tcl/Tk と pip を残す。
 2. PowerShell でプロジェクトフォルダーへ移動する。
@@ -188,13 +177,8 @@ python start.py
 | Pillow | `11.3.0` | 画像・メタデータ |
 | SpoutGL | `0.1.1` | Spout2 受信 |
 | wgc-python | `2.1.1` | Windows Graphics Capture |
-| PyTorch | `2.14.1+cu132` | 任意、外部 TorchScript モデル |
-| OpenCV | `5.0.0.93` | 内蔵 CV とソース実行用。今回の配布物に含まれます |
-| ONNX Runtime | 基本検証環境外 | 任意、外部 ONNX モデル |
 | PyInstaller | `6.22.3` | release build |
 | Inno Setup | `6.7.3` | Windows installer build |
-
-基本インストーラーには内蔵 CV 用の OpenCV が含まれますが、PyTorch、ONNX Runtime、モデル重みは含まれません。内蔵 CV 評価器は外部モデルなしで利用できます。
 
 ## バージョン履歴
 
@@ -203,8 +187,9 @@ python start.py
 - カメラ制御を独立して読み込める adapter に分割し、VRCLens、VirtualLens2、Integral、FlexFishEye、VRChat Native ごとに対応する専用設定を保持できるようにしました。
 - Integral のリアルタイムファインダー＋撮影結果、PiP 交換、保存可能なファインダー調整、Windows Graphics Capture 失敗時の Win32 fallback を追加しました。
 - 内蔵プラグインワークスペースと DecoVision v1.3.5b を追加し、65 個の OSC コントロール、検索・並べ替え・インポート・エクスポート可能なお気に入りを提供します。
-- カメラ設定、プレビュー／VRChat、プラグインの 3 タブ構成を追加し、responsive layout、scroll、theme、control 操作を改善しました。
-- Config を schema v4 に更新し、v1–v3 の migration、camera adapter 設定、plugin workspace 状態に対応しました。インストーラーは `plugin-data/` を保持します。
+- 「モニター／VRChat」を右下の幅調整可能な独立パネルに変更し、高さが不足すると 2 枚のカードを自動で横並びにしました。
+- 言語とテーマの切り替えをグローバルツールバーへ移動し、自動、繁体字中国語、簡体字中国語、日本語、英語の即時切り替えに対応しました。
+- AI 候補構図、モデル読み込み、スコア timeline、関連設定を削除しました。Config は schema v5 に更新され、旧 AI 設定を除去します。
 - Release build に `wgc-python`、Tcl/Tk runtime 修正、`IntegralCaptureBridge-1.0.0` の ZIP／Unity package を追加しました。
 - `IntegralCaptureBridge-1.0.0` は Unity Editor または VRChat で未実機テストです。現時点では package 構成、metadata、自動テストのみを検証しています。
 
@@ -258,13 +243,14 @@ RMB を離すと、キーボードと焦点距離ホイール操作は停止し�
 ### ワークスペース
 
 - プレビューと下部 Dock の sash をドラッグして Dock の高さを変更できます。
-- 下部ワークスペースは「カメラ設定」「モニター／VRChat」「プラグイン」の 3 タブ構成です。
+- 左下ワークスペースは Master-Detail 構成で、「カメラ設定」と「プラグイン」のマスターリストを左、選択内容を右に表示します。
+- 「モニター／VRChat」は右下の独立パネルで、分割線をドラッグして幅を変更できます。
+- 右下パネルは縦配置を優先し、高さが不足するとモニターと VRChat のカードを自動で横並びにします。
+- ウィンドウ上部のツールバーから表示言語とテーマを切り替えられます。
 - 「プラグイン」は 1 段のスクロール可能なプラグイン一覧です。DecoVision v1.3.5b の 65 個の OSC コントロールを内蔵しています。
 - DecoVision にはフィルター設定とお気に入りがあり、保存、名前変更、適用、検索、並べ替え、インポート、エクスポートに対応します。
 - DecoVision は Avatar が生成する OSC パラメータを直接使用するため、Unity コンポーネントの追加は不要です。
-- AI 有効時は AI タイムラインの幅を変更できます。
 - 許可範囲内の値が保存され、次回起動時に復元されます。
-- AI スキャン中またはモデル読み込み中は AI コントロールを閉じられません。
 
 ## 写真メタデータ
 
@@ -305,12 +291,6 @@ ISO や露出時間は捏造しません。JPEG は metadata segment、PNG は m
 - OSC が有効で、Avatar が未 patch 状態へ戻っていないか確認。
 - PSC の camera profile と実際のカメラが一致するか確認。
 - OSC ports `9000/9001` が他アプリと競合していないか確認。
-
-### AI モデルが読み込めない
-
-- 基本インストーラーは内蔵 CV のみを含みます。
-- 外部 `.onnx`、`.pt`、`.pth`、`.ts` には対応 runtime が必要です。
-- 失敗時は内蔵評価器へ fallback します。状態表示とモデル形式を確認してください。
 
 ### ワールド情報が空
 
@@ -358,9 +338,8 @@ core/capture/              VRChat ウィンドウキャプチャと normalized c
 core/spout2/               Spout2 receiver と Windows OpenGL context
 core/photo/                EXIF、XMP、photo watcher
 core/world/                ローカル VRChat process と world log
-core/config/               Config v4、atomic write、旧版 migration
+core/config/               Config v5、atomic write、旧版 migration
 core/startup/              background task と service state
-ai/                        美学評価と実験的 AI framing
 ui/                        Tk UI、theme、font
 plugins/                   自動検出される内蔵プラグインと DecoVision
 lang/                      4言語 strings
@@ -388,15 +367,16 @@ Issue／Pull Request には次を含めてください。
 - Spout sender 名、OSC 設定。
 - 完全なエラーと再現手順。
 
-パスワード、Cookie、個人 log、機密写真をアップロードしないでください。コード変更後は 94 件のテスト、headless self-test、実際の Windows GUI smoke test を実行してください。
+パスワード、Cookie、個人 log、機密写真をアップロードしないでください。コード変更後は 93 件のテスト、headless self-test、実際の Windows GUI smoke test を実行してください。
 
 ## AI Assistance
 
 本プロジェクトの AI 利用は次のとおりです。
 
 - **初期フレームワークと機能補完：Gemini**
-- **その後の AI 機能開発とコードリファクタリング：DeepSeek**
+- **その後のコードリファクタリング：DeepSeek**
 - Unity／VRChat での実機テストをしていないと明記した `IntegralCaptureBridge` を除き、提供機能は人が統合し、自動テストしています。
+- 現在のアプリケーションには AI framing、モデル読み込み、AI コントロールパネルはありません。
 
 手動テストは完全な無バグ保証ではありません。AI 支援コードでは特に次の問題が起こり得ます。
 
@@ -406,9 +386,8 @@ Issue／Pull Request には次を含めてください。
 - error handling、fallback、データ保持、security／privacy の見落とし。
 - 重複、過剰な複雑化、一貫性のない実装。
 - happy path だけのテスト。
-- 実験的 AI 候補構図を信頼できる撮影判断と誤認すること。
 
-AI coding assistance とアプリ内の AI 候補構図は別の概念です。貢献者は code review、94 件のテスト、実際の VRChat／PrismStudio 環境、人の写真確認で品質を判断し、AI 生成やテスト成功だけを完全な保証にしないでください。
+貢献者は code review、93 件のテスト、実際の VRChat／PrismStudio 環境、人の写真確認で品質を判断し、AI 生成やテスト成功だけを完全な保証にしないでください。
 
 ## License
 
@@ -422,7 +401,7 @@ Copyright (c) 2026 mcpvplock09.
 
 - **[haruna](https://github.com/github-harunadev)**：PrismStudio と、本プロジェクトが利用するリアルタイム外部カメラ制御、Unity 操作、UniversalPatcher の基盤を制作。
 - **[wgc-python](https://github.com/XuanChenStar/wgc_python)**：Windows Graphics Capture によるウィンドウ取得。
-- VRChat、Spout2、SpoutGL、OpenCV、NumPy、Pillow、PyInstaller、Inno Setup の ecosystem。
+- VRChat、Spout2、SpoutGL、NumPy、Pillow、PyInstaller、Inno Setup の ecosystem。
 - **[VRCPrismStudio 公式ドキュメント](https://docs.haruna.dev/en/vrcprismstudio/)**：インストール、camera patch、frame stabilization の詳細。
 - VRChat、Spout2、SpoutGL、NumPy、Pillow、PyInstaller、Inno Setup のオープンソース／ツール生態系。
 

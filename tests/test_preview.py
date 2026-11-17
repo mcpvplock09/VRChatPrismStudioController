@@ -4,7 +4,6 @@ import unittest
 
 import numpy as np
 
-from ai.aesthetic import AestheticPredictorEngine
 from core.camera.types import FocusMode
 from core.i18n import Translator
 from core.preview.renderer import (
@@ -26,13 +25,6 @@ class PreviewTests(unittest.TestCase):
                 )
             )
         )
-
-    def test_builtin_aesthetic_evaluator_does_not_require_model(self) -> None:
-        frame = np.full((90, 160, 3), 120, dtype=np.uint8)
-        engine = AestheticPredictorEngine()
-        result = engine.evaluate_frame(frame)
-        self.assertGreaterEqual(result.total_score, 1.0)
-        self.assertIsNone(result.neural_score)
 
     def test_overlay_renderer_returns_writable_rgb_canvas(self) -> None:
         frame = np.full((360, 640, 3), 80, dtype=np.uint8)

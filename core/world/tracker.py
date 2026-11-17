@@ -37,9 +37,6 @@ class WorldInfo:
         return "~private(" in self.instance_id
 
 
-VRChatWorldInfo = WorldInfo
-
-
 def default_process_checker() -> bool:
     if os.name != "nt":
         return False
@@ -58,6 +55,23 @@ def default_process_checker() -> bool:
         ]
 
     kernel32 = ctypes.windll.kernel32
+    kernel32.CreateToolhelp32Snapshot.argtypes = [
+        wintypes.DWORD,
+        wintypes.DWORD,
+    ]
+    kernel32.CreateToolhelp32Snapshot.restype = ctypes.c_void_p
+    kernel32.Process32FirstW.argtypes = [
+        ctypes.c_void_p,
+        ctypes.POINTER(ProcessEntry32W),
+    ]
+    kernel32.Process32FirstW.restype = wintypes.BOOL
+    kernel32.Process32NextW.argtypes = [
+        ctypes.c_void_p,
+        ctypes.POINTER(ProcessEntry32W),
+    ]
+    kernel32.Process32NextW.restype = wintypes.BOOL
+    kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
+    kernel32.CloseHandle.restype = wintypes.BOOL
     snapshot = kernel32.CreateToolhelp32Snapshot(0x00000002, 0)
     invalid_handle = ctypes.c_void_p(-1).value
     if snapshot == invalid_handle or not snapshot:
@@ -126,6 +140,12 @@ class VRChatLogWorldTracker:
 
     @staticmethod
     def _detect_default_log_dir() -> Path:
+        def _safe_exists(path: Path) -> bool:
+            try:
+                return path.exists()
+            except OSError:
+                return False
+
         candidates: list[Path] = []
         local_appdata = os.environ.get("LOCALAPPDATA", "")
         if local_appdata:
@@ -141,7 +161,7 @@ class VRChatLogWorldTracker:
         candidates.append(
             Path.home() / "AppData" / "LocalLow" / "VRChat" / "VRChat"
         )
-        return next((path for path in candidates if path.exists()), candidates[-1])
+        return next((path for path in candidates if _safe_exists(path)), candidates[-1])
 
     def current(self) -> WorldInfo:
         with self._lock:
@@ -307,6 +327,3 @@ class VRChatLogWorldTracker:
         self._stop_event.set()
         if self._thread and self._thread.is_alive():
             self._thread.join(timeout=1.0)
-
-
-WorldTracker = VRChatLogWorldTracker

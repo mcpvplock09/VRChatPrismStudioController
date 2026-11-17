@@ -4,6 +4,7 @@ from types import SimpleNamespace
 import unittest
 
 from core.camera.types import ClientCameraType
+from core.i18n import Translator
 from core.preview.types import ViewportSubRects
 from ui.main_window import DesktopApplication
 from ui.widgets import PositionScale
@@ -12,6 +13,9 @@ from ui.widgets import PositionScale
 class FakeVar:
     def __init__(self, value: object = 0) -> None:
         self.value = value
+
+    def get(self) -> object:
+        return self.value
 
     def set(self, value: object) -> None:
         self.value = value
@@ -154,33 +158,45 @@ class UiInteractionTests(unittest.TestCase):
             720,
         )
 
-    def test_ai_timeline_width_is_clamped_to_preview_space(self) -> None:
+    def test_monitor_panel_width_is_clamped_to_window_space(self) -> None:
         self.assertEqual(
-            DesktopApplication._clamp_timeline_width(420, 1200),
-            420,
-        )
-        self.assertEqual(
-            DesktopApplication._clamp_timeline_width(100, 1200),
-            220,
+            DesktopApplication._clamp_monitor_panel_width(760, 1200),
+            760,
         )
         self.assertEqual(
-            DesktopApplication._clamp_timeline_width(1000, 1200),
-            900,
+            DesktopApplication._clamp_monitor_panel_width(100, 1200),
+            360,
+        )
+        self.assertEqual(
+            DesktopApplication._clamp_monitor_panel_width(1000, 1200),
+            780,
         )
 
-    def test_ai_is_busy_while_scan_or_model_request_is_active(self) -> None:
-        self.app._pending_ai_request = False
-        self.app._ai_scan_thread = None
-        self.assertFalse(self.app._ai_is_busy())
-
-        self.app._pending_ai_request = True
-        self.assertTrue(self.app._ai_is_busy())
-
-        self.app._pending_ai_request = False
-        self.app._ai_scan_thread = SimpleNamespace(
-            is_alive=lambda: True,
+    def test_monitor_cards_switch_horizontally_when_height_is_tight(self) -> None:
+        self.assertTrue(
+            DesktopApplication._monitor_controls_side_by_side(760, 310)
         )
-        self.assertTrue(self.app._ai_is_busy())
+        self.assertFalse(
+            DesktopApplication._monitor_controls_side_by_side(760, 520)
+        )
+        self.assertFalse(
+            DesktopApplication._monitor_controls_side_by_side(620, 310)
+        )
+
+    def test_language_selector_updates_translator_and_config(self) -> None:
+        self.app.translator = Translator("zh-TW")
+        self.app.language_var = FakeVar(
+            self.app.translator.language_label("en")
+        )
+        self.app.config = SimpleNamespace(
+            app=SimpleNamespace(language="auto")
+        )
+        refreshed: list[bool] = []
+        self.app._refresh_texts = lambda: refreshed.append(True)
+        self.app._on_language_change()
+        self.assertEqual(self.app.config.app.language, "en")
+        self.assertEqual(self.app.translator.language, "en")
+        self.assertEqual(refreshed, [True])
 
     def test_clicking_integral_inset_swaps_and_does_not_set_focus(self) -> None:
         self.app._integral_main_is_viewfinder = True
