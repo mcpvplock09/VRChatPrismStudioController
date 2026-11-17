@@ -13,7 +13,7 @@
 
 <p align="center">
   <img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D4">
-  <img alt="Version" src="https://img.shields.io/badge/version-2.2.0-blue">
+  <img alt="Version" src="https://img.shields.io/badge/version-2.3.0-blue">
   <img alt="License" src="https://img.shields.io/badge/license-MPL--2.0-green">
 </p>
 
@@ -110,7 +110,7 @@ The viewfinder uses Windows Graphics Capture when available and falls back to Wi
 ### Installer: Recommended for Most Users
 
 1. Open [GitHub Releases](https://github.com/mcpvplock09/VRChatPrismStudioController/releases).
-2. Download `VRChatPrismStudioController-2.2.0-Setup.exe`.
+2. Download `VRChatPrismStudioController-2.3.0-Setup.exe`.
 3. Run the installer.
 4. Select a desktop shortcut if desired and finish installation.
 
@@ -125,7 +125,7 @@ The viewfinder uses Windows Graphics Capture when available and falls back to Wi
 
 ### Portable ZIP
 
-1. Download `VRChatPrismStudioController-portable-2.2.0.zip`.
+1. Download `VRChatPrismStudioController-portable-2.3.0.zip`.
 2. **Extract it completely** to a local folder.
 3. Run `VRChatPrismStudioController.exe`.
 
@@ -163,11 +163,11 @@ You can also double-click `start.bat`. The old `python vrc_psc.py` entry point h
 
 ## Versions and Dependencies
 
-Last manual verification: **2026-11-16**.
+Last manual verification: **2026-11-18**.
 
 | Component | Version | Purpose |
 | --- | --- | --- |
-| PSC | `2.2.0` | Project version |
+| PSC | `2.3.0` | Project version |
 | Windows | 10 Pro 24H2 build `26100.4770`, AMD64 | Verified OS |
 | VRChat | Latest stable Steam release | Auto-updating; no fixed build |
 | PrismStudio | Latest official stable release | Not pinned; check official release notes |
@@ -182,14 +182,21 @@ Last manual verification: **2026-11-16**.
 
 ## Version History
 
+### 2.3.0 — 2026-11-18
+
+- Refactored the preview worker, camera input, and presenter; restored the stable Spout2 receiving path, batched OSC sends, and paced the preview at approximately 30 FPS.
+- Removed retired AI candidate framing, model loading, the scoring timeline, and related settings; Config is now schema v5 and strips legacy AI fields.
+- Moved language and theme switching to the global toolbar, added a resizable bottom-right Monitor / VRChat workspace, and improved scroll-frame and scrollbar theming.
+- Added UMHL LightingEnhancer v1.2.2 with 20 OSC controls, an HSV color field, hemisphere dome sun-direction preview, angle sliders, and a favorites library.
+- Expanded automated coverage to 121 tests across the new plugin manifest, OSC, favorites, color and direction conversion, and UI contracts.
+
 ### 2.2.0 — 2026-11-16
 
 - Split camera control into independently loaded adapters so VRCLens, VirtualLens2, Integral, FlexFishEye, and VRChat Native can retain their own compatible settings.
 - Added the Integral live viewfinder plus captured-result dual view, picture-in-picture swapping, persistent viewfinder calibration, and automatic Win32 fallback when Windows Graphics Capture fails.
 - Added the built-in plugin workspace and DecoVision v1.3.5b with 65 OSC controls and a searchable, sortable, importable, and exportable favorites library.
-- Moved Monitor / VRChat into a resizable bottom-right panel; its two control cards switch side by side when vertical space is limited.
-- Moved language and theme switching to the global toolbar with instant Auto, Traditional Chinese, Simplified Chinese, Japanese, and English switching.
-- Removed AI candidate framing, model loading, the scoring timeline, and related settings; Config is now schema v5 and strips legacy AI fields.
+- Added Camera, Monitor/VRChat, and Plugins workspace tabs with improved responsive layout, scrolling, theming, and control interaction.
+- Upgraded Config to schema v4 with v1–v3 migrations, per-camera adapter settings, and plugin workspace state.
 - Added `wgc-python`, Tcl/Tk runtime fixes, and `IntegralCaptureBridge-1.0.0` ZIP/Unity package outputs to release builds.
 - `IntegralCaptureBridge-1.0.0` has not been tested in the Unity Editor or VRChat; only package structure, metadata, and automated tests have been verified.
 
@@ -247,9 +254,10 @@ Releasing RMB stops keyboard control and focal-length wheel input.
 - Monitor / VRChat is a separate bottom-right panel whose width can be resized.
 - The bottom-right cards prefer a vertical layout and switch side by side when vertical space is limited.
 - The global toolbar switches the interface language and theme.
-- Plugins uses one scrollable plugin row. DecoVision v1.3.5b exposes all 65 OSC controls.
+- Plugins uses one scrollable plugin row. DecoVision v1.3.5b exposes 65 OSC controls, and UMHL LightingEnhancer v1.2.2 adds 20 more.
 - DecoVision includes filter controls and a favorites library with save, rename, apply, search, reorder, import, and export.
 - DecoVision uses the Avatar's generated OSC parameters directly and requires no Unity component.
+- UMHL LightingEnhancer covers Sunshine Flare, BackLight, and sun overrides with an HSV color field, a hemisphere sky preview for sun direction, fine angle sliders, and a favorites library.
 - Valid sizes are saved and restored on the next launch.
 
 ## Photo Metadata
@@ -315,7 +323,7 @@ python start.py --config-migration-test
 python start.py --smoke-test-seconds 5
 ```
 
-The current release uses 75 automated tests covering camera conversion, OSC, config, world logs, EXIF/XMP, preview rendering, and UI interactions.
+The current release uses 121 automated tests covering camera conversion, OSC, config, plugins, favorites, world logs, EXIF/XMP, preview rendering, and UI interactions.
 
 Build a release:
 
@@ -343,7 +351,7 @@ core/world/                Local VRChat process and world log tracking
 core/config/               Config v5, atomic writes, legacy migration
 core/startup/              Background tasks and service state
 ui/                        Tk UI, themes, and fonts
-plugins/                   Auto-discovered built-in plugins and DecoVision
+plugins/                   Auto-discovered built-in plugins (DecoVision and UMHL LightingEnhancer)
 lang/                      Four-language strings
 installer/                 Inno Setup and installer translations
 tests/                     Automated tests

@@ -15,7 +15,7 @@ from PIL import Image
 from core.photo.metadata import PhotoCaptureMetadata
 
 
-SOFTWARE_NAME = "VRChat Prism Studio Controller 2.2.0"
+SOFTWARE_NAME = "VRChat Prism Studio Controller 2.3.0"
 XMP_NAMESPACE = "https://github.com/mcpvplock09/VRChatPrismStudioController/ns/1.0/"
 
 

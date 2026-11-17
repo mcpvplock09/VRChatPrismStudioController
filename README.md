@@ -13,7 +13,7 @@
 
 <p align="center">
   <img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D4">
-  <img alt="Version" src="https://img.shields.io/badge/version-2.2.0-blue">
+  <img alt="Version" src="https://img.shields.io/badge/version-2.3.0-blue">
   <img alt="License" src="https://img.shields.io/badge/license-MPL--2.0-green">
 </p>
 
@@ -110,7 +110,7 @@ PrismStudio／第三方相機或 VRChat Native Streaming 必須發布一個可�
 ### 安裝檔：推薦給一般使用者
 
 1. 前往 [GitHub Releases](https://github.com/mcpvplock09/VRChatPrismStudioController/releases)。
-2. 下載 `VRChatPrismStudioController-2.2.0-Setup.exe`。
+2. 下載 `VRChatPrismStudioController-2.3.0-Setup.exe`。
 3. 執行安裝程式。
 4. 依需要勾選桌面捷徑，按完成。
 
@@ -128,7 +128,7 @@ PrismStudio／第三方相機或 VRChat Native Streaming 必須發布一個可�
 
 ### Portable ZIP
 
-1. 下載 `VRChatPrismStudioController-portable-2.2.0.zip`。
+1. 下載 `VRChatPrismStudioController-portable-2.3.0.zip`。
 2. **完整解壓縮**到本機資料夾。
 3. 執行資料夾內的 `VRChatPrismStudioController.exe`。
 
@@ -166,11 +166,11 @@ python start.py
 
 ## 版本與依賴
 
-最後人工驗證日期：**2026-11-16**。
+最後人工驗證日期：**2026-11-18**。
 
 | 項目 | 版本 | 用途 |
 | --- | --- | --- |
-| PSC | `2.2.0` | 本專案版本 |
+| PSC | `2.3.0` | 本專案版本 |
 | Windows | 10 Pro 24H2 build `26100.4770`、AMD64 | 實測作業系統 |
 | VRChat | Steam 最新正式版 | VRChat 會自動更新，不固定 build |
 | PrismStudio | 官方最新正式版 | 不固定版本，請閱讀官方 release notes |
@@ -185,14 +185,21 @@ python start.py
 
 ## 版本更新紀錄
 
+### 2.3.0 — 2026-11-18
+
+- 重構預覽 worker、相機輸入與 presenter，恢復穩定的 Spout2 接收路徑、批次 OSC 傳送，並將預覽穩定在約 30 FPS。
+- 移除已退役的 AI 候選構圖、模型載入、評分時間線與相關設定；Config 升級至 schema v5，並清理舊版 AI 設定。
+- 語言與主題切換移至全域工具列，新增可調寬的「監看／VRChat」右下工作區，並改善捲動框架與捲軸主題。
+- 新增 UMHL LightingEnhancer v1.2.2，提供 20 項 OSC 控制、HSV 色板、半球天穹太陽方向預覽、角度滑桿與收藏庫。
+- 自動測試擴充至 121 項，涵蓋新插件 manifest、OSC、收藏、色彩、方向換算與 UI 契約。
+
 ### 2.2.0 — 2026-11-16
 
 - 相機控制改為可獨立載入的 adapter，VRCLens、VirtualLens2、Integral、FlexFishEye 與 VRChat Native 可分別保存相容的專屬設定。
 - 新增 Integral 即時取景器＋拍攝結果雙畫面、PiP 交換、可保存的取景器校準，以及 Windows Graphics Capture 失敗時自動退回 Win32。
 - 新增內建插件工作區與 DecoVision v1.3.5b，提供 65 項 OSC 控制及可搜尋、排序、匯入與匯出的收藏庫。
-- 將「監看／VRChat」獨立為右下角可調寬工作區；垂直空間不足時，兩張控制卡會自動並排。
-- 語言與主題切換移至全域工具列，支援自動、繁中、簡中、日文與英文即時切換。
-- 移除 AI 候選構圖、模型載入、評分時間線與相關設定；Config 升級至 schema v5，並清理舊版 AI 設定。
+- 新增相機參數、監看／VRChat、插件三分頁工作區，改善響應式排版、捲動、主題與控制項互動。
+- Config 升級至 schema v4，支援 v1–v3 遷移、相機 adapter 設定與插件工作區狀態。
 - Release 建置加入 `wgc-python`、Tcl/Tk runtime 修正，以及 `IntegralCaptureBridge-1.0.0` 的 ZIP／Unity 套件產物。
 - `IntegralCaptureBridge-1.0.0` 尚未在 Unity Editor 或 VRChat 實機測試，目前僅進行套件結構、metadata 與自動測試驗證。
 
@@ -250,9 +257,10 @@ PSC 為避免在輸入欄位或普通 UI 操作時誤移動相機，**相機鍵�
 - 「監看／VRChat」是右下角的獨立工作區，可拖曳分隔線調整寬度。
 - 右下控制區優先上下排列；垂直空間不足時，監看與 VRChat 控制卡會自動並排。
 - 視窗頂部工具列可直接切換介面語言與主題。
-- 「插件類」以單排可捲動插件列導覽；目前內建 DecoVision v1.3.5b，共 65 項 OSC 控制。
+- 「插件類」以單排可捲動插件列導覽；目前內建 DecoVision v1.3.5b 與 UMHL LightingEnhancer v1.2.2。
 - DecoVision 提供濾鏡控制與收藏庫；收藏可保存、命名、套用、搜尋、排序、匯入與匯出。
 - DecoVision 直接使用 Avatar 已產生的 OSC 參數，不需要安裝任何 Unity 組件。
+- UMHL LightingEnhancer 提供 Sunshine Flare、BackLight、太陽覆寫等 20 項 OSC 控制；太陽覆寫具 HSV 色板、半球天穹方向預覽與角度滑桿，並內建收藏庫。
 - 設定會在允許範圍內保存並於下次啟動還原。
 
 ## 照片 Metadata
@@ -320,7 +328,7 @@ python start.py --config-migration-test
 python start.py --smoke-test-seconds 5
 ```
 
-目前版本以 94 項自動測試驗證相機換算、OSC、Config、插件、收藏、世界 log、EXIF／XMP、預覽與 UI 互動。
+目前版本以 121 項自動測試驗證相機換算、OSC、Config、插件、收藏、世界 log、EXIF／XMP、預覽與 UI 互動。
 
 建置 release：
 
@@ -348,7 +356,7 @@ core/world/                本機 VRChat 行程與世界 log
 core/config/               Config v5、原子寫入與舊版遷移
 core/startup/              背景工作與服務狀態
 ui/                        Tk 介面、主題與字型
-plugins/                   可自動探索的內建插件與 DecoVision
+plugins/                   可自動探索的內建插件（DecoVision 與 UMHL LightingEnhancer）
 lang/                      四語系字串
 installer/                 Inno Setup 與安裝語言檔
 tests/                     自動測試

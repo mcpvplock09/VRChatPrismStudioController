@@ -24,6 +24,36 @@ from plugins.decovision.store import (
     ParameterStateStore,
     normalize_snapshot,
 )
+from plugins.umhl_lighting_enhancer.manifest import (
+    COLOR_HUE_KEY,
+    COLOR_SATURATION_KEY,
+    DEFAULT_AZIMUTH_DEGREES,
+    DEFAULT_ELEVATION_DEGREES,
+    DEFAULT_HUE_DEGREES,
+    DEFAULT_STRENGTH_PERCENT,
+    DEFAULT_VALUES,
+    DIRECTION_AZIMUTH_KEY,
+    DIRECTION_ELEVATION_KEY,
+    PARAMETERS as UMHL_PARAMETERS,
+    SECTIONS as UMHL_SECTIONS,
+    azimuth_to_value,
+    elevation_to_value,
+    hue_degrees_to_value,
+    strength_percent_to_value,
+    value_to_azimuth,
+    value_to_elevation,
+    value_to_hue_degrees,
+    value_to_strength_percent,
+)
+from plugins.umhl_lighting_enhancer.color import (
+    color_for,
+    hsv_to_rgb,
+    sun_layout_mode,
+)
+from plugins.umhl_lighting_enhancer.plugin import (
+    PLUGIN as UMHL_PLUGIN,
+    UMHLPlugin,
+)
 
 
 class FakePluginHost:
@@ -74,6 +104,15 @@ def complete_values() -> dict[str, bool | float]:
     }
 
 
+def complete_umhl_values() -> dict[str, bool | float]:
+    return {
+        parameter.key: (
+            False if parameter.kind == "bool" else 0.5
+        )
+        for parameter in UMHL_PARAMETERS
+    }
+
+
 class PluginManifestTests(unittest.TestCase):
     def test_decovision_manifest_matches_verified_contract(self) -> None:
         self.assertEqual(len(PARAMETERS), 65)
@@ -103,11 +142,11 @@ class PluginManifestTests(unittest.TestCase):
             )
         )
 
-    def test_builtin_registry_discovers_decovision(self) -> None:
+    def test_builtin_registry_discovers_builtin_plugins(self) -> None:
         registry = PluginRegistry.discover()
         self.assertEqual(
             [item.plugin_id for item in registry.manifests],
-            ["decovision"],
+            ["decovision", "umhl_lighting_enhancer"],
         )
         self.assertEqual(registry.errors, ())
 
@@ -390,6 +429,284 @@ class OscRoutingTests(unittest.TestCase):
             )
         finally:
             controller.stop()
+
+
+class UMHLManifestTests(unittest.TestCase):
+    def test_umhl_manifest_matches_verified_contract(self) -> None:
+        self.assertEqual(len(UMHL_PARAMETERS), 20)
+        self.assertEqual(
+            len({item.address for item in UMHL_PARAMETERS}),
+            20,
+        )
+        kinds = Counter(item.kind for item in UMHL_PARAMETERS)
+        self.assertEqual(kinds, Counter({"float": 13, "bool": 7}))
+        sections = Counter(item.section_id for item in UMHL_PARAMETERS)
+        self.assertEqual(
+            sections,
+            Counter(
+                {
+                    "main": 3,
+                    "sun_override": 6,
+                    "flare": 3,
+                    "backlight": 8,
+                }
+            ),
+        )
+        self.assertEqual(
+            [item.section_id for item in UMHL_SECTIONS],
+            ["main", "sun_override", "flare", "backlight"],
+        )
+        self.assertTrue(
+            all(
+                item.address.startswith("/avatar/parameters/LE_")
+                for item in UMHL_PARAMETERS
+            )
+        )
+
+    def test_all_umhl_labels_exist_in_four_catalogues(self) -> None:
+        keys = {
+            UMHL_PLUGIN.label_key,
+            "plugins.umhl_lighting_enhancer.controls",
+            "plugins.umhl_lighting_enhancer.favorites_tab",
+            "plugins.umhl_lighting_enhancer.apply_defaults",
+            "plugins.umhl_lighting_enhancer.sync.complete",
+            "plugins.umhl_lighting_enhancer.sync.waiting",
+            "plugins.umhl_lighting_enhancer.sync.incomplete",
+            "plugins.umhl_lighting_enhancer.switch.on",
+            "plugins.umhl_lighting_enhancer.switch.off",
+            "plugins.umhl_lighting_enhancer.sun.tabs.color",
+            "plugins.umhl_lighting_enhancer.sun.tabs.direction",
+            "plugins.umhl_lighting_enhancer.compact.color_switch",
+            "plugins.umhl_lighting_enhancer.compact.direction_switch",
+            "plugins.umhl_lighting_enhancer.compact.height",
+            "plugins.umhl_lighting_enhancer.compact.azimuth",
+            "plugins.umhl_lighting_enhancer.color.readout",
+            "plugins.umhl_lighting_enhancer.color.disabled",
+            "plugins.umhl_lighting_enhancer.color.hint",
+            "plugins.umhl_lighting_enhancer.color.preset.red",
+            "plugins.umhl_lighting_enhancer.color.preset.orange",
+            "plugins.umhl_lighting_enhancer.color.preset.gold",
+            "plugins.umhl_lighting_enhancer.color.preset.green",
+            "plugins.umhl_lighting_enhancer.color.preset.cyan",
+            "plugins.umhl_lighting_enhancer.color.preset.blue",
+            "plugins.umhl_lighting_enhancer.color.preset.violet",
+            "plugins.umhl_lighting_enhancer.color.preset.magenta",
+            "plugins.umhl_lighting_enhancer.section.color",
+            "plugins.umhl_lighting_enhancer.section.direction",
+            "plugins.umhl_lighting_enhancer.dome.zenith",
+            "plugins.umhl_lighting_enhancer.dome.horizon",
+            "plugins.umhl_lighting_enhancer.dome.below",
+            "plugins.umhl_lighting_enhancer.dome.disabled",
+            "plugins.umhl_lighting_enhancer.dome.hint",
+            "plugins.umhl_lighting_enhancer.dome.readout",
+            "plugins.umhl_lighting_enhancer.favorites.hint",
+        }
+        keys.update(item.label_key for item in UMHL_PARAMETERS)
+        keys.update(item.label_key for item in UMHL_SECTIONS)
+        for language in ("en", "ja", "zh-TW", "zh-CN"):
+            translator = Translator(language)
+            for key in keys:
+                self.assertNotEqual(translator.translate(key), key)
+
+
+class UMHLRuntimeTests(unittest.TestCase):
+    def test_runtime_tracks_all_parameters_and_restores_saved_state(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            host = FakePluginHost(Path(temp_dir))
+            plugin = UMHLPlugin(host, UMHL_PLUGIN)
+            for parameter in UMHL_PARAMETERS:
+                value = False if parameter.kind == "bool" else 0.5
+                self.assertTrue(
+                    plugin.on_osc(parameter.address, [value])
+                )
+                plugin.on_ui_event(parameter.address, value)
+            snapshot = plugin.snapshot_values()
+            self.assertIsNotNone(snapshot)
+            self.assertEqual(set(snapshot), set(complete_umhl_values()))
+            plugin.shutdown()
+
+            restored_host = FakePluginHost(Path(temp_dir))
+            restored = UMHLPlugin(restored_host, UMHL_PLUGIN)
+            restored.restore_state()
+            restored_addresses = {
+                address for address, _value in restored_host.sent
+            }
+            self.assertEqual(
+                restored_addresses,
+                {parameter.address for parameter in UMHL_PARAMETERS},
+            )
+            restored.shutdown()
+
+    def test_apply_defaults_sends_expression_defaults(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            host = FakePluginHost(Path(temp_dir))
+            plugin = UMHLPlugin(host, UMHL_PLUGIN)
+            plugin.apply_defaults()
+            self.assertEqual(
+                len(host.sent),
+                len(UMHL_PARAMETERS),
+            )
+            plugin.shutdown()
+
+    def test_runtime_set_direction_sends_both_parameters(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            host = FakePluginHost(Path(temp_dir))
+            plugin = UMHLPlugin(host, UMHL_PLUGIN)
+            plugin.set_direction(-36.0, 90.0)
+            sent = dict(host.sent)
+            self.assertAlmostEqual(
+                sent[f"/avatar/parameters/{DIRECTION_ELEVATION_KEY}"],
+                0.3,
+            )
+            self.assertAlmostEqual(
+                sent[f"/avatar/parameters/{DIRECTION_AZIMUTH_KEY}"],
+                0.75,
+            )
+            elevation, azimuth = plugin.direction_degrees()
+            self.assertAlmostEqual(elevation, -36.0)
+            self.assertAlmostEqual(azimuth, 90.0)
+            plugin.shutdown()
+
+    def test_direction_osc_updates_values(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            plugin = UMHLPlugin(
+                FakePluginHost(Path(temp_dir)),
+                UMHL_PLUGIN,
+            )
+            self.assertTrue(
+                plugin.on_osc(
+                    f"/avatar/parameters/{DIRECTION_ELEVATION_KEY}",
+                    [0.5],
+                )
+            )
+            self.assertTrue(
+                plugin.on_osc(
+                    f"/avatar/parameters/{DIRECTION_AZIMUTH_KEY}",
+                    [0.25],
+                )
+            )
+            elevation, azimuth = plugin.direction_degrees()
+            self.assertAlmostEqual(elevation, 0.0)
+            self.assertAlmostEqual(azimuth, -90.0)
+            plugin.shutdown()
+
+    def test_runtime_set_color_sends_both_parameters(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            host = FakePluginHost(Path(temp_dir))
+            plugin = UMHLPlugin(host, UMHL_PLUGIN)
+            plugin.set_color(120.0, 50.0)
+            sent = dict(host.sent)
+            self.assertAlmostEqual(
+                sent[f"/avatar/parameters/{COLOR_HUE_KEY}"],
+                1.0 / 3.0,
+            )
+            self.assertAlmostEqual(
+                sent[f"/avatar/parameters/{COLOR_SATURATION_KEY}"],
+                0.5,
+            )
+            hue, strength = plugin.color_values()
+            self.assertAlmostEqual(hue, 120.0)
+            self.assertAlmostEqual(strength, 50.0)
+            plugin.shutdown()
+
+    def test_color_osc_updates_values(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            plugin = UMHLPlugin(
+                FakePluginHost(Path(temp_dir)),
+                UMHL_PLUGIN,
+            )
+            self.assertTrue(
+                plugin.on_osc(
+                    f"/avatar/parameters/{COLOR_HUE_KEY}",
+                    [0.5],
+                )
+            )
+            self.assertTrue(
+                plugin.on_osc(
+                    f"/avatar/parameters/{COLOR_SATURATION_KEY}",
+                    [0.25],
+                )
+            )
+            hue, strength = plugin.color_values()
+            self.assertAlmostEqual(hue, 180.0)
+            self.assertAlmostEqual(strength, 25.0)
+            plugin.shutdown()
+
+    def test_favorites_crud_and_export_contract(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            plugin = UMHLPlugin(
+                FakePluginHost(Path(temp_dir)),
+                UMHL_PLUGIN,
+            )
+            values = complete_umhl_values()
+            first = plugin.favorites.add("Look", values)
+            second = plugin.favorites.add("Look", values)
+            self.assertEqual(second.name, "Look (2)")
+            plugin.favorites.delete(first.favorite_id)
+            self.assertEqual(len(plugin.favorites.favorites), 1)
+            payload = plugin.favorites.to_export_payload()
+            self.assertEqual(payload["plugin_id"], "umhl_lighting_enhancer")
+            self.assertEqual(payload["plugin_version"], "1.2.2")
+            self.assertEqual(len(payload["favorites"][0]["values"]), 20)
+            plugin.shutdown()
+
+
+class UMHLDirectionTests(unittest.TestCase):
+    def test_degrees_round_trip_and_clamp(self) -> None:
+        self.assertAlmostEqual(elevation_to_value(-36.0), 0.3)
+        self.assertAlmostEqual(value_to_elevation(0.3), -36.0)
+        self.assertAlmostEqual(elevation_to_value(90.0), 1.0)
+        self.assertAlmostEqual(elevation_to_value(-90.0), 0.0)
+        self.assertAlmostEqual(elevation_to_value(180.0), 1.0)
+        self.assertAlmostEqual(value_to_elevation(-1.0), -90.0)
+        self.assertAlmostEqual(azimuth_to_value(0.0), 0.5)
+        self.assertAlmostEqual(value_to_azimuth(0.5), 0.0)
+        self.assertAlmostEqual(azimuth_to_value(180.0), 1.0)
+        self.assertAlmostEqual(azimuth_to_value(-180.0), 0.0)
+        self.assertAlmostEqual(azimuth_to_value(360.0), 1.0)
+        self.assertAlmostEqual(value_to_azimuth(2.0), 180.0)
+
+    def test_direction_defaults_match_expression_values(self) -> None:
+        self.assertAlmostEqual(DEFAULT_ELEVATION_DEGREES, -36.0)
+        self.assertAlmostEqual(DEFAULT_AZIMUTH_DEGREES, 0.0)
+        self.assertAlmostEqual(
+            DEFAULT_VALUES[DIRECTION_ELEVATION_KEY],
+            0.3,
+        )
+        self.assertAlmostEqual(
+            DEFAULT_VALUES[DIRECTION_AZIMUTH_KEY],
+            0.5,
+        )
+
+
+class UMHLColorTests(unittest.TestCase):
+    def test_hsv_matches_shader_primary_colors(self) -> None:
+        red = hsv_to_rgb(0.0, 1.0, 1.0)
+        green = hsv_to_rgb(1.0 / 3.0, 1.0, 1.0)
+        blue = hsv_to_rgb(2.0 / 3.0, 1.0, 1.0)
+        self.assertAlmostEqual(red[0], 1.0)
+        self.assertAlmostEqual(red[1], 0.0)
+        self.assertAlmostEqual(red[2], 0.0)
+        self.assertAlmostEqual(green[0], 0.0)
+        self.assertAlmostEqual(green[1], 1.0)
+        self.assertAlmostEqual(green[2], 0.0)
+        self.assertAlmostEqual(blue[0], 0.0)
+        self.assertAlmostEqual(blue[1], 0.0)
+        self.assertAlmostEqual(blue[2], 1.0)
+        self.assertEqual(hsv_to_rgb(0.0, 0.0, 0.0), (0.0, 0.0, 0.0))
+        self.assertEqual(color_for(0.0, 0.0), "#000000")
+
+    def test_color_parameter_round_trip_and_layout_breakpoint(self) -> None:
+        self.assertAlmostEqual(hue_degrees_to_value(180.0), 0.5)
+        self.assertAlmostEqual(value_to_hue_degrees(0.25), 90.0)
+        self.assertAlmostEqual(strength_percent_to_value(40.0), 0.4)
+        self.assertAlmostEqual(value_to_strength_percent(0.4), 40.0)
+        self.assertAlmostEqual(DEFAULT_HUE_DEGREES, 0.0)
+        self.assertAlmostEqual(DEFAULT_STRENGTH_PERCENT, 100.0)
+        self.assertEqual(sun_layout_mode(404, 274), "compact")
+        self.assertEqual(sun_layout_mode(900, 500), "wide")
 
 
 if __name__ == "__main__":

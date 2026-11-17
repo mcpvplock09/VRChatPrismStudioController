@@ -52,7 +52,16 @@ class VerticalScrolledFrame(ttk.Frame):
 
     def __init__(self, parent: tk.Misc, **kwargs: Any) -> None:
         super().__init__(parent, **kwargs)
-        self.canvas = tk.Canvas(self, highlightthickness=0, borderwidth=0)
+        style = ttk.Style(self)
+        canvas_bg = style.lookup("TFrame", "background") or self.cget(
+            "background"
+        )
+        self.canvas = tk.Canvas(
+            self,
+            highlightthickness=0,
+            borderwidth=0,
+            bg=canvas_bg,
+        )
         self._bbox_after_id: str | None = None
         self.scrollbar = ttk.Scrollbar(
             self,
@@ -118,6 +127,7 @@ class ScrollableTabStrip(ttk.Frame):
         on_select: Callable[[str], None],
     ) -> None:
         super().__init__(parent)
+        style = ttk.Style(self)
         self.label_key = label_key
         self.on_select = on_select
         self._items: tuple[tuple[str, str], ...] = ()
@@ -143,6 +153,8 @@ class ScrollableTabStrip(ttk.Frame):
             height=32,
             highlightthickness=0,
             borderwidth=0,
+            bg=style.lookup("TFrame", "background")
+            or self.cget("background"),
         )
         self.canvas.pack(side=tk.LEFT, fill=tk.X, expand=True)
         self.inner = ttk.Frame(self.canvas)

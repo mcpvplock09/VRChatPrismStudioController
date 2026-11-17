@@ -6,11 +6,11 @@ $ErrorActionPreference = "Stop"
 $Root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
 Set-Location -LiteralPath $Root
 
-Write-Host "[1/6] Generating transparent branding assets"
+Write-Host "[1/7] Generating transparent branding assets"
 python scripts/prepare_branding.py
 if ($LASTEXITCODE -ne 0) { throw "Branding generation failed." }
 
-Write-Host "[1/6] Running lint (ruff, skipped when unavailable)"
+Write-Host "[2/7] Running lint (ruff, skipped when unavailable)"
 python -c "import ruff" 2>$null
 if ($LASTEXITCODE -eq 0) {
     python -m ruff check .
@@ -19,15 +19,15 @@ if ($LASTEXITCODE -eq 0) {
     Write-Host "  ruff is not installed; skipping lint."
 }
 
-Write-Host "[2/6] Running unit tests"
+Write-Host "[3/7] Running unit tests"
 python -m unittest discover -s tests -v
 if ($LASTEXITCODE -ne 0) { throw "Unit tests failed." }
 
-Write-Host "[3/6] Running headless self-test"
+Write-Host "[4/7] Running headless self-test"
 python start.py --headless-self-test
 if ($LASTEXITCODE -ne 0) { throw "Headless self-test failed." }
 
-Write-Host "[4/6] Building PyInstaller onedir bundle"
+Write-Host "[5/7] Building PyInstaller onedir bundle"
 python -m PyInstaller --noconfirm --clean VRChatPrismStudioController.spec
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller build failed." }
 
@@ -41,7 +41,7 @@ if (Test-Path -LiteralPath $PluginDataDir) {
     Remove-Item -LiteralPath $PluginDataDir -Recurse -Force
 }
 
-$PortableZip = Join-Path $Root "dist\VRChatPrismStudioController-portable-2.2.0.zip"
+$PortableZip = Join-Path $Root "dist\VRChatPrismStudioController-portable-2.3.0.zip"
 if (Test-Path -LiteralPath $PortableZip) {
     Remove-Item -LiteralPath $PortableZip -Force
 }
@@ -61,7 +61,7 @@ for ($Attempt = 1; $Attempt -le 5; $Attempt++) {
 }
 if (-not $ArchiveComplete) { throw "Portable archive was not created." }
 
-Write-Host "[5/6] Packaging Integral Capture Bridge"
+Write-Host "[6/7] Packaging Integral Capture Bridge"
 $BridgeZip = Join-Path $Root "dist\IntegralCaptureBridge-1.0.0.zip"
 if (Test-Path -LiteralPath $BridgeZip) {
     Remove-Item -LiteralPath $BridgeZip -Force
@@ -75,7 +75,7 @@ if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $BridgePackage)) {
 }
 
 if ($SkipInstaller) {
-    Write-Host "[6/6] Installer skipped by request"
+    Write-Host "[7/7] Installer skipped by request"
     Write-Host "Portable bundle: $DistRoot"
     Write-Host "Portable archive: $PortableZip"
     Write-Host "Unity bridge: $BridgeZip"
@@ -93,11 +93,11 @@ if (-not $Iscc) {
     throw "Inno Setup 6 was not found. Install it or run with -SkipInstaller."
 }
 
-Write-Host "[6/6] Building per-user installer"
+Write-Host "[7/7] Building per-user installer"
 & $Iscc (Join-Path $Root "installer\VRChatPrismStudioController.iss")
 if ($LASTEXITCODE -ne 0) { throw "Inno Setup build failed." }
 
-$Installer = Join-Path $Root "dist\installer\VRChatPrismStudioController-2.2.0-Setup.exe"
+$Installer = Join-Path $Root "dist\installer\VRChatPrismStudioController-2.3.0-Setup.exe"
 $Checksums = Join-Path $Root "dist\SHA256SUMS.txt"
 $Artifacts = @(
     $PortableZip

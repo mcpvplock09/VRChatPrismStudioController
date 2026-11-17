@@ -459,13 +459,35 @@ def apply_obs_ttk_theme(
         troughcolor=[("disabled", palette.bg_window)],
     )
 
-    style.configure(
+    for scrollbar_style in (
         "Vertical.TScrollbar",
-        background=palette.bg_control,
-        troughcolor=palette.bg_window,
-        bordercolor=palette.border,
-        arrowcolor=palette.fg_secondary,
-    )
+        "Horizontal.TScrollbar",
+    ):
+        style.configure(
+            scrollbar_style,
+            background=palette.bg_control,
+            troughcolor=palette.bg_window,
+            bordercolor=palette.border,
+            arrowcolor=palette.fg_secondary,
+        )
+        style.map(
+            scrollbar_style,
+            background=[
+                ("disabled", palette.bg_dock),
+                ("active", palette.bg_control_hover),
+                ("pressed", palette.accent),
+            ],
+            troughcolor=[
+                ("disabled", palette.bg_window),
+                ("active", palette.bg_window),
+                ("pressed", palette.bg_window),
+            ],
+            arrowcolor=[
+                ("disabled", palette.fg_disabled),
+                ("active", palette.fg_primary),
+                ("pressed", "#ffffff"),
+            ],
+        )
     style.configure(
         "Treeview",
         background=palette.bg_input,

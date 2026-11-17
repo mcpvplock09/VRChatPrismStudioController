@@ -14,7 +14,7 @@ from core.logging_setup import configure_logging
 from core.paths import AppPaths
 
 
-APP_VERSION = "2.2.0"
+APP_VERSION = "2.3.0"
 
 
 def _protect_stdout() -> None:
@@ -50,6 +50,9 @@ def headless_self_test() -> int:
     from core.capture.window import HAS_WINDOWS_CAPTURE
     from core.plugins.registry import PluginRegistry
     from plugins.decovision.manifest import PARAMETERS
+    from plugins.umhl_lighting_enhancer.manifest import (
+        PARAMETERS as UMHL_PARAMETERS,
+    )
 
     started = time.perf_counter()
     errors = Translator.validate_catalogues(AppPaths.discover().lang_dir)
@@ -77,10 +80,15 @@ def headless_self_test() -> int:
     if not HAS_WINDOWS_CAPTURE:
         errors.append("Windows Graphics Capture dependency missing")
     registry = PluginRegistry.discover()
-    if [item.plugin_id for item in registry.manifests] != ["decovision"]:
+    if [item.plugin_id for item in registry.manifests] != [
+        "decovision",
+        "umhl_lighting_enhancer",
+    ]:
         errors.append("built-in plugin discovery failed")
     if len(PARAMETERS) != 65:
         errors.append("DecoVision parameter manifest failed")
+    if len(UMHL_PARAMETERS) != 20:
+        errors.append("UMHL LightingEnhancer parameter manifest failed")
     clear_adapter_cache()
     del CameraController, ClientCameraType
     elapsed = (time.perf_counter() - started) * 1000.0

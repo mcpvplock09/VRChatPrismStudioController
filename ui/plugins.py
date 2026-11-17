@@ -93,6 +93,9 @@ class PluginWorkspace(ttk.Frame):
             try:
                 view = runtime.build_view(self.content)
                 self._views[plugin_id] = view
+                palette = getattr(self.app, "palette", None)
+                if palette is not None:
+                    runtime.apply_theme(palette)
             except Exception as exc:
                 self.errors.append(PluginLoadError(plugin_id, str(exc)))
                 self._refresh_error_text()

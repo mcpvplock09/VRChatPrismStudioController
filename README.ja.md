@@ -13,7 +13,7 @@
 
 <p align="center">
   <img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D4">
-  <img alt="Version" src="https://img.shields.io/badge/version-2.2.0-blue">
+  <img alt="Version" src="https://img.shields.io/badge/version-2.3.0-blue">
   <img alt="License" src="https://img.shields.io/badge/license-MPL--2.0-green">
 </p>
 
@@ -110,7 +110,7 @@ VRChat Native カメラの場合、PSC の「VRChat Spout ストリームを有�
 ### インストーラー：一般ユーザー向け
 
 1. [GitHub Releases](https://github.com/mcpvplock09/VRChatPrismStudioController/releases) を開く。
-2. `VRChatPrismStudioController-2.2.0-Setup.exe` をダウンロードする。
+2. `VRChatPrismStudioController-2.3.0-Setup.exe` をダウンロードする。
 3. インストーラーを実行する。
 4. 必要ならデスクトップショートカットを選び、インストールを完了する。
 
@@ -125,7 +125,7 @@ VRChat Native カメラの場合、PSC の「VRChat Spout ストリームを有�
 
 ### Portable ZIP
 
-1. `VRChatPrismStudioController-portable-2.2.0.zip` をダウンロードする。
+1. `VRChatPrismStudioController-portable-2.3.0.zip` をダウンロードする。
 2. ローカルフォルダーへ**完全に展開**する。
 3. 中の `VRChatPrismStudioController.exe` を実行する。
 
@@ -163,11 +163,11 @@ python start.py
 
 ## バージョンと依存関係
 
-最終手動検証日：**2026-11-16**。
+最終手動検証日：**2026-11-18**。
 
 | 項目 | バージョン | 用途 |
 | --- | --- | --- |
-| PSC | `2.2.0` | 本プロジェクト |
+| PSC | `2.3.0` | 本プロジェクト |
 | Windows | 10 Pro 24H2 build `26100.4770`、AMD64 | 検証環境 |
 | VRChat | Steam 最新正式版 | 自動更新のため build 固定なし |
 | PrismStudio | 公式最新正式版 | 固定せず公式 release notes を確認 |
@@ -182,14 +182,21 @@ python start.py
 
 ## バージョン履歴
 
+### 2.3.0 — 2026-11-18
+
+- preview worker、camera input、presenter を再構成し、安定した Spout2 受信経路、OSC 一括送信、約 30 FPS のプレビューを復元しました。
+- 廃止済みの AI 候補構図、モデル読み込み、スコア timeline、関連設定を削除しました。Config は schema v5 に更新され、旧 AI 設定を除去します。
+- 言語とテーマの切り替えをグローバルツールバーへ移動し、幅調整可能な「モニター／VRChat」右下ワークスペース、scroll frame、scrollbar theme を改善しました。
+- UMHL LightingEnhancer v1.2.2 を追加し、20 個の OSC コントロール、HSV color field、半球 dome の太陽方向 preview、角度 slider、お気に入りに対応しました。
+- 自動テストを 121 件に拡張し、新 plugin の manifest、OSC、お気に入り、color、direction 変換、UI contract を検証します。
+
 ### 2.2.0 — 2026-11-16
 
 - カメラ制御を独立して読み込める adapter に分割し、VRCLens、VirtualLens2、Integral、FlexFishEye、VRChat Native ごとに対応する専用設定を保持できるようにしました。
 - Integral のリアルタイムファインダー＋撮影結果、PiP 交換、保存可能なファインダー調整、Windows Graphics Capture 失敗時の Win32 fallback を追加しました。
 - 内蔵プラグインワークスペースと DecoVision v1.3.5b を追加し、65 個の OSC コントロール、検索・並べ替え・インポート・エクスポート可能なお気に入りを提供します。
-- 「モニター／VRChat」を右下の幅調整可能な独立パネルに変更し、高さが不足すると 2 枚のカードを自動で横並びにしました。
-- 言語とテーマの切り替えをグローバルツールバーへ移動し、自動、繁体字中国語、簡体字中国語、日本語、英語の即時切り替えに対応しました。
-- AI 候補構図、モデル読み込み、スコア timeline、関連設定を削除しました。Config は schema v5 に更新され、旧 AI 設定を除去します。
+- カメラ設定、プレビュー／VRChat、プラグインの 3 タブ構成を追加し、responsive layout、scroll、theme、control 操作を改善しました。
+- Config を schema v4 に更新し、v1–v3 の migration、camera adapter 設定、plugin workspace 状態に対応しました。
 - Release build に `wgc-python`、Tcl/Tk runtime 修正、`IntegralCaptureBridge-1.0.0` の ZIP／Unity package を追加しました。
 - `IntegralCaptureBridge-1.0.0` は Unity Editor または VRChat で未実機テストです。現時点では package 構成、metadata、自動テストのみを検証しています。
 
@@ -247,9 +254,10 @@ RMB を離すと、キーボードと焦点距離ホイール操作は停止し�
 - 「モニター／VRChat」は右下の独立パネルで、分割線をドラッグして幅を変更できます。
 - 右下パネルは縦配置を優先し、高さが不足するとモニターと VRChat のカードを自動で横並びにします。
 - ウィンドウ上部のツールバーから表示言語とテーマを切り替えられます。
-- 「プラグイン」は 1 段のスクロール可能なプラグイン一覧です。DecoVision v1.3.5b の 65 個の OSC コントロールを内蔵しています。
+- 「プラグイン」は 1 段のスクロール可能なプラグイン一覧です。DecoVision v1.3.5b に加えて UMHL LightingEnhancer v1.2.2 を内蔵しています。
 - DecoVision にはフィルター設定とお気に入りがあり、保存、名前変更、適用、検索、並べ替え、インポート、エクスポートに対応します。
 - DecoVision は Avatar が生成する OSC パラメータを直接使用するため、Unity コンポーネントの追加は不要です。
+- UMHL LightingEnhancer は Sunshine Flare、BackLight、Sun Overrides の 20 個の OSC コントロール、HSV カラーフィールド、太陽方向の半球プレビューと角度スライダー、お気に入りに対応します。
 - 許可範囲内の値が保存され、次回起動時に復元されます。
 
 ## 写真メタデータ
@@ -315,7 +323,7 @@ python start.py --config-migration-test
 python start.py --smoke-test-seconds 5
 ```
 
-現在のバージョンは 94 件の自動テストで、カメラ変換、OSC、Config、プラグイン、お気に入り、ワールド log、EXIF／XMP、プレビュー、UI 操作を検証しています。
+現在のバージョンは 121 件の自動テストで、カメラ変換、OSC、Config、プラグイン、お気に入り、ワールド log、EXIF／XMP、プレビュー、UI 操作を検証しています。
 
 ```powershell
 python -m pip install -r requirements-dev.txt
@@ -341,7 +349,7 @@ core/world/                ローカル VRChat process と world log
 core/config/               Config v5、atomic write、旧版 migration
 core/startup/              background task と service state
 ui/                        Tk UI、theme、font
-plugins/                   自動検出される内蔵プラグインと DecoVision
+plugins/                   自動検出される内蔵プラグイン（DecoVision と UMHL LightingEnhancer）
 lang/                      4言語 strings
 installer/                 Inno Setup と installer translations
 tests/                     automated tests

@@ -248,6 +248,109 @@
         "import_too_large": "The favorites file is too large to import.",
         "exported": "Favorites exported"
       }
+    },
+    "umhl_lighting_enhancer": {
+      "title": "UMHL LightingEnhancer",
+      "controls": "Lighting Controls",
+      "favorites_tab": "Favorites",
+      "apply_defaults": "Apply Defaults",
+      "section": {
+        "main": "Main",
+        "sun_override": "Sun Overrides",
+        "flare": "Sunshine Flare",
+        "backlight": "BackLight",
+        "color": "Color (Sun Color)",
+        "direction": "Direction (Sun Direction)"
+      },
+      "switch": {
+        "on": "On",
+        "off": "Off"
+      },
+      "sun": {
+        "tabs": {
+          "color": "Color",
+          "direction": "Direction"
+        }
+      },
+      "compact": {
+        "color_switch": "Color Override",
+        "direction_switch": "Direction Override",
+        "height": "Height",
+        "azimuth": "Azimuth"
+      },
+      "color": {
+        "readout": "H {hue}° · S/V {strength}%",
+        "disabled": "Color override is off",
+        "hint": "X axis = hue, Y axis = strength; strength affects both saturation and brightness.",
+        "preset": {
+          "red": "Red",
+          "orange": "Orange",
+          "gold": "Gold",
+          "green": "Green",
+          "cyan": "Cyan",
+          "blue": "Blue",
+          "violet": "Violet",
+          "magenta": "Magenta"
+        }
+      },
+      "dome": {
+        "zenith": "+90° Zenith",
+        "horizon": "Horizon 0°",
+        "below": "Below horizon (negative height)",
+        "disabled": "Direction override is off",
+        "hint": "Drag the sun, or use the sliders below for fine control.",
+        "readout": "Azimuth {azimuth}° · Height {elevation}°"
+      },
+      "parameter": {
+        "LE_Enabled": "Master Switch",
+        "LE_Sync_Enabled": "Sync to Friends",
+        "LE_DepthLight": "Depth Light",
+        "LE_Flare_Enabled": "Sunshine Flare Switch",
+        "LE_Flare_ExposureRadial": "Beam Brightness (Exposure)",
+        "LE_Flare_DepthLimit": "Occlusion Range (X-Ray)",
+        "LE_BackLight_Enabled": "BackLight Switch",
+        "LE_BackLight_Exposure": "BackLight Brightness (Exposure)",
+        "LE_BackLight_SunThreshold": "Sunlit Range (Sun Threshold)",
+        "LE_BackLight_ViewThreshold": "Rim Range (Rim Threshold)",
+        "LE_BackLight_Blend": "Reflection / Diffuse (Blend)",
+        "LE_BackLight_Smooth": "Smoothness (Smooth)",
+        "LE_BackLight_MinDistance": "Min Distance",
+        "LE_BackLight_MaxDistance": "Max Distance",
+        "LE_Flare_SunColorOverride": "Custom Sun Color (Color Override)",
+        "LE_Flare_SunColorHue": "Sun Hue (Color Hue)",
+        "LE_Flare_SunColorSaturation": "Color Strength (Color Saturation)",
+        "LE_Flare_SunDirectionOverride": "Custom Sun Direction (Direction Override)",
+        "LE_Flare_SunDirectionX": "Sun Height (Direction Vertical)",
+        "LE_Flare_SunDirectionY": "Sun Azimuth (Direction Horizontal)"
+      },
+      "sync": {
+        "complete": "Synced {count}/20 parameters",
+        "waiting": "Waiting for VRChat ({count}/20)",
+        "incomplete": "Wait for all 20 parameters to sync before saving a favorite."
+      },
+      "favorites": {
+        "search": "Search",
+        "save": "Save Current",
+        "import": "Import",
+        "export": "Export",
+        "apply": "Apply",
+        "rename": "Rename",
+        "duplicate": "Duplicate",
+        "delete": "Delete",
+        "name": "Name",
+        "last_used": "Last Used",
+        "never": "Never",
+        "hint": "Drag to reorder. Reordering pauses while searching.",
+        "title": "UMHL LightingEnhancer Favorites",
+        "enter_name": "Favorite name",
+        "error": "Favorite operation failed",
+        "saved": "Saved \"{name}\"",
+        "applied": "Applied \"{name}\"",
+        "delete_confirm": "Delete \"{name}\"?",
+        "imported": "Imported {count} favorite(s)",
+        "import_too_large": "The favorites file is too large to import.",
+        "exported": "Favorites exported"
+      }
     }
   },
   "vrchat": {
