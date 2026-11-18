@@ -16,7 +16,11 @@ class PluginHost(Protocol):
         """Send one VRChat avatar parameter value."""
 
     def schedule_ui(self, delay_ms: int, callback: Callable[[], None]) -> str:
-        """Schedule work on the Tk main thread and return its after id."""
+        """Schedule work on the Tk main thread and return its after id.
+
+        Must only be called from the Tk main thread. Plugins receiving OSC
+        on the receiver thread must go through on_ui_event() instead.
+        """
 
     def cancel_ui(self, after_id: str | None) -> None:
         """Cancel a previously scheduled UI callback."""
@@ -25,7 +29,11 @@ class PluginHost(Protocol):
         """Return the writable data directory for one plugin."""
 
     def translate(self, key: str, **values: Any) -> str:
-        """Translate a UI string."""
+        """Translate a plugin-relative key inside this plugin's namespace.
+
+        The host composes the full plugins.<plugin_id>.<key> namespace, so
+        plugins must not read locale files or manage languages themselves.
+        """
 
     def get_plugin_page(self, plugin_id: str, default: str) -> str:
         """Return the persisted local page for a plugin."""
@@ -77,3 +85,4 @@ class PluginManifest:
     version: str
     order: int
     factory: PluginFactory
+    self_test: Callable[[], Sequence[str]] | None = None

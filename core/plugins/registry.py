@@ -9,6 +9,7 @@ from typing import Iterable
 from core.plugins.api import (
     PluginManifest,
 )
+from core.plugin_ids import require_valid_plugin_id
 
 
 @dataclass(frozen=True, slots=True)
@@ -104,11 +105,16 @@ def _manifest_from_module(module: ModuleType) -> PluginManifest:
 
 
 def _validate_manifest(manifest: PluginManifest) -> None:
-    if not manifest.plugin_id.strip():
-        raise ValueError("plugin_id cannot be empty")
+    require_valid_plugin_id(manifest.plugin_id)
     if not manifest.label_key.strip():
         raise ValueError("plugin label_key cannot be empty")
+    if manifest.label_key.startswith("plugins."):
+        raise ValueError(
+            "plugin label_key must be relative to the plugin namespace"
+        )
     if not manifest.version.strip():
         raise ValueError("plugin version cannot be empty")
+    if not isinstance(manifest.order, int):
+        raise TypeError("plugin order must be an int")
     if not callable(manifest.factory):
         raise TypeError("plugin factory must be callable")

@@ -1,0 +1,108 @@
+{
+  "title": "LLC Shader",
+  "tab": {
+    "light": "光源",
+    "backlight": "逆光",
+    "presets": "プリセット"
+  },
+  "control": {
+    "enabled": "LLC コントロールを有効化",
+    "brightness_min": "明るさの下限",
+    "brightness_max": "明るさの上限",
+    "color_temperature": "色温度",
+    "saturation": "彩度",
+    "direction_horizontal": "水平方向",
+    "direction_vertical": "垂直方向",
+    "backlight_enabled": "逆光を有効化",
+    "backlight_strength": "逆光の強さ",
+    "backlight_range": "受光範囲",
+    "backlight_blur": "境界のぼかし",
+    "backlight_light_influence": "光源方向の影響",
+    "backlight_view_influence": "視線方向の影響"
+  },
+  "group": {
+    "tone": "明るさと色調",
+    "direction": "光源方向",
+    "backlight_color": "色と強度",
+    "backlight_shape": "形状",
+    "backlight_direction": "方向"
+  },
+  "action": {
+    "defaults": "初期値を適用"
+  },
+  "switch": {
+    "on": "オン",
+    "off": "オフ"
+  },
+  "status": {
+    "default": "LLC の既定名を使用中 · パラメーター対応を確認",
+    "mapped": "{mapped}/{total} バインド済み · {known} 件記録",
+    "unmapped": "LLC パラメーター未設定"
+  },
+  "temperature": {
+    "readout": "{kelvin} K · {name}",
+    "name": {
+      "warm": "暖色",
+      "neutral": "ニュートラル",
+      "cool": "寒色"
+    },
+    "preset": {
+      "3200": "タングステン 3200K",
+      "5600": "昼光 5600K",
+      "7000": "曇天 7000K",
+      "9000": "日陰 9000K"
+    }
+  },
+  "direction": {
+    "readout": "水平 {horizontal}° · 垂直 {vertical}°",
+    "horizontal_percent": "{percent}% · {value}°",
+    "horizontal_value": "{value}°",
+    "vertical_value": "{value}°",
+    "preset": {
+      "front": "正面",
+      "left": "左上",
+      "back": "背面",
+      "top": "天頂"
+    },
+    "compat": "詳細な垂直方向には LLC v2.6 以降が必要です。水平方向は 0–100% で循環し、World／Local は Avatar の元設定に従います。"
+  },
+  "dome": {
+    "top": "天頂",
+    "unmapped": "水平方向が未設定です",
+    "vertical_unavailable": "垂直方向は無効です"
+  },
+  "backlight": {
+    "color_hint": "色温度プレビュー",
+    "color_note": "逆光の色は LLC の元設定で管理されます。ここには現在の色温度を表示します。",
+    "direction_hint": "光源と視線の影響で逆光方向を調整します。逆光の方向は LLC の光源設定に従います。"
+  },
+  "mapping": {
+    "open": "パラメーター対応",
+    "title": "LLC パラメーター対応",
+    "hint": "VRChat の OSC JSON を読み込むか、LLC パラメーター名を直接入力します。Avatar ごとに対応表を保存します。",
+    "import": "OSC 設定を読み込む",
+    "detect": "再検出",
+    "cancel": "キャンセル",
+    "save": "保存して再接続",
+    "import_error": "OSC 設定を読み込めません",
+    "invalid": "パラメーター対応が無効です"
+  },
+  "presets": {
+    "title": "LLC ライティングプリセット",
+    "name": "名前",
+    "summary": "色温度と方向",
+    "last_used": "最終使用",
+    "never": "未使用",
+    "save": "現在を保存",
+    "apply": "適用",
+    "duplicate": "複製",
+    "delete": "削除",
+    "enter_name": "プリセット名",
+    "hint": "ライティング状態をまとめて保存します。適用時は現在の Avatar に設定済みの LLC パラメーターだけを送信します。",
+    "error": "プリセット操作に失敗しました",
+    "saved": "「{name}」を保存しました",
+    "applied": "「{name}」を適用しました",
+    "delete_confirm_title": "LLC プリセットを削除",
+    "delete_confirm": "「{name}」を削除しますか？"
+  }
+}

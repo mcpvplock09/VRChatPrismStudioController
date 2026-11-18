@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import logging
 from pathlib import Path
+import threading
 import tkinter as tk
 from tkinter import ttk
 from typing import Any, Callable, Sequence
@@ -13,6 +15,40 @@ from core.plugins.api import (
 from core.plugins.registry import PluginLoadError, PluginRegistry
 from ui.widgets import ScrollableTabStrip
 
+logger = logging.getLogger(__name__)
+
+
+class _PluginHostAdapter:
+    """PluginHost facade scoped to one plugin namespace."""
+
+    def __init__(self, workspace: "PluginWorkspace", plugin_id: str) -> None:
+        self._workspace = workspace
+        self.plugin_id = plugin_id
+
+    def send_parameter(self, address: str, value: OscValue) -> None:
+        self._workspace.send_parameter(address, value)
+
+    def schedule_ui(self, delay_ms: int, callback: Callable[[], None]) -> str:
+        return self._workspace.schedule_ui(delay_ms, callback)
+
+    def cancel_ui(self, after_id: str | None) -> None:
+        self._workspace.cancel_ui(after_id)
+
+    def plugin_data_dir(self, plugin_id: str) -> Path:
+        return self._workspace.plugin_data_dir(plugin_id)
+
+    def translate(self, key: str, **values: Any) -> str:
+        return self._workspace.translator_for(self.plugin_id).translate(
+            key,
+            **values,
+        )
+
+    def get_plugin_page(self, plugin_id: str, default: str) -> str:
+        return self._workspace.get_plugin_page(plugin_id, default)
+
+    def set_plugin_page(self, plugin_id: str, page_id: str) -> None:
+        self._workspace.set_plugin_page(plugin_id, page_id)
+
 
 class PluginWorkspace(ttk.Frame):
     """Generic plugin navigation and lifecycle host."""
@@ -20,15 +56,39 @@ class PluginWorkspace(ttk.Frame):
     def __init__(self, parent: tk.Misc, app: Any) -> None:
         super().__init__(parent)
         self.app = app
+        self._ui_thread_id = threading.get_ident()
         self.registry = PluginRegistry.discover()
         self.errors: list[PluginLoadError] = list(self.registry.errors)
         self.runtimes: dict[str, PluginRuntime] = {}
         self._views: dict[str, tk.Widget] = {}
         self._active_plugin = ""
+        self._shutdown_plugins: set[str] = set()
 
         for manifest in self.registry.manifests:
             try:
-                runtime = manifest.factory(self)
+                locale_errors = self.app.translator.register_plugin_locales(
+                    manifest.plugin_id,
+                    self.app.paths.plugin_locales_dir(manifest.plugin_id),
+                )
+                if locale_errors:
+                    self.errors.append(
+                        PluginLoadError(
+                            manifest.plugin_id,
+                            "; ".join(locale_errors),
+                        )
+                    )
+                runtime = manifest.factory(
+                    _PluginHostAdapter(self, manifest.plugin_id)
+                )
+                runtime_errors = self._validate_runtime(runtime, manifest)
+                if runtime_errors:
+                    self.errors.append(
+                        PluginLoadError(
+                            manifest.plugin_id,
+                            "; ".join(runtime_errors),
+                        )
+                    )
+                    continue
                 self.runtimes[manifest.plugin_id] = runtime
             except Exception as exc:
                 self.errors.append(
@@ -64,6 +124,37 @@ class PluginWorkspace(ttk.Frame):
         self._refresh_navigation()
         self._refresh_error_text()
 
+    @staticmethod
+    def _validate_runtime(
+        runtime: PluginRuntime,
+        manifest: PluginManifest,
+    ) -> list[str]:
+        errors: list[str] = []
+        runtime_manifest = getattr(runtime, "manifest", None)
+        if runtime_manifest is None:
+            errors.append("runtime is missing manifest")
+        elif runtime_manifest.plugin_id != manifest.plugin_id:
+            errors.append(
+                f"runtime manifest plugin_id mismatch: "
+                f"{runtime_manifest.plugin_id!r}"
+            )
+        for method_name in (
+            "build_view",
+            "on_osc",
+            "on_ui_event",
+            "restore_state",
+            "on_avatar_change",
+            "refresh_texts",
+            "apply_theme",
+            "shutdown",
+        ):
+            if not callable(getattr(runtime, method_name, None)):
+                errors.append(f"runtime is missing {method_name}()")
+        return errors
+
+    def translator_for(self, plugin_id: str) -> Any:
+        return self.app.translator.for_plugin(plugin_id)
+
     def on_listener_started(self) -> None:
         self.app.root.after_idle(self._restore_states)
 
@@ -72,11 +163,20 @@ class PluginWorkspace(ttk.Frame):
             plugin_id, address, incoming = value
             runtime = self.runtimes.get(str(plugin_id))
             if runtime is not None:
-                runtime.on_ui_event(str(address), incoming)
+                try:
+                    runtime.on_ui_event(str(address), incoming)
+                except Exception:
+                    logger.exception(
+                        "Plugin %s failed in on_ui_event",
+                        plugin_id,
+                    )
         elif event == "plugin_avatar_change":
             avatar_id = str(value or "")
             for runtime in self.runtimes.values():
-                runtime.on_avatar_change(avatar_id)
+                try:
+                    runtime.on_avatar_change(avatar_id)
+                except Exception:
+                    logger.exception("Plugin failed in on_avatar_change")
 
     def select_plugin(self, plugin_id: str) -> None:
         manifest = self.registry.find(plugin_id)
@@ -108,29 +208,53 @@ class PluginWorkspace(ttk.Frame):
         self._refresh_navigation()
         self.empty_label.configure(text=self.translate("plugins.empty"))
         self._refresh_error_text()
-        for runtime in self.runtimes.values():
-            runtime.refresh_texts()
+        for plugin_id, runtime in self.runtimes.items():
+            try:
+                runtime.refresh_texts()
+            except Exception:
+                logger.exception(
+                    "Plugin %s failed in refresh_texts",
+                    plugin_id,
+                )
 
     def apply_theme(self, palette: Any) -> None:
         self.plugin_strip.apply_palette(palette)
-        for runtime in self.runtimes.values():
-            runtime.apply_theme(palette)
+        for plugin_id, runtime in self.runtimes.items():
+            try:
+                runtime.apply_theme(palette)
+            except Exception:
+                logger.exception(
+                    "Plugin %s failed in apply_theme",
+                    plugin_id,
+                )
 
     def shutdown(self) -> None:
         try:
             self.app.camera.remove_parameter_listener(self._on_incoming_osc)
         except Exception:
             pass
-        for runtime in self.runtimes.values():
+        for plugin_id, runtime in self.runtimes.items():
+            if plugin_id in self._shutdown_plugins:
+                continue
+            self._shutdown_plugins.add(plugin_id)
             try:
                 runtime.shutdown()
             except Exception:
-                pass
+                logger.exception(
+                    "Plugin %s failed in shutdown",
+                    plugin_id,
+                )
 
     def send_parameter(self, address: str, value: OscValue) -> None:
         self.app.camera.send_parameter(address, value)
 
     def schedule_ui(self, delay_ms: int, callback: Callable[[], None]) -> str:
+        if threading.get_ident() != self._ui_thread_id:
+            logger.error(
+                "schedule_ui called from a non-UI thread; "
+                "plugin must use on_ui_event() instead"
+            )
+            return ""
         return self.app.root.after(delay_ms, callback)
 
     def cancel_ui(self, after_id: str | None) -> None:
@@ -197,7 +321,12 @@ class PluginWorkspace(ttk.Frame):
     ) -> None:
         self.plugin_strip.set_items(
             (
-                (manifest.plugin_id, self.translate(manifest.label_key))
+                (
+                    manifest.plugin_id,
+                    self.translator_for(manifest.plugin_id).translate(
+                        manifest.label_key
+                    ),
+                )
                 for manifest in manifests
             ),
             selected,

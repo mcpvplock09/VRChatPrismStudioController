@@ -28,38 +28,38 @@ class DecoVisionParameter:
 
     @property
     def label_key(self) -> str:
-        return f"plugins.decovision.parameter.{self.key.replace('/', '.')}"
+        return f"parameter.{self.key.replace('/', '.')}"
 
 
 SECTIONS = (
     DecoVisionSection(
         "color_exposure",
-        "plugins.decovision.section.color_exposure",
+        "section.color_exposure",
         0,
     ),
     DecoVisionSection(
         "stylization",
-        "plugins.decovision.section.stylization",
+        "section.stylization",
         1,
     ),
     DecoVisionSection(
         "lens_light",
-        "plugins.decovision.section.lens_light",
+        "section.lens_light",
         2,
     ),
     DecoVisionSection(
         "noise_screen",
-        "plugins.decovision.section.noise_screen",
+        "section.noise_screen",
         3,
     ),
     DecoVisionSection(
         "retro_mosaic",
-        "plugins.decovision.section.retro_mosaic",
+        "section.retro_mosaic",
         4,
     ),
     DecoVisionSection(
         "vision_reset",
-        "plugins.decovision.section.vision_reset",
+        "section.vision_reset",
         5,
     ),
 )
@@ -344,6 +344,38 @@ PARAMETERS = (
         "VisionMode/None", "bool", "vision_reset", "No View"
     ),
 )
+
+
+def self_test() -> list[str]:
+    """Static validation of the DecoVision parameter manifest."""
+    errors: list[str] = []
+    keys = [parameter.key for parameter in PARAMETERS]
+    if len(keys) != len(set(keys)):
+        errors.append("duplicate parameter keys")
+    seen_addresses: set[str] = set()
+    for parameter in PARAMETERS:
+        if not parameter.key.strip():
+            errors.append("parameter key cannot be empty")
+        if parameter.kind not in ("bool", "float"):
+            errors.append(f"{parameter.key}: invalid kind {parameter.kind!r}")
+        if parameter.control not in ("switch", "slider", "reset"):
+            errors.append(f"{parameter.key}: invalid control")
+        if not parameter.label_key or parameter.label_key.startswith("plugins."):
+            errors.append(f"{parameter.key}: label key must be relative")
+        if not parameter.address.startswith("/avatar/parameters/"):
+            errors.append(f"{parameter.key}: invalid address")
+        if parameter.address in seen_addresses:
+            errors.append(f"duplicate address: {parameter.address}")
+        seen_addresses.add(parameter.address)
+    section_ids = [section.section_id for section in SECTIONS]
+    if len(section_ids) != len(set(section_ids)):
+        errors.append("duplicate section ids")
+    for section in SECTIONS:
+        if not section.label_key or section.label_key.startswith("plugins."):
+            errors.append(f"{section.section_id}: label key must be relative")
+        if not isinstance(section.order, int):
+            errors.append(f"{section.section_id}: order must be an int")
+    return errors
 
 
 PARAMETERS_BY_KEY = {parameter.key: parameter for parameter in PARAMETERS}

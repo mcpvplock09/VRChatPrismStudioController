@@ -172,7 +172,7 @@ class PluginManifestTests(unittest.TestCase):
                         "    return None",
                         "PLUGIN = PluginManifest(",
                         "    plugin_id='good',",
-                        "    label_key='plugins.good',",
+                        "    label_key='title',",
                         "    version='1',",
                         "    order=1,",
                         "    factory=factory,",
@@ -209,8 +209,13 @@ class PluginManifestTests(unittest.TestCase):
         keys.update(item.label_key for item in PARAMETERS)
         for language in ("en", "ja", "zh-TW", "zh-CN"):
             translator = Translator(language)
+            translator.register_plugin_locales(
+                "decovision",
+                Path("plugins/decovision/locales"),
+            )
+            plugin_translator = translator.for_plugin("decovision")
             for key in keys:
-                self.assertNotEqual(translator.translate(key), key)
+                self.assertNotEqual(plugin_translator.translate(key), key)
 
     def test_plugin_row_is_ordered_by_manifest_order(self) -> None:
         def factory(_host):
@@ -218,14 +223,14 @@ class PluginManifestTests(unittest.TestCase):
 
         later_plugin = PluginManifest(
             "later-plugin",
-            "plugins.later_plugin",
+            "title",
             "1",
             20,
             factory,
         )
         earlier_plugin = PluginManifest(
             "earlier-plugin",
-            "plugins.earlier_plugin",
+            "title",
             "1",
             10,
             factory,
@@ -484,50 +489,55 @@ class UMHLManifestTests(unittest.TestCase):
     def test_all_umhl_labels_exist_in_four_catalogues(self) -> None:
         keys = {
             UMHL_PLUGIN.label_key,
-            "plugins.umhl_lighting_enhancer.tab.light",
-            "plugins.umhl_lighting_enhancer.tab.backlight",
-            "plugins.umhl_lighting_enhancer.tab.presets",
-            "plugins.umhl_lighting_enhancer.controls",
-            "plugins.umhl_lighting_enhancer.favorites_tab",
-            "plugins.umhl_lighting_enhancer.apply_defaults",
-            "plugins.umhl_lighting_enhancer.sync.complete",
-            "plugins.umhl_lighting_enhancer.sync.waiting",
-            "plugins.umhl_lighting_enhancer.sync.incomplete",
-            "plugins.umhl_lighting_enhancer.switch.on",
-            "plugins.umhl_lighting_enhancer.switch.off",
-            "plugins.umhl_lighting_enhancer.sun.tabs.color",
-            "plugins.umhl_lighting_enhancer.sun.tabs.direction",
-            "plugins.umhl_lighting_enhancer.compact.color_switch",
-            "plugins.umhl_lighting_enhancer.compact.direction_switch",
-            "plugins.umhl_lighting_enhancer.compact.height",
-            "plugins.umhl_lighting_enhancer.compact.azimuth",
-            "plugins.umhl_lighting_enhancer.color.readout",
-            "plugins.umhl_lighting_enhancer.color.disabled",
-            "plugins.umhl_lighting_enhancer.color.hint",
-            "plugins.umhl_lighting_enhancer.color.preset.red",
-            "plugins.umhl_lighting_enhancer.color.preset.orange",
-            "plugins.umhl_lighting_enhancer.color.preset.gold",
-            "plugins.umhl_lighting_enhancer.color.preset.green",
-            "plugins.umhl_lighting_enhancer.color.preset.cyan",
-            "plugins.umhl_lighting_enhancer.color.preset.blue",
-            "plugins.umhl_lighting_enhancer.color.preset.violet",
-            "plugins.umhl_lighting_enhancer.color.preset.magenta",
-            "plugins.umhl_lighting_enhancer.section.color",
-            "plugins.umhl_lighting_enhancer.section.direction",
-            "plugins.umhl_lighting_enhancer.dome.zenith",
-            "plugins.umhl_lighting_enhancer.dome.horizon",
-            "plugins.umhl_lighting_enhancer.dome.below",
-            "plugins.umhl_lighting_enhancer.dome.disabled",
-            "plugins.umhl_lighting_enhancer.dome.hint",
-            "plugins.umhl_lighting_enhancer.dome.readout",
-            "plugins.umhl_lighting_enhancer.favorites.hint",
+            "tab.light",
+            "tab.backlight",
+            "tab.presets",
+            "controls",
+            "favorites_tab",
+            "apply_defaults",
+            "sync.complete",
+            "sync.waiting",
+            "sync.incomplete",
+            "switch.on",
+            "switch.off",
+            "sun.tabs.color",
+            "sun.tabs.direction",
+            "compact.color_switch",
+            "compact.direction_switch",
+            "compact.height",
+            "compact.azimuth",
+            "color.readout",
+            "color.disabled",
+            "color.hint",
+            "color.preset.red",
+            "color.preset.orange",
+            "color.preset.gold",
+            "color.preset.green",
+            "color.preset.cyan",
+            "color.preset.blue",
+            "color.preset.violet",
+            "color.preset.magenta",
+            "section.color",
+            "section.direction",
+            "dome.zenith",
+            "dome.horizon",
+            "dome.below",
+            "dome.disabled",
+            "dome.hint",
+            "dome.readout",
+            "favorites.hint",
         }
         keys.update(item.label_key for item in UMHL_PARAMETERS)
         keys.update(item.label_key for item in UMHL_SECTIONS)
         for language in ("en", "ja", "zh-TW", "zh-CN"):
             translator = Translator(language)
+            translator.register_plugin_locales(
+                "umhl_lighting_enhancer",
+                Path("plugins/umhl_lighting_enhancer/locales"),
+            )
+            plugin_translator = translator.for_plugin("umhl_lighting_enhancer")
             for key in keys:
-                self.assertNotEqual(translator.translate(key), key)
+                self.assertNotEqual(plugin_translator.translate(key), key)
 
 
 class UMHLRuntimeTests(unittest.TestCase):

@@ -66,11 +66,11 @@ class DecoVisionView:
         self.favorites_page = ttk.Frame(self.notebook)
         self.notebook.add(
             self.controls_page,
-            text=self.tr("plugins.decovision.controls"),
+            text=self.tr("controls"),
         )
         self.notebook.add(
             self.favorites_page,
-            text=self.tr("plugins.decovision.favorites_tab"),
+            text=self.tr("favorites_tab"),
         )
         self._build_controls_page()
         self._build_favorites_page()
@@ -171,11 +171,11 @@ class DecoVisionView:
                 widget.configure(text=self.tr(key))
         self.notebook.tab(
             0,
-            text=self.tr("plugins.decovision.controls"),
+            text=self.tr("controls"),
         )
         self.notebook.tab(
             1,
-            text=self.tr("plugins.decovision.favorites_tab"),
+            text=self.tr("favorites_tab"),
         )
         for spec in PARAMETERS:
             row = self._parameter_rows.get(spec.key)
@@ -186,16 +186,25 @@ class DecoVisionView:
                         break
         self.favorites_tree.heading(
             "name",
-            text=self.tr("plugins.decovision.favorites.name"),
+            text=self.tr("favorites.name"),
         )
         self.favorites_tree.heading(
             "last_used",
-            text=self.tr("plugins.decovision.favorites.last_used"),
+            text=self.tr("favorites.last_used"),
         )
+
+    def shutdown(self) -> None:
+        """Cancel all pending UI callbacks owned by this view."""
+        if getattr(self, "_shutdown_done", False):
+            return
+        self._shutdown_done = True
+        for after_id in self._float_after_ids.values():
+            self.host.cancel_ui(after_id)
+        self._float_after_ids.clear()
         self._refresh_sync_status()
         self.refresh_favorites()
         self._favorites_status_var.set(
-            self.tr("plugins.decovision.favorites.hint")
+            self.tr("favorites.hint")
         )
 
     def apply_theme(self, palette: Any) -> None:
@@ -216,10 +225,10 @@ class DecoVisionView:
         self._remember(
             ttk.Button(
                 summary,
-                text=self.tr("plugins.decovision.reset"),
+                text=self.tr("reset"),
                 command=self.plugin.trigger_reset,
             ),
-            "plugins.decovision.reset",
+            "reset",
         ).grid(row=0, column=1, padx=(6, 0))
 
         body = ttk.Frame(page)
@@ -328,17 +337,17 @@ class DecoVisionView:
         reset_row.columnconfigure(0, weight=1)
         ttk.Label(
             reset_row,
-            text=self.tr("plugins.decovision.reset_hint"),
+            text=self.tr("reset_hint"),
             style="Secondary.TLabel",
         ).grid(row=0, column=0, sticky="w", padx=5, pady=4)
         self._remember(
             ttk.Button(
                 reset_row,
-                text=self.tr("plugins.decovision.reset"),
+                text=self.tr("reset"),
                 command=self.plugin.trigger_reset,
                 style="Accent.TButton",
             ),
-            "plugins.decovision.reset",
+            "reset",
         ).grid(row=0, column=1, padx=5, pady=4)
         rows.append(reset_row)
 
@@ -365,9 +374,9 @@ class DecoVisionView:
 
         vision_group = ttk.LabelFrame(
             parent,
-            text=self.tr("plugins.decovision.vision_mode"),
+            text=self.tr("vision_mode"),
         )
-        self._remember(vision_group, "plugins.decovision.vision_mode")
+        self._remember(vision_group, "vision_mode")
         vision_group.columnconfigure(0, weight=1)
         for index, key in enumerate(VISION_MODE_KEYS):
             spec = PARAMETERS_BY_KEY[key]
@@ -475,8 +484,8 @@ class DecoVisionView:
         toolbar.grid(row=0, column=0, sticky="ew", padx=5, pady=(5, 3))
         toolbar.columnconfigure(1, weight=1)
         self._remember(
-            ttk.Label(toolbar, text=self.tr("plugins.decovision.favorites.search")),
-            "plugins.decovision.favorites.search",
+            ttk.Label(toolbar, text=self.tr("favorites.search")),
+            "favorites.search",
         ).grid(row=0, column=0, sticky="w", padx=(0, 4))
         search_entry = ttk.Entry(toolbar, textvariable=self._search_var)
         search_entry.grid(row=0, column=1, sticky="ew", padx=(0, 5))
@@ -484,27 +493,27 @@ class DecoVisionView:
         self._remember(
             ttk.Button(
                 toolbar,
-                text=self.tr("plugins.decovision.favorites.save"),
+                text=self.tr("favorites.save"),
                 command=self._save_current,
                 style="Accent.TButton",
             ),
-            "plugins.decovision.favorites.save",
+            "favorites.save",
         ).grid(row=0, column=2, padx=2)
         self._remember(
             ttk.Button(
                 toolbar,
-                text=self.tr("plugins.decovision.favorites.import"),
+                text=self.tr("favorites.import"),
                 command=self._import_favorites,
             ),
-            "plugins.decovision.favorites.import",
+            "favorites.import",
         ).grid(row=0, column=3, padx=2)
         self._remember(
             ttk.Button(
                 toolbar,
-                text=self.tr("plugins.decovision.favorites.export"),
+                text=self.tr("favorites.export"),
                 command=self._export_favorites,
             ),
-            "plugins.decovision.favorites.export",
+            "favorites.export",
         ).grid(row=0, column=4, padx=2)
 
         actions = ttk.Frame(page)
@@ -514,37 +523,37 @@ class DecoVisionView:
         self.apply_button = self._remember(
             ttk.Button(
                 actions,
-                text=self.tr("plugins.decovision.favorites.apply"),
+                text=self.tr("favorites.apply"),
                 command=self._apply_selected,
             ),
-            "plugins.decovision.favorites.apply",
+            "favorites.apply",
         )
         self.apply_button.grid(row=0, column=0, sticky="ew", padx=2)
         self.rename_button = self._remember(
             ttk.Button(
                 actions,
-                text=self.tr("plugins.decovision.favorites.rename"),
+                text=self.tr("favorites.rename"),
                 command=self._rename_selected,
             ),
-            "plugins.decovision.favorites.rename",
+            "favorites.rename",
         )
         self.rename_button.grid(row=0, column=1, sticky="ew", padx=2)
         self.duplicate_button = self._remember(
             ttk.Button(
                 actions,
-                text=self.tr("plugins.decovision.favorites.duplicate"),
+                text=self.tr("favorites.duplicate"),
                 command=self._duplicate_selected,
             ),
-            "plugins.decovision.favorites.duplicate",
+            "favorites.duplicate",
         )
         self.duplicate_button.grid(row=0, column=2, sticky="ew", padx=2)
         self.delete_button = self._remember(
             ttk.Button(
                 actions,
-                text=self.tr("plugins.decovision.favorites.delete"),
+                text=self.tr("favorites.delete"),
                 command=self._delete_selected,
             ),
-            "plugins.decovision.favorites.delete",
+            "favorites.delete",
         )
         self.delete_button.grid(row=0, column=3, sticky="ew", padx=2)
 
@@ -560,11 +569,11 @@ class DecoVisionView:
         )
         self.favorites_tree.heading(
             "name",
-            text=self.tr("plugins.decovision.favorites.name"),
+            text=self.tr("favorites.name"),
         )
         self.favorites_tree.heading(
             "last_used",
-            text=self.tr("plugins.decovision.favorites.last_used"),
+            text=self.tr("favorites.last_used"),
         )
         self.favorites_tree.column("name", width=260, minwidth=140, stretch=True)
         self.favorites_tree.column(
@@ -592,7 +601,7 @@ class DecoVisionView:
             style="Secondary.TLabel",
         ).grid(row=3, column=0, sticky="w", padx=7, pady=(1, 4))
         self._favorites_status_var.set(
-            self.tr("plugins.decovision.favorites.hint")
+            self.tr("favorites.hint")
         )
 
     def _on_page_changed(self, _event: tk.Event | None = None) -> None:
@@ -614,11 +623,11 @@ class DecoVisionView:
         total = len(PARAMETERS)
         if count >= total:
             self._sync_var.set(
-                self.tr("plugins.decovision.sync.complete", count=count)
+                self.tr("sync.complete", count=count)
             )
         else:
             self._sync_var.set(
-                self.tr("plugins.decovision.sync.waiting", count=count)
+                self.tr("sync.waiting", count=count)
             )
 
     def _parameter_label(self, spec: DecoVisionParameter) -> str:
@@ -629,14 +638,14 @@ class DecoVisionView:
         values = self.plugin.snapshot_values()
         if values is None:
             messagebox.showinfo(
-                self.tr("plugins.decovision.favorites.title"),
-                self.tr("plugins.decovision.sync.incomplete"),
+                self.tr("favorites.title"),
+                self.tr("sync.incomplete"),
                 parent=self.widget,
             )
             return
         name = simpledialog.askstring(
-            self.tr("plugins.decovision.favorites.save"),
-            self.tr("plugins.decovision.favorites.enter_name"),
+            self.tr("favorites.save"),
+            self.tr("favorites.enter_name"),
             parent=self.widget,
         )
         if name is None:
@@ -645,14 +654,14 @@ class DecoVisionView:
             favorite = self.plugin.favorites.add(name, values)
         except ValueError as exc:
             messagebox.showerror(
-                self.tr("plugins.decovision.favorites.error"),
+                self.tr("favorites.error"),
                 str(exc),
                 parent=self.widget,
             )
             return
         self._favorites_status_var.set(
             self.tr(
-                "plugins.decovision.favorites.saved",
+                "favorites.saved",
                 name=favorite.name,
             )
         )
@@ -666,7 +675,7 @@ class DecoVisionView:
         self.plugin.apply_favorite(favorite)
         self._favorites_status_var.set(
             self.tr(
-                "plugins.decovision.favorites.applied",
+                "favorites.applied",
                 name=favorite.name,
             )
         )
@@ -677,8 +686,8 @@ class DecoVisionView:
         if favorite is None:
             return
         name = simpledialog.askstring(
-            self.tr("plugins.decovision.favorites.rename"),
-            self.tr("plugins.decovision.favorites.enter_name"),
+            self.tr("favorites.rename"),
+            self.tr("favorites.enter_name"),
             initialvalue=favorite.name,
             parent=self.widget,
         )
@@ -688,7 +697,7 @@ class DecoVisionView:
             updated = self.plugin.favorites.rename(favorite.favorite_id, name)
         except ValueError as exc:
             messagebox.showerror(
-                self.tr("plugins.decovision.favorites.error"),
+                self.tr("favorites.error"),
                 str(exc),
                 parent=self.widget,
             )
@@ -709,9 +718,9 @@ class DecoVisionView:
         if favorite is None:
             return
         if not messagebox.askyesno(
-            self.tr("plugins.decovision.favorites.delete"),
+            self.tr("favorites.delete"),
             self.tr(
-                "plugins.decovision.favorites.delete_confirm",
+                "favorites.delete_confirm",
                 name=favorite.name,
             ),
             parent=self.widget,
@@ -723,7 +732,7 @@ class DecoVisionView:
     def _import_favorites(self) -> None:
         selected = filedialog.askopenfilename(
             parent=self.widget,
-            title=self.tr("plugins.decovision.favorites.import"),
+            title=self.tr("favorites.import"),
             filetypes=(("JSON", "*.json"), ("All files", "*.*")),
         )
         if not selected:
@@ -732,8 +741,8 @@ class DecoVisionView:
             path = Path(selected)
             if path.stat().st_size > FAVORITES_IMPORT_MAX_BYTES:
                 messagebox.showerror(
-                    self.tr("plugins.decovision.favorites.error"),
-                    self.tr("plugins.decovision.favorites.import_too_large"),
+                    self.tr("favorites.error"),
+                    self.tr("favorites.import_too_large"),
                     parent=self.widget,
                 )
                 return
@@ -741,14 +750,14 @@ class DecoVisionView:
             count = self.plugin.favorites.import_payload(payload)
         except (OSError, ValueError, TypeError) as exc:
             messagebox.showerror(
-                self.tr("plugins.decovision.favorites.error"),
+                self.tr("favorites.error"),
                 str(exc),
                 parent=self.widget,
             )
             return
         self._favorites_status_var.set(
             self.tr(
-                "plugins.decovision.favorites.imported",
+                "favorites.imported",
                 count=count,
             )
         )
@@ -757,7 +766,7 @@ class DecoVisionView:
     def _export_favorites(self) -> None:
         selected = filedialog.asksaveasfilename(
             parent=self.widget,
-            title=self.tr("plugins.decovision.favorites.export"),
+            title=self.tr("favorites.export"),
             defaultextension=".json",
             filetypes=(("JSON", "*.json"),),
             initialfile="DecoVision-favorites.json",
@@ -771,13 +780,13 @@ class DecoVisionView:
             )
         except OSError as exc:
             messagebox.showerror(
-                self.tr("plugins.decovision.favorites.error"),
+                self.tr("favorites.error"),
                 str(exc),
                 parent=self.widget,
             )
             return
         self._favorites_status_var.set(
-            self.tr("plugins.decovision.favorites.exported")
+            self.tr("favorites.exported")
         )
 
     def _get_selected_favorite(self) -> Favorite | None:
@@ -808,7 +817,7 @@ class DecoVisionView:
 
     def _format_last_used(self, value: str | None) -> str:
         if not value:
-            return self.tr("plugins.decovision.favorites.never")
+            return self.tr("favorites.never")
         try:
             parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
             return parsed.astimezone().strftime("%Y-%m-%d %H:%M")

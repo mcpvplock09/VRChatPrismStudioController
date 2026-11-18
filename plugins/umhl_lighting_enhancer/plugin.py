@@ -8,6 +8,7 @@ from core.plugins.api import (
     PluginManifest,
     PluginRuntime,
 )
+from core.plugins.validation import validate_osc_value
 from plugins.umhl_lighting_enhancer.manifest import (
     COLOR_HUE_KEY,
     COLOR_SATURATION_KEY,
@@ -24,6 +25,7 @@ from plugins.umhl_lighting_enhancer.manifest import (
     azimuth_to_value,
     elevation_to_value,
     hue_degrees_to_value,
+    self_test,
     strength_percent_to_value,
     value_to_azimuth,
     value_to_elevation,
@@ -55,6 +57,7 @@ class UMHLPlugin(PluginRuntime):
         self._known_keys: set[str] = set(self._values)
         self._view: Any = None
         self._save_after_id: str | None = None
+        self._shutdown_done = False
 
     def build_view(self, parent: Any) -> Any:
         if self._view is not None:
@@ -68,21 +71,8 @@ class UMHLPlugin(PluginRuntime):
         parameter = PARAMETERS_BY_ADDRESS.get(address)
         if parameter is None or not args:
             return False
-        try:
-            if parameter.kind == "bool":
-                raw = args[0]
-                if isinstance(raw, bool):
-                    value: bool | float = raw
-                elif isinstance(raw, (int, float)) and raw in (0, 1):
-                    value = bool(raw)
-                else:
-                    return False
-            else:
-                raw = args[0]
-                if isinstance(raw, bool) or not isinstance(raw, (int, float)):
-                    return False
-                value = max(0.0, min(1.0, float(raw)))
-        except (TypeError, ValueError):
+        value = validate_osc_value(parameter.kind, args[0], 0.0, 1.0)
+        if value is None:
             return False
 
         with self._lock:
@@ -94,10 +84,9 @@ class UMHLPlugin(PluginRuntime):
         parameter = PARAMETERS_BY_ADDRESS.get(address)
         if parameter is None:
             return
-        if parameter.kind == "bool":
-            normalized: bool | float = bool(value)
-        else:
-            normalized = max(0.0, min(1.0, float(value)))
+        normalized = validate_osc_value(parameter.kind, value, 0.0, 1.0)
+        if normalized is None:
+            return
         with self._lock:
             self._values[parameter.key] = normalized
             self._known_keys.add(parameter.key)
@@ -240,6 +229,14 @@ class UMHLPlugin(PluginRuntime):
             self._view.apply_theme(palette)
 
     def shutdown(self) -> None:
+        if self._shutdown_done:
+            return
+        self._shutdown_done = True
+        if self._view is not None:
+            try:
+                self._view.shutdown()
+            except Exception:
+                pass
         self.host.cancel_ui(self._save_after_id)
         self._save_after_id = None
         self._flush_state()
@@ -279,8 +276,9 @@ class UMHLPlugin(PluginRuntime):
 
 PLUGIN = PluginManifest(
     plugin_id="umhl_lighting_enhancer",
-    label_key="plugins.umhl_lighting_enhancer.title",
+    label_key="title",
     version="1.3.0",
     order=20,
     factory=lambda host: UMHLPlugin(host, PLUGIN),
+    self_test=self_test,
 )

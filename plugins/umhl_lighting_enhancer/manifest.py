@@ -29,7 +29,7 @@ class UMHLParameter:
     @property
     def label_key(self) -> str:
         return (
-            "plugins.umhl_lighting_enhancer.parameter."
+            "parameter."
             f"{self.key.replace('/', '.')}"
         )
 
@@ -37,22 +37,22 @@ class UMHLParameter:
 SECTIONS = (
     UMHLSection(
         "main",
-        "plugins.umhl_lighting_enhancer.section.main",
+        "section.main",
         0,
     ),
     UMHLSection(
         "sun_override",
-        "plugins.umhl_lighting_enhancer.section.sun_override",
+        "section.sun_override",
         1,
     ),
     UMHLSection(
         "flare",
-        "plugins.umhl_lighting_enhancer.section.flare",
+        "section.flare",
         2,
     ),
     UMHLSection(
         "backlight",
-        "plugins.umhl_lighting_enhancer.section.backlight",
+        "section.backlight",
         3,
     ),
 )
@@ -281,3 +281,37 @@ assert abs(
     DEFAULT_VALUES[COLOR_SATURATION_KEY]
     - strength_percent_to_value(DEFAULT_STRENGTH_PERCENT)
 ) < 1e-9
+
+
+def self_test() -> list[str]:
+    """Static validation of the UMHL LightingEnhancer manifest."""
+    errors: list[str] = []
+    keys = [parameter.key for parameter in PARAMETERS]
+    if len(keys) != len(set(keys)):
+        errors.append("duplicate parameter keys")
+    seen_addresses: set[str] = set()
+    for parameter in PARAMETERS:
+        if not parameter.key.strip():
+            errors.append("parameter key cannot be empty")
+        if parameter.kind not in ("bool", "float"):
+            errors.append(f"{parameter.key}: invalid kind {parameter.kind!r}")
+        if not parameter.label_key or parameter.label_key.startswith("plugins."):
+            errors.append(f"{parameter.key}: label key must be relative")
+        if not parameter.address.startswith("/avatar/parameters/"):
+            errors.append(f"{parameter.key}: invalid address")
+        if parameter.address in seen_addresses:
+            errors.append(f"duplicate address: {parameter.address}")
+        seen_addresses.add(parameter.address)
+        if parameter.kind == "float" and not 0.0 <= float(parameter.default) <= 1.0:
+            errors.append(f"{parameter.key}: default outside 0..1")
+        if parameter.kind == "bool" and not isinstance(parameter.default, bool):
+            errors.append(f"{parameter.key}: bool default must be bool")
+    section_ids = [section.section_id for section in SECTIONS]
+    if len(section_ids) != len(set(section_ids)):
+        errors.append("duplicate section ids")
+    for section in SECTIONS:
+        if not section.label_key or section.label_key.startswith("plugins."):
+            errors.append(f"{section.section_id}: label key must be relative")
+        if not isinstance(section.order, int):
+            errors.append(f"{section.section_id}: order must be an int")
+    return errors

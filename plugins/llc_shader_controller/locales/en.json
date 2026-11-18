@@ -1,0 +1,108 @@
+{
+  "title": "LLC Shader",
+  "tab": {
+    "light": "Light",
+    "backlight": "Backlight",
+    "presets": "Presets"
+  },
+  "control": {
+    "enabled": "Enable LLC Control",
+    "brightness_min": "Brightness Lower Limit",
+    "brightness_max": "Brightness Upper Limit",
+    "color_temperature": "Color Temperature",
+    "saturation": "Saturation",
+    "direction_horizontal": "Horizontal Direction",
+    "direction_vertical": "Vertical Direction",
+    "backlight_enabled": "Enable Backlight",
+    "backlight_strength": "Backlight Strength",
+    "backlight_range": "Backlight Range",
+    "backlight_blur": "Backlight Softness",
+    "backlight_light_influence": "Light Direction Influence",
+    "backlight_view_influence": "View Direction Influence"
+  },
+  "group": {
+    "tone": "Brightness & Tone",
+    "direction": "Light Direction",
+    "backlight_color": "Color & Strength",
+    "backlight_shape": "Shape",
+    "backlight_direction": "Direction"
+  },
+  "action": {
+    "defaults": "Apply Defaults"
+  },
+  "switch": {
+    "on": "On",
+    "off": "Off"
+  },
+  "status": {
+    "default": "Using LLC default names · Check parameter mapping",
+    "mapped": "{mapped}/{total} bound · {known} recorded",
+    "unmapped": "No LLC parameters are bound"
+  },
+  "temperature": {
+    "readout": "{kelvin} K · {name}",
+    "name": {
+      "warm": "Warm",
+      "neutral": "Neutral",
+      "cool": "Cool"
+    },
+    "preset": {
+      "3200": "Tungsten 3200K",
+      "5600": "Daylight 5600K",
+      "7000": "Overcast 7000K",
+      "9000": "Shade 9000K"
+    }
+  },
+  "direction": {
+    "readout": "Horizontal {horizontal}° · Vertical {vertical}°",
+    "horizontal_percent": "{percent}% · {value}°",
+    "horizontal_value": "{value}°",
+    "vertical_value": "{value}°",
+    "preset": {
+      "front": "Front",
+      "left": "Upper Left",
+      "back": "Back",
+      "top": "Top"
+    },
+    "compat": "Detailed vertical direction requires LLC v2.6+. Horizontal control wraps at 0–100%; World/Local follows the Avatar's original setting."
+  },
+  "dome": {
+    "top": "Zenith",
+    "unmapped": "Horizontal direction is not bound",
+    "vertical_unavailable": "Vertical direction is not enabled"
+  },
+  "backlight": {
+    "color_hint": "Color temperature preview",
+    "color_note": "The backlight color remains managed by LLC; this swatch reflects the current color temperature.",
+    "direction_hint": "Light and view influence shape the rim; backlight direction continues to follow LLC's light setting."
+  },
+  "mapping": {
+    "open": "Parameter Mapping",
+    "title": "LLC Parameter Mapping",
+    "hint": "Import VRChat's OSC JSON or enter LLC parameter names directly. A mapping profile is stored for each Avatar.",
+    "import": "Import OSC Config",
+    "detect": "Detect Again",
+    "cancel": "Cancel",
+    "save": "Save & Reconnect",
+    "import_error": "Could not import the OSC configuration",
+    "invalid": "Invalid parameter mapping"
+  },
+  "presets": {
+    "title": "LLC Lighting Presets",
+    "name": "Name",
+    "summary": "Temperature & Direction",
+    "last_used": "Last Used",
+    "never": "Never",
+    "save": "Save Current",
+    "apply": "Apply",
+    "duplicate": "Duplicate",
+    "delete": "Delete",
+    "enter_name": "Preset name",
+    "hint": "Presets store the full lighting state. Applying one sends only the LLC parameters currently bound for this Avatar.",
+    "error": "Preset operation failed",
+    "saved": "Saved “{name}”",
+    "applied": "Applied “{name}”",
+    "delete_confirm_title": "Delete LLC Preset",
+    "delete_confirm": "Delete “{name}”?"
+  }
+}

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 from pathlib import Path
 import sys
@@ -48,17 +49,31 @@ def headless_self_test() -> int:
     from core.camera.types import ClientCameraType
     from core.capture.types import NormalizedCrop
     from core.capture.window import HAS_WINDOWS_CAPTURE
+    from core.plugins.probe import check_plugin_manifests
     from core.plugins.registry import PluginRegistry
-    from plugins.decovision.manifest import PARAMETERS
-    from plugins.llc_shader_controller.manifest import (
-        CONTROLS as LLC_CONTROLS,
-    )
-    from plugins.umhl_lighting_enhancer.manifest import (
-        PARAMETERS as UMHL_PARAMETERS,
-    )
 
     started = time.perf_counter()
-    errors = Translator.validate_catalogues(AppPaths.discover().lang_dir)
+    paths = AppPaths.discover()
+    registry = PluginRegistry.discover()
+    plugin_ids = [item.plugin_id for item in registry.manifests]
+    errors = Translator.validate_catalogues(
+        paths.lang_dir,
+        plugin_ids=plugin_ids,
+    )
+    for plugin_id in plugin_ids:
+        errors.extend(
+            f"locales.{message}"
+            for message in Translator.validate_plugin_locales(
+                plugin_id,
+                paths.plugin_locales_dir(plugin_id),
+            )
+        )
+    errors.extend(
+        f"registry: {item.module_name}: {item.error}"
+        for item in registry.errors
+    )
+    if not registry.manifests:
+        errors.append("no built-in plugins discovered")
     calibration = LensCalibrationConfig()
     if not 49.0 < calibration.radial_to_focal_mm(0.4441) < 51.0:
         errors.append("lens calibration failed")
@@ -82,19 +97,15 @@ def headless_self_test() -> int:
         errors.append("normalized crop failed")
     if not HAS_WINDOWS_CAPTURE:
         errors.append("Windows Graphics Capture dependency missing")
-    registry = PluginRegistry.discover()
-    if [item.plugin_id for item in registry.manifests] != [
-        "decovision",
-        "umhl_lighting_enhancer",
-        "llc_shader_controller",
-    ]:
-        errors.append("built-in plugin discovery failed")
-    if len(PARAMETERS) != 65:
-        errors.append("DecoVision parameter manifest failed")
-    if len(UMHL_PARAMETERS) != 20:
-        errors.append("UMHL LightingEnhancer parameter manifest failed")
-    if len(LLC_CONTROLS) != 13:
-        errors.append("LLC Shader Controller parameter manifest failed")
+    with tempfile.TemporaryDirectory(
+        prefix="vrcpsc-plugin-probe-"
+    ) as probe_dir:
+        errors.extend(
+            check_plugin_manifests(
+                registry.manifests,
+                Path(probe_dir),
+            )
+        )
     clear_adapter_cache()
     del CameraController, ClientCameraType
     elapsed = (time.perf_counter() - started) * 1000.0
@@ -176,6 +187,110 @@ def run_gui(config_path: str | Path | None = None, *, smoke_seconds: float = 0.0
     return 0
 
 
+def run_release_smoke(report_path: str | Path | None = None) -> int:
+    """Exercise every language and every plugin page, then report."""
+    paths = AppPaths.discover()
+    configure_logging(paths.log_path)
+    from ui.main_window import DesktopApplication
+    import tkinter as tk
+
+    errors: list[str] = []
+    loaded_plugins: list[str] = []
+    languages = ("en", "ja", "zh-TW", "zh-CN")
+    with tempfile.TemporaryDirectory(prefix="vrcpsc-smoke-") as temp_dir:
+        config_path = Path(temp_dir) / "config.json"
+        store = ConfigStore(config_path)
+        config = store.load()
+        translator = Translator(config.app.language, lang_dir=paths.lang_dir)
+        root = tk.Tk()
+        application = DesktopApplication(
+            root,
+            paths=paths,
+            config_store=store,
+            config=config,
+            translator=translator,
+        )
+        application.preserve_geometry_on_close = True
+        root.geometry("1120x820+80+80")
+
+        def run_checks() -> None:
+            try:
+                for language in languages:
+                    application.translator.set_language(language)
+                    application._refresh_texts()
+                    for manifest in (
+                        application.plugin_workspace.registry.manifests
+                    ):
+                        application.plugin_workspace.select_plugin(
+                            manifest.plugin_id
+                        )
+                        root.update_idletasks()
+                        if manifest.plugin_id not in loaded_plugins:
+                            loaded_plugins.append(manifest.plugin_id)
+                        view = application.plugin_workspace._views.get(
+                            manifest.plugin_id
+                        )
+                        if view is None:
+                            errors.append(
+                                f"{manifest.plugin_id}: view failed to build"
+                            )
+                        label = (
+                            application.plugin_workspace.translator_for(
+                                manifest.plugin_id
+                            ).translate(manifest.label_key)
+                        )
+                        if label == (
+                            f"plugins.{manifest.plugin_id}."
+                            f"{manifest.label_key}"
+                        ):
+                            errors.append(
+                                f"{manifest.plugin_id}: label key missing "
+                                f"for {language}"
+                            )
+                application.plugin_workspace.apply_theme(
+                    application.palette
+                )
+            except Exception as exc:
+                errors.append(f"smoke raised: {exc}")
+            finally:
+                report = {
+                    "ok": not errors,
+                    "languages": list(languages),
+                    "plugins": loaded_plugins,
+                    "errors": errors
+                    + [
+                        f"{item.module_name}: {item.error}"
+                        for item in application.plugin_workspace.errors
+                    ],
+                }
+                if report_path is not None:
+                    Path(report_path).write_text(
+                        json.dumps(report, ensure_ascii=False, indent=2)
+                        + "\n",
+                        encoding="utf-8",
+                    )
+                application._on_close()
+
+        def force_close() -> None:
+            if not application.closing:
+                errors.append("smoke timed out")
+                application._on_close()
+
+        root.after(500, run_checks)
+        root.after(30000, force_close)
+        root.mainloop()
+
+    report = {
+        "ok": not errors,
+        "languages": list(languages),
+        "plugins": loaded_plugins,
+        "errors": errors,
+    }
+    if report_path is None and errors:
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+    return 0 if not errors else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     _protect_stdout()
     _enable_dpi_awareness()
@@ -184,6 +299,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--headless-self-test", action="store_true")
     parser.add_argument("--config-migration-test", action="store_true")
     parser.add_argument("--smoke-test-seconds", type=float, default=0.0)
+    parser.add_argument("--release-smoke-test", action="store_true")
+    parser.add_argument("--smoke-report", type=Path)
     parser.add_argument("--version", action="store_true")
     args = parser.parse_args(argv)
     if args.version:
@@ -193,6 +310,8 @@ def main(argv: list[str] | None = None) -> int:
         return headless_self_test()
     if args.config_migration_test:
         return config_migration_test()
+    if args.release_smoke_test:
+        return run_release_smoke(args.smoke_report)
     return run_gui(args.config, smoke_seconds=max(0.0, args.smoke_test_seconds))
 
 

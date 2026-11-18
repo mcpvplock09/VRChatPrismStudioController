@@ -9,10 +9,12 @@ from core.plugins.api import (
     PluginManifest,
     PluginRuntime,
 )
+from core.plugins.validation import validate_osc_value
 from plugins.llc_shader_controller.manifest import (
     CONTROLS,
     CONTROLS_BY_KEY,
     DEFAULT_VALUES,
+    self_test,
     value_to_display,
 )
 from plugins.llc_shader_controller.mapping import (
@@ -67,6 +69,7 @@ class LLCPlugin(PluginRuntime):
         self._send_after_id: str | None = None
         self._save_after_id: str | None = None
         self._view: Any = None
+        self._shutdown_done = False
         self._load_profile("default")
 
     def build_view(self, parent: Any) -> Any:
@@ -96,23 +99,13 @@ class LLCPlugin(PluginRuntime):
             )
         if control is None or not args:
             return False
-        raw = args[0]
-        try:
-            if control.kind == "bool":
-                if isinstance(raw, bool):
-                    value: bool | float = raw
-                elif isinstance(raw, (int, float)) and raw in (0, 1):
-                    value = bool(raw)
-                else:
-                    return False
-            else:
-                if isinstance(raw, bool) or not isinstance(raw, (int, float)):
-                    return False
-                value = max(
-                    control.osc_min,
-                    min(control.osc_max, float(raw)),
-                )
-        except (TypeError, ValueError):
+        value = validate_osc_value(
+            control.kind,
+            args[0],
+            control.osc_min,
+            control.osc_max,
+        )
+        if value is None:
             return False
         with self._lock:
             self._values[control.key] = value
@@ -136,15 +129,13 @@ class LLCPlugin(PluginRuntime):
             )
         if control is None:
             return
-        try:
-            if control.kind == "bool":
-                normalized: bool | float = bool(value)
-            else:
-                normalized = max(
-                    control.osc_min,
-                    min(control.osc_max, float(value)),
-                )
-        except (TypeError, ValueError):
+        normalized = validate_osc_value(
+            control.kind,
+            value,
+            control.osc_min,
+            control.osc_max,
+        )
+        if normalized is None:
             return
         with self._lock:
             self._values[control.key] = normalized
@@ -354,6 +345,14 @@ class LLCPlugin(PluginRuntime):
             self._view.apply_theme(palette)
 
     def shutdown(self) -> None:
+        if self._shutdown_done:
+            return
+        self._shutdown_done = True
+        if self._view is not None:
+            try:
+                self._view.shutdown()
+            except Exception:
+                pass
         self.host.cancel_ui(self._send_after_id)
         self._send_after_id = None
         self.host.cancel_ui(self._save_after_id)
@@ -432,8 +431,9 @@ class LLCPlugin(PluginRuntime):
 
 PLUGIN = PluginManifest(
     plugin_id=PLUGIN_ID,
-    label_key="plugins.llc_shader_controller.title",
+    label_key="title",
     version=PLUGIN_VERSION,
     order=30,
     factory=lambda host: LLCPlugin(host, PLUGIN),
+    self_test=self_test,
 )

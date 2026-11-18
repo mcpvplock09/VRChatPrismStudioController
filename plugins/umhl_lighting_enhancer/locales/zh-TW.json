@@ -1,0 +1,108 @@
+{
+  "title": "UMHL LightingEnhancer",
+  "tab": {
+    "light": "光源",
+    "backlight": "輪廓光",
+    "presets": "預設"
+  },
+  "controls": "燈光控制",
+  "favorites_tab": "收藏庫",
+  "apply_defaults": "套用預設值",
+  "section": {
+    "main": "主開關",
+    "sun_override": "太陽覆寫",
+    "flare": "太陽光束",
+    "backlight": "輪廓光",
+    "color": "顏色（Sun Color）",
+    "direction": "方向（Sun Direction）"
+  },
+  "switch": {
+    "on": "開啟",
+    "off": "關閉"
+  },
+  "sun": {
+    "tabs": {
+      "color": "色彩",
+      "direction": "方向"
+    }
+  },
+  "compact": {
+    "color_switch": "色彩覆寫",
+    "direction_switch": "方向覆寫",
+    "height": "高度",
+    "azimuth": "方位"
+  },
+  "color": {
+    "readout": "H {hue}° · S/V {strength}%",
+    "disabled": "色彩覆寫未啟用",
+    "hint": "X 軸＝色相，Y 軸＝強度；強度同時影響飽和度與亮度。",
+    "preset": {
+      "red": "紅",
+      "orange": "橙",
+      "gold": "金黃",
+      "green": "綠",
+      "cyan": "青",
+      "blue": "藍",
+      "violet": "紫",
+      "magenta": "洋紅"
+    }
+  },
+  "dome": {
+    "zenith": "+90° 天頂",
+    "horizon": "地平線 0°",
+    "below": "地平線以下（負高度）",
+    "disabled": "方向覆寫未啟用",
+    "hint": "拖曳太陽位置；水平方向以 0–100% 循環，或使用下方滑桿微調。",
+    "readout": "方位 {azimuth}° · 高度 {elevation}°"
+  },
+  "parameter": {
+    "LE_Enabled": "總開關（Lighting Enhancer）",
+    "LE_Sync_Enabled": "同步給朋友（Sync）",
+    "LE_DepthLight": "一鍵太陽覆寫（Depth Light）",
+    "LE_Flare_Enabled": "太陽光束開關（Sunshine Flare）",
+    "LE_Flare_ExposureRadial": "光束亮度（Exposure）",
+    "LE_Flare_DepthLimit": "穿透遮擋（X-Ray，越低越穿透）",
+    "LE_BackLight_Enabled": "輪廓光開關（BackLight）",
+    "LE_BackLight_Exposure": "輪廓光亮度（Exposure）",
+    "LE_BackLight_SunThreshold": "受光範圍（Sun Threshold）",
+    "LE_BackLight_ViewThreshold": "邊緣範圍（Rim Threshold）",
+    "LE_BackLight_Blend": "反射／漫射（Blend，越低越像金屬）",
+    "LE_BackLight_Smooth": "平滑度（Smooth，過高會抹掉細節）",
+    "LE_BackLight_MinDistance": "最近距離（Min Distance）",
+    "LE_BackLight_MaxDistance": "最遠距離（Max Distance）",
+    "LE_Flare_SunColorOverride": "自訂太陽顏色（Color Override）",
+    "LE_Flare_SunColorHue": "太陽色相（Color Hue）",
+    "LE_Flare_SunColorSaturation": "顏色強度（Color Saturation）",
+    "LE_Flare_SunDirectionOverride": "自訂太陽方向（Direction Override）",
+    "LE_Flare_SunDirectionX": "太陽高度（Direction Vertical）",
+    "LE_Flare_SunDirectionY": "水平方位（Direction Horizontal）"
+  },
+  "sync": {
+    "complete": "已同步 {count}/20 項",
+    "waiting": "等待 VRChat 狀態（{count}/20）",
+    "incomplete": "請等待 VRChat 同步全部 20 項後再保存收藏。"
+  },
+  "favorites": {
+    "search": "搜尋",
+    "save": "保存目前",
+    "import": "匯入",
+    "export": "匯出",
+    "apply": "套用",
+    "rename": "重新命名",
+    "duplicate": "複製",
+    "delete": "刪除",
+    "name": "名稱",
+    "last_used": "最近使用",
+    "never": "尚未使用",
+    "hint": "拖曳可排序；搜尋時暫停排序。",
+    "title": "UMHL LightingEnhancer 收藏庫",
+    "enter_name": "收藏名稱",
+    "error": "收藏操作失敗",
+    "saved": "已保存「{name}」",
+    "applied": "已套用「{name}」",
+    "delete_confirm": "要刪除「{name}」嗎？",
+    "imported": "已匯入 {count} 筆收藏",
+    "import_too_large": "收藏檔太大，無法匯入。",
+    "exported": "收藏已匯出"
+  }
+}

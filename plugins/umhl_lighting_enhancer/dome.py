@@ -210,7 +210,7 @@ class SunDirectionDome(tk.Canvas):
                 center_x,
                 max(10.0, horizon_y - radius - 12.0),
                 text=self._tr(
-                    "plugins.umhl_lighting_enhancer.dome.zenith"
+                    "dome.zenith"
                 ),
                 fill=text_color,
             )
@@ -218,7 +218,7 @@ class SunDirectionDome(tk.Canvas):
                 center_x,
                 horizon_y + 14.0,
                 text=self._tr(
-                    "plugins.umhl_lighting_enhancer.dome.horizon"
+                    "dome.horizon"
                 ),
                 fill=text_color,
             )
@@ -240,7 +240,7 @@ class SunDirectionDome(tk.Canvas):
                 center_x,
                 height - 12.0,
                 text=self._tr(
-                    "plugins.umhl_lighting_enhancer.dome.below"
+                    "dome.below"
                 ),
                 fill=text_color,
             )
@@ -295,7 +295,7 @@ class SunDirectionDome(tk.Canvas):
                 center_x,
                 12.0 if compact_overlay else max(24.0, height * 0.22),
                 text=self._tr(
-                    "plugins.umhl_lighting_enhancer.dome.disabled"
+                    "dome.disabled"
                 ),
                 fill=palette.fg_primary if palette is not None else "#ebedf2",
                 font=("Segoe UI", 8 if compact_overlay else 10),

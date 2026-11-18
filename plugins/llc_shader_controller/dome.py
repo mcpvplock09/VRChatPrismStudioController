@@ -247,7 +247,7 @@ class LLCDirectionDome(tk.Canvas):
                 center_x,
                 max(9.0, horizon_y - radius - 8.0),
                 text=self._tr(
-                    "plugins.llc_shader_controller.dome.top"
+                    "dome.top"
                 ),
                 fill=secondary,
             )
@@ -314,7 +314,7 @@ class LLCDirectionDome(tk.Canvas):
                 center_x,
                 height / 2.0,
                 text=self._tr(
-                    "plugins.llc_shader_controller.dome.unmapped"
+                    "dome.unmapped"
                 ),
                 fill=primary,
             )
@@ -323,7 +323,7 @@ class LLCDirectionDome(tk.Canvas):
                 center_x,
                 height - 12.0,
                 text=self._tr(
-                    "plugins.llc_shader_controller.dome.vertical_unavailable"
+                    "dome.vertical_unavailable"
                 ),
                 fill=secondary,
             )

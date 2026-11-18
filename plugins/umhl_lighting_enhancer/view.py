@@ -175,11 +175,11 @@ class UMHLView:
             ttk.Label(
                 self._sun_preview_frame,
                 text=self.tr(
-                    "plugins.umhl_lighting_enhancer.sun.tabs.direction"
+                    "sun.tabs.direction"
                 ),
                 style="BentoTitle.TLabel",
             ),
-            "plugins.umhl_lighting_enhancer.sun.tabs.direction",
+            "sun.tabs.direction",
         ).grid(row=0, column=0, sticky="w", padx=3, pady=(2, 1))
         self._dome = SunDirectionDome(
             self._sun_preview_frame,
@@ -202,7 +202,7 @@ class UMHLView:
                 wraplength=190,
                 justify="left",
             ),
-            "plugins.umhl_lighting_enhancer.dome.readout",
+            "dome.readout",
         ).grid(row=2, column=0, sticky="w", padx=5, pady=(0, 3))
         self.notebook = ttk.Notebook(self._controls_workspace)
         self.controls_page = ttk.Frame(self.notebook)
@@ -212,17 +212,17 @@ class UMHLView:
         self.presets_page = self.favorites_page
         self.notebook.add(
             self.controls_page,
-            text=self.tr("plugins.umhl_lighting_enhancer.tab.light"),
+            text=self.tr("tab.light"),
         )
         self.notebook.add(
             self.backlight_page,
             text=self.tr(
-                "plugins.umhl_lighting_enhancer.tab.backlight"
+                "tab.backlight"
             ),
         )
         self.notebook.add(
             self.favorites_page,
-            text=self.tr("plugins.umhl_lighting_enhancer.tab.presets"),
+            text=self.tr("tab.presets"),
         )
         self._controls_workspace.set_panes(
             self._sun_preview_frame,
@@ -248,21 +248,21 @@ class UMHLView:
         self._remember(
             ttk.Label(
                 header,
-                text=self.tr("plugins.umhl_lighting_enhancer.title"),
+                text=self.tr("title"),
                 style="BentoTitle.TLabel",
             ),
-            "plugins.umhl_lighting_enhancer.title",
+            "title",
         ).grid(row=0, column=0, sticky="w")
         self._remember(
             ttk.Button(
                 header,
                 text=self.tr(
-                    "plugins.umhl_lighting_enhancer.apply_defaults"
+                    "apply_defaults"
                 ),
                 command=self._apply_defaults,
                 style="Accent.TButton",
             ),
-            "plugins.umhl_lighting_enhancer.apply_defaults",
+            "apply_defaults",
         ).grid(row=0, column=2, sticky="e")
         ttk.Label(
             header,
@@ -426,17 +426,17 @@ class UMHLView:
                 widget.configure(text=self.tr(key))
         self.notebook.tab(
             0,
-            text=self.tr("plugins.umhl_lighting_enhancer.tab.light"),
+            text=self.tr("tab.light"),
         )
         self.notebook.tab(
             1,
             text=self.tr(
-                "plugins.umhl_lighting_enhancer.tab.backlight"
+                "tab.backlight"
             ),
         )
         self.notebook.tab(
             2,
-            text=self.tr("plugins.umhl_lighting_enhancer.tab.presets"),
+            text=self.tr("tab.presets"),
         )
         self._refresh_parameter_labels()
         self._refresh_sun_labels()
@@ -451,12 +451,12 @@ class UMHLView:
             self._update_switch_text(key)
         self.favorites_tree.heading(
             "name",
-            text=self.tr("plugins.umhl_lighting_enhancer.favorites.name"),
+            text=self.tr("favorites.name"),
         )
         self.favorites_tree.heading(
             "last_used",
             text=self.tr(
-                "plugins.umhl_lighting_enhancer.favorites.last_used"
+                "favorites.last_used"
             ),
         )
         if self._dome is not None:
@@ -468,7 +468,7 @@ class UMHLView:
         self._refresh_sync_status()
         self.refresh_favorites()
         self._favorites_status_var.set(
-            self.tr("plugins.umhl_lighting_enhancer.favorites.hint")
+            self.tr("favorites.hint")
         )
 
     def apply_theme(self, palette: Any) -> None:
@@ -480,6 +480,22 @@ class UMHLView:
         if self._color_field is not None:
             self._color_field.apply_palette(palette)
         self._refresh_color_swatch(palette)
+
+    def shutdown(self) -> None:
+        """Cancel all pending UI callbacks owned by this view."""
+        if getattr(self, "_shutdown_done", False):
+            return
+        self._shutdown_done = True
+        for after_id in (
+            self._color_after_id,
+            self._direction_after_id,
+        ):
+            self.host.cancel_ui(after_id)
+        for after_id in self._float_after_ids.values():
+            self.host.cancel_ui(after_id)
+        self._color_after_id = None
+        self._direction_after_id = None
+        self._float_after_ids.clear()
 
     def _build_controls_page(self) -> None:
         page = self.controls_page
@@ -568,7 +584,7 @@ class UMHLView:
             self._bool_vars[spec.key] = variable
             text_var = tk.StringVar(
                 value=self.tr(
-                    "plugins.umhl_lighting_enhancer.switch.off"
+                    "switch.off"
                 )
             )
             self._switch_text_vars[spec.key] = text_var
@@ -625,24 +641,24 @@ class UMHLView:
             ttk.Button(
                 self._sun_compact_bar,
                 text=self.tr(
-                    "plugins.umhl_lighting_enhancer.sun.tabs.color"
+                    "sun.tabs.color"
                 ),
                 command=lambda: self._select_sun_tab("color"),
                 width=9,
             ),
-            "plugins.umhl_lighting_enhancer.sun.tabs.color",
+            "sun.tabs.color",
         )
         self._sun_color_button.grid(row=0, column=0, padx=(2, 1))
         self._sun_direction_button = self._remember(
             ttk.Button(
                 self._sun_compact_bar,
                 text=self.tr(
-                    "plugins.umhl_lighting_enhancer.sun.tabs.direction"
+                    "sun.tabs.direction"
                 ),
                 command=lambda: self._select_sun_tab("direction"),
                 width=9,
             ),
-            "plugins.umhl_lighting_enhancer.sun.tabs.direction",
+            "sun.tabs.direction",
         )
         self._sun_direction_button.grid(row=0, column=1, padx=(1, 2))
         self._update_sun_tab_styles()
@@ -723,7 +739,7 @@ class UMHLView:
             button = tk.Button(
                 self._color_preset_frame,
                 text=self.tr(
-                    "plugins.umhl_lighting_enhancer.color.preset."
+                    "color.preset."
                     f"{preset_key}"
                 ),
                 bg=color,
@@ -740,19 +756,19 @@ class UMHLView:
             self._color_preset_buttons.append(button)
             self._remember(
                 button,
-                "plugins.umhl_lighting_enhancer.color.preset."
+                "color.preset."
                 f"{preset_key}",
             )
         self._color_hint = ttk.Label(
             panel,
-            text=self.tr("plugins.umhl_lighting_enhancer.color.hint"),
+            text=self.tr("color.hint"),
             style="Secondary.TLabel",
             wraplength=320,
             justify="left",
         )
         self._remember(
             self._color_hint,
-            "plugins.umhl_lighting_enhancer.color.hint",
+            "color.hint",
         )
         self._color_rail_frame.grid(
             row=0,
@@ -828,14 +844,14 @@ class UMHLView:
         self._sun_slider_rows = [elevation_row, azimuth_row]
         self._sun_hint = ttk.Label(
             panel,
-            text=self.tr("plugins.umhl_lighting_enhancer.dome.hint"),
+            text=self.tr("dome.hint"),
             style="Secondary.TLabel",
             wraplength=320,
             justify="left",
         )
         self._remember(
             self._sun_hint,
-            "plugins.umhl_lighting_enhancer.dome.hint",
+            "dome.hint",
         )
         self._direction_rail_frame.grid(
             row=0,
@@ -1206,19 +1222,19 @@ class UMHLView:
 
         set_label(
             "LE_Flare_SunColorOverride",
-            "plugins.umhl_lighting_enhancer.compact.color_switch",
+            "compact.color_switch",
         )
         set_label(
             "LE_Flare_SunDirectionOverride",
-            "plugins.umhl_lighting_enhancer.compact.direction_switch",
+            "compact.direction_switch",
         )
         set_label(
             DIRECTION_ELEVATION_KEY,
-            "plugins.umhl_lighting_enhancer.compact.height",
+            "compact.height",
         )
         set_label(
             DIRECTION_AZIMUTH_KEY,
-            "plugins.umhl_lighting_enhancer.compact.azimuth",
+            "compact.azimuth",
         )
 
     def _select_sun_tab(self, tab: str) -> None:
@@ -1369,9 +1385,9 @@ class UMHLView:
             return
         text_var.set(
             self.tr(
-                "plugins.umhl_lighting_enhancer.switch.on"
+                "switch.on"
                 if variable.get()
-                else "plugins.umhl_lighting_enhancer.switch.off"
+                else "switch.off"
             )
         )
 
@@ -1393,7 +1409,7 @@ class UMHLView:
         )
         self._color_readout_var.set(
             self.tr(
-                "plugins.umhl_lighting_enhancer.color.readout",
+                "color.readout",
                 hue=round(self._color_hue),
                 strength=round(self._color_strength),
             )
@@ -1488,7 +1504,7 @@ class UMHLView:
         )
         self._direction_readout_var.set(
             self.tr(
-                "plugins.umhl_lighting_enhancer.dome.readout",
+                "dome.readout",
                 azimuth=round(azimuth),
                 elevation=round(elevation),
             )
@@ -1574,10 +1590,10 @@ class UMHLView:
             ttk.Label(
                 toolbar,
                 text=self.tr(
-                    "plugins.umhl_lighting_enhancer.favorites.search"
+                    "favorites.search"
                 ),
             ),
-            "plugins.umhl_lighting_enhancer.favorites.search",
+            "favorites.search",
         ).grid(row=0, column=0, sticky="w", padx=(0, 4))
         search_entry = ttk.Entry(toolbar, textvariable=self._search_var)
         search_entry.grid(row=0, column=1, sticky="ew", padx=(0, 5))
@@ -1589,32 +1605,32 @@ class UMHLView:
             ttk.Button(
                 toolbar,
                 text=self.tr(
-                    "plugins.umhl_lighting_enhancer.favorites.save"
+                    "favorites.save"
                 ),
                 command=self._save_current,
                 style="Accent.TButton",
             ),
-            "plugins.umhl_lighting_enhancer.favorites.save",
+            "favorites.save",
         ).grid(row=0, column=2, padx=2)
         self._remember(
             ttk.Button(
                 toolbar,
                 text=self.tr(
-                    "plugins.umhl_lighting_enhancer.favorites.import"
+                    "favorites.import"
                 ),
                 command=self._import_favorites,
             ),
-            "plugins.umhl_lighting_enhancer.favorites.import",
+            "favorites.import",
         ).grid(row=0, column=3, padx=2)
         self._remember(
             ttk.Button(
                 toolbar,
                 text=self.tr(
-                    "plugins.umhl_lighting_enhancer.favorites.export"
+                    "favorites.export"
                 ),
                 command=self._export_favorites,
             ),
-            "plugins.umhl_lighting_enhancer.favorites.export",
+            "favorites.export",
         ).grid(row=0, column=4, padx=2)
 
         actions = ttk.Frame(page)
@@ -1625,44 +1641,44 @@ class UMHLView:
             ttk.Button(
                 actions,
                 text=self.tr(
-                    "plugins.umhl_lighting_enhancer.favorites.apply"
+                    "favorites.apply"
                 ),
                 command=self._apply_selected,
             ),
-            "plugins.umhl_lighting_enhancer.favorites.apply",
+            "favorites.apply",
         )
         self.apply_button.grid(row=0, column=0, sticky="ew", padx=2)
         self.rename_button = self._remember(
             ttk.Button(
                 actions,
                 text=self.tr(
-                    "plugins.umhl_lighting_enhancer.favorites.rename"
+                    "favorites.rename"
                 ),
                 command=self._rename_selected,
             ),
-            "plugins.umhl_lighting_enhancer.favorites.rename",
+            "favorites.rename",
         )
         self.rename_button.grid(row=0, column=1, sticky="ew", padx=2)
         self.duplicate_button = self._remember(
             ttk.Button(
                 actions,
                 text=self.tr(
-                    "plugins.umhl_lighting_enhancer.favorites.duplicate"
+                    "favorites.duplicate"
                 ),
                 command=self._duplicate_selected,
             ),
-            "plugins.umhl_lighting_enhancer.favorites.duplicate",
+            "favorites.duplicate",
         )
         self.duplicate_button.grid(row=0, column=2, sticky="ew", padx=2)
         self.delete_button = self._remember(
             ttk.Button(
                 actions,
                 text=self.tr(
-                    "plugins.umhl_lighting_enhancer.favorites.delete"
+                    "favorites.delete"
                 ),
                 command=self._delete_selected,
             ),
-            "plugins.umhl_lighting_enhancer.favorites.delete",
+            "favorites.delete",
         )
         self.delete_button.grid(row=0, column=3, sticky="ew", padx=2)
 
@@ -1679,13 +1695,13 @@ class UMHLView:
         self.favorites_tree.heading(
             "name",
             text=self.tr(
-                "plugins.umhl_lighting_enhancer.favorites.name"
+                "favorites.name"
             ),
         )
         self.favorites_tree.heading(
             "last_used",
             text=self.tr(
-                "plugins.umhl_lighting_enhancer.favorites.last_used"
+                "favorites.last_used"
             ),
         )
         self.favorites_tree.column("name", width=260, minwidth=140, stretch=True)
@@ -1720,7 +1736,7 @@ class UMHLView:
             style="Secondary.TLabel",
         ).grid(row=3, column=0, sticky="w", padx=7, pady=(1, 4))
         self._favorites_status_var.set(
-            self.tr("plugins.umhl_lighting_enhancer.favorites.hint")
+            self.tr("favorites.hint")
         )
 
     def _on_page_changed(self, _event: tk.Event | None = None) -> None:
@@ -1753,14 +1769,14 @@ class UMHLView:
         if count >= total:
             self._sync_var.set(
                 self.tr(
-                    "plugins.umhl_lighting_enhancer.sync.complete",
+                    "sync.complete",
                     count=count,
                 )
             )
         else:
             self._sync_var.set(
                 self.tr(
-                    "plugins.umhl_lighting_enhancer.sync.waiting",
+                    "sync.waiting",
                     count=count,
                 )
             )
@@ -1808,18 +1824,18 @@ class UMHLView:
         if values is None:
             messagebox.showinfo(
                 self.tr(
-                    "plugins.umhl_lighting_enhancer.favorites.title"
+                    "favorites.title"
                 ),
                 self.tr(
-                    "plugins.umhl_lighting_enhancer.sync.incomplete"
+                    "sync.incomplete"
                 ),
                 parent=self.widget,
             )
             return
         name = simpledialog.askstring(
-            self.tr("plugins.umhl_lighting_enhancer.favorites.save"),
+            self.tr("favorites.save"),
             self.tr(
-                "plugins.umhl_lighting_enhancer.favorites.enter_name"
+                "favorites.enter_name"
             ),
             parent=self.widget,
         )
@@ -1830,7 +1846,7 @@ class UMHLView:
         except ValueError as exc:
             messagebox.showerror(
                 self.tr(
-                    "plugins.umhl_lighting_enhancer.favorites.error"
+                    "favorites.error"
                 ),
                 str(exc),
                 parent=self.widget,
@@ -1838,7 +1854,7 @@ class UMHLView:
             return
         self._favorites_status_var.set(
             self.tr(
-                "plugins.umhl_lighting_enhancer.favorites.saved",
+                "favorites.saved",
                 name=favorite.name,
             )
         )
@@ -1852,7 +1868,7 @@ class UMHLView:
         self.plugin.apply_favorite(favorite)
         self._favorites_status_var.set(
             self.tr(
-                "plugins.umhl_lighting_enhancer.favorites.applied",
+                "favorites.applied",
                 name=favorite.name,
             )
         )
@@ -1864,10 +1880,10 @@ class UMHLView:
             return
         name = simpledialog.askstring(
             self.tr(
-                "plugins.umhl_lighting_enhancer.favorites.rename"
+                "favorites.rename"
             ),
             self.tr(
-                "plugins.umhl_lighting_enhancer.favorites.enter_name"
+                "favorites.enter_name"
             ),
             initialvalue=favorite.name,
             parent=self.widget,
@@ -1879,7 +1895,7 @@ class UMHLView:
         except ValueError as exc:
             messagebox.showerror(
                 self.tr(
-                    "plugins.umhl_lighting_enhancer.favorites.error"
+                    "favorites.error"
                 ),
                 str(exc),
                 parent=self.widget,
@@ -1902,10 +1918,10 @@ class UMHLView:
             return
         if not messagebox.askyesno(
             self.tr(
-                "plugins.umhl_lighting_enhancer.favorites.delete"
+                "favorites.delete"
             ),
             self.tr(
-                "plugins.umhl_lighting_enhancer.favorites.delete_confirm",
+                "favorites.delete_confirm",
                 name=favorite.name,
             ),
             parent=self.widget,
@@ -1918,7 +1934,7 @@ class UMHLView:
         selected = filedialog.askopenfilename(
             parent=self.widget,
             title=self.tr(
-                "plugins.umhl_lighting_enhancer.favorites.import"
+                "favorites.import"
             ),
             filetypes=(("JSON", "*.json"), ("All files", "*.*")),
         )
@@ -1929,10 +1945,10 @@ class UMHLView:
             if path.stat().st_size > FAVORITES_IMPORT_MAX_BYTES:
                 messagebox.showerror(
                     self.tr(
-                        "plugins.umhl_lighting_enhancer.favorites.error"
+                        "favorites.error"
                     ),
                     self.tr(
-                        "plugins.umhl_lighting_enhancer.favorites."
+                        "favorites."
                         "import_too_large"
                     ),
                     parent=self.widget,
@@ -1943,7 +1959,7 @@ class UMHLView:
         except (OSError, ValueError, TypeError) as exc:
             messagebox.showerror(
                 self.tr(
-                    "plugins.umhl_lighting_enhancer.favorites.error"
+                    "favorites.error"
                 ),
                 str(exc),
                 parent=self.widget,
@@ -1951,7 +1967,7 @@ class UMHLView:
             return
         self._favorites_status_var.set(
             self.tr(
-                "plugins.umhl_lighting_enhancer.favorites.imported",
+                "favorites.imported",
                 count=count,
             )
         )
@@ -1961,7 +1977,7 @@ class UMHLView:
         selected = filedialog.asksaveasfilename(
             parent=self.widget,
             title=self.tr(
-                "plugins.umhl_lighting_enhancer.favorites.export"
+                "favorites.export"
             ),
             defaultextension=".json",
             filetypes=(("JSON", "*.json"),),
@@ -1977,7 +1993,7 @@ class UMHLView:
         except OSError as exc:
             messagebox.showerror(
                 self.tr(
-                    "plugins.umhl_lighting_enhancer.favorites.error"
+                    "favorites.error"
                 ),
                 str(exc),
                 parent=self.widget,
@@ -1985,7 +2001,7 @@ class UMHLView:
             return
         self._favorites_status_var.set(
             self.tr(
-                "plugins.umhl_lighting_enhancer.favorites.exported"
+                "favorites.exported"
             )
         )
 
@@ -2018,7 +2034,7 @@ class UMHLView:
     def _format_last_used(self, value: str | None) -> str:
         if not value:
             return self.tr(
-                "plugins.umhl_lighting_enhancer.favorites.never"
+                "favorites.never"
             )
         try:
             parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))

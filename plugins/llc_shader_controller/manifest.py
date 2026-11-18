@@ -33,18 +33,18 @@ class LLCControl:
 
     @property
     def label_key(self) -> str:
-        return f"plugins.llc_shader_controller.control.{self.key}"
+        return f"control.{self.key}"
 
 
 SECTIONS = (
     LLCSection(
         "light",
-        "plugins.llc_shader_controller.tab.light",
+        "tab.light",
         0,
     ),
     LLCSection(
         "backlight",
-        "plugins.llc_shader_controller.tab.backlight",
+        "tab.backlight",
         1,
     ),
 )
@@ -342,3 +342,48 @@ assert len({alias.casefold() for item in CONTROLS for alias in item.aliases}) ==
 assert abs(value_to_kelvin(0.0) - TEMPERATURE_NEUTRAL_KELVIN) < 1e-9
 assert abs(value_to_horizontal(0.5)) < 1e-9
 assert abs(value_to_vertical(0.5)) < 1e-9
+
+
+def self_test() -> list[str]:
+    """Static validation of the LLC Shader Controller manifest."""
+    errors: list[str] = []
+    keys = [control.key for control in CONTROLS]
+    if len(keys) != len(set(keys)):
+        errors.append("duplicate control keys")
+    seen_aliases: set[str] = set()
+    for control in CONTROLS:
+        if not control.key.strip():
+            errors.append("control key cannot be empty")
+        if control.kind not in ("bool", "float"):
+            errors.append(f"{control.key}: invalid kind {control.kind!r}")
+        if not control.label_key or control.label_key.startswith("plugins."):
+            errors.append(f"{control.key}: label key must be relative")
+        if (
+            not isinstance(control.osc_min, (int, float))
+            or not isinstance(control.osc_max, (int, float))
+            or control.osc_min > control.osc_max
+        ):
+            errors.append(f"{control.key}: invalid OSC range")
+        if control.kind == "float" and not (
+            control.osc_min <= float(control.default) <= control.osc_max
+        ):
+            errors.append(f"{control.key}: default outside OSC range")
+        if control.kind == "bool" and not isinstance(control.default, bool):
+            errors.append(f"{control.key}: bool default must be bool")
+        for alias in control.aliases:
+            if not alias or not alias.strip() or "/" in alias:
+                errors.append(f"{control.key}: invalid alias {alias!r}")
+                continue
+            folded = alias.casefold()
+            if folded in seen_aliases:
+                errors.append(f"duplicate alias: {alias}")
+            seen_aliases.add(folded)
+    section_ids = [section.section_id for section in SECTIONS]
+    if len(section_ids) != len(set(section_ids)):
+        errors.append("duplicate section ids")
+    for section in SECTIONS:
+        if not section.label_key or section.label_key.startswith("plugins."):
+            errors.append(f"{section.section_id}: label key must be relative")
+        if not isinstance(section.order, int):
+            errors.append(f"{section.section_id}: order must be an int")
+    return errors

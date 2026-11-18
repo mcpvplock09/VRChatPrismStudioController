@@ -155,15 +155,15 @@ class LLCControlView:
                 widget.configure(text=self.tr(key))
         self.notebook.tab(
             0,
-            text=self.tr("plugins.llc_shader_controller.tab.light"),
+            text=self.tr("tab.light"),
         )
         self.notebook.tab(
             1,
-            text=self.tr("plugins.llc_shader_controller.tab.backlight"),
+            text=self.tr("tab.backlight"),
         )
         self.notebook.tab(
             2,
-            text=self.tr("plugins.llc_shader_controller.tab.presets"),
+            text=self.tr("tab.presets"),
         )
         for key in self._switch_text_vars:
             self._update_switch_text(key)
@@ -176,19 +176,19 @@ class LLCControlView:
         self.presets_tree.heading(
             "name",
             text=self.tr(
-                "plugins.llc_shader_controller.presets.name"
+                "presets.name"
             ),
         )
         self.presets_tree.heading(
             "summary",
             text=self.tr(
-                "plugins.llc_shader_controller.presets.summary"
+                "presets.summary"
             ),
         )
         self.presets_tree.heading(
             "last_used",
             text=self.tr(
-                "plugins.llc_shader_controller.presets.last_used"
+                "presets.last_used"
             ),
         )
         self._sync_visuals()
@@ -196,7 +196,7 @@ class LLCControlView:
         self.refresh_presets()
         self._preset_status_var.set(
             self.tr(
-                "plugins.llc_shader_controller.presets.hint"
+                "presets.hint"
             )
         )
 
@@ -215,20 +215,20 @@ class LLCControlView:
         self._remember(
             ttk.Label(
                 header,
-                text=self.tr("plugins.llc_shader_controller.title"),
+                text=self.tr("title"),
                 style="BentoTitle.TLabel",
             ),
-            "plugins.llc_shader_controller.title",
+            "title",
         ).grid(row=0, column=0, sticky="w")
         self.mapping_button = self._remember(
             ttk.Button(
                 header,
                 text=self.tr(
-                    "plugins.llc_shader_controller.mapping.open"
+                    "mapping.open"
                 ),
                 command=self._open_mapping_dialog,
             ),
-            "plugins.llc_shader_controller.mapping.open",
+            "mapping.open",
         )
         self.mapping_button.grid(row=0, column=2, sticky="e")
         ttk.Label(
@@ -253,11 +253,11 @@ class LLCControlView:
             ttk.Label(
                 self.direction_preview,
                 text=self.tr(
-                    "plugins.llc_shader_controller.group.direction"
+                    "group.direction"
                 ),
                 style="BentoTitle.TLabel",
             ),
-            "plugins.llc_shader_controller.group.direction",
+            "group.direction",
         ).grid(row=0, column=0, sticky="w", padx=3, pady=(2, 1))
         self._dome = LLCDirectionDome(
             self.direction_preview,
@@ -280,7 +280,7 @@ class LLCControlView:
                 wraplength=190,
                 justify="left",
             ),
-            "plugins.llc_shader_controller.direction.readout",
+            "direction.readout",
         ).grid(row=2, column=0, sticky="w", padx=5, pady=(0, 3))
         self.notebook = ttk.Notebook(self.control_workspace)
         self.control_workspace.set_panes(
@@ -292,15 +292,15 @@ class LLCControlView:
         self.presets_page = ttk.Frame(self.notebook)
         self.notebook.add(
             self.light_page,
-            text=self.tr("plugins.llc_shader_controller.tab.light"),
+            text=self.tr("tab.light"),
         )
         self.notebook.add(
             self.backlight_page,
-            text=self.tr("plugins.llc_shader_controller.tab.backlight"),
+            text=self.tr("tab.backlight"),
         )
         self.notebook.add(
             self.presets_page,
-            text=self.tr("plugins.llc_shader_controller.tab.presets"),
+            text=self.tr("tab.presets"),
         )
         self._build_light_page()
         self._build_backlight_page()
@@ -338,10 +338,10 @@ class LLCControlView:
             ttk.Label(
                 master,
                 text=self.tr(
-                    "plugins.llc_shader_controller.control.enabled"
+                    "control.enabled"
                 ),
             ),
-            "plugins.llc_shader_controller.control.enabled",
+            "control.enabled",
         ).grid(row=0, column=1, sticky="w", padx=(2, 3))
         self._remember_label(
             ttk.Label(
@@ -349,24 +349,24 @@ class LLCControlView:
                 textvariable=text_var,
                 style="Secondary.TLabel",
             ),
-            "plugins.llc_shader_controller.switch.on",
+            "switch.on",
         ).grid(row=0, column=2, sticky="w", padx=(0, 4))
         defaults_button = self._remember(
             ttk.Button(
                 master,
                 text=self.tr(
-                    "plugins.llc_shader_controller.action.defaults"
+                    "action.defaults"
                 ),
                 command=self._apply_defaults,
             ),
-            "plugins.llc_shader_controller.action.defaults",
+            "action.defaults",
         )
         defaults_button.grid(row=0, column=3, padx=(5, 0))
 
         tone = ttk.LabelFrame(
             page,
             text=self.tr(
-                "plugins.llc_shader_controller.group.tone"
+                "group.tone"
             ),
         )
         tone.grid(row=1, column=0, sticky="ew", padx=3, pady=2)
@@ -374,7 +374,7 @@ class LLCControlView:
         self._texts.append(
             (
                 tone,
-                "plugins.llc_shader_controller.group.tone",
+                "group.tone",
             )
         )
         tone_keys = (
@@ -403,7 +403,7 @@ class LLCControlView:
             button = ttk.Button(
                 temperature_presets,
                 text=self.tr(
-                    "plugins.llc_shader_controller.temperature.preset."
+                    "temperature.preset."
                     f"{int(kelvin)}"
                 ),
                 command=lambda value=kelvin: self._set_temperature(value),
@@ -414,7 +414,7 @@ class LLCControlView:
         direction = ttk.LabelFrame(
             page,
             text=self.tr(
-                "plugins.llc_shader_controller.group.direction"
+                "group.direction"
             ),
         )
         direction.grid(row=2, column=0, sticky="nsew", padx=3, pady=2)
@@ -422,7 +422,7 @@ class LLCControlView:
         self._texts.append(
             (
                 direction,
-                "plugins.llc_shader_controller.group.direction",
+                "group.direction",
             )
         )
         self._build_float_row(
@@ -451,7 +451,7 @@ class LLCControlView:
             button = ttk.Button(
                 preset_row,
                 text=self.tr(
-                    "plugins.llc_shader_controller.direction.preset."
+                    "direction.preset."
                     f"{name}"
                 ),
                 command=lambda h=horizontal, v=vertical: (
@@ -464,12 +464,12 @@ class LLCControlView:
             ttk.Label(
                 page,
                 text=self.tr(
-                    "plugins.llc_shader_controller.direction.compat"
+                    "direction.compat"
                 ),
                 wraplength=300,
                 justify="left",
             ),
-            "plugins.llc_shader_controller.direction.compat",
+            "direction.compat",
         ).grid(row=3, column=0, sticky="w", padx=7, pady=(1, 5))
         page.rowconfigure(2, weight=1)
 
@@ -496,10 +496,10 @@ class LLCControlView:
             ttk.Label(
                 enable_row,
                 text=self.tr(
-                    "plugins.llc_shader_controller.control.backlight_enabled"
+                    "control.backlight_enabled"
                 ),
             ),
-            "plugins.llc_shader_controller.control.backlight_enabled",
+            "control.backlight_enabled",
         ).grid(row=0, column=1, sticky="w", padx=(2, 3))
         self._remember_label(
             ttk.Label(
@@ -507,13 +507,13 @@ class LLCControlView:
                 textvariable=text_var,
                 style="Secondary.TLabel",
             ),
-            "plugins.llc_shader_controller.switch.on",
+            "switch.on",
         ).grid(row=0, column=2, sticky="w")
 
         color = ttk.LabelFrame(
             page,
             text=self.tr(
-                "plugins.llc_shader_controller.group.backlight_color"
+                "group.backlight_color"
             ),
         )
         color.grid(row=1, column=0, sticky="ew", padx=3, pady=2)
@@ -521,7 +521,7 @@ class LLCControlView:
         self._texts.append(
             (
                 color,
-                "plugins.llc_shader_controller.group.backlight_color",
+                "group.backlight_color",
             )
         )
         self.backlight_swatch = tk.Canvas(
@@ -546,19 +546,19 @@ class LLCControlView:
                 wraplength=210,
                 justify="left",
             ),
-            "plugins.llc_shader_controller.backlight.color_hint",
+            "backlight.color_hint",
         ).grid(row=0, column=1, sticky="w", pady=(4, 0))
         self._remember_label(
             ttk.Label(
                 color,
                 text=self.tr(
-                    "plugins.llc_shader_controller.backlight.color_note"
+                    "backlight.color_note"
                 ),
                 style="Secondary.TLabel",
                 wraplength=210,
                 justify="left",
             ),
-            "plugins.llc_shader_controller.backlight.color_note",
+            "backlight.color_note",
         ).grid(row=1, column=1, sticky="w", pady=(0, 4))
         self._build_float_row(
             color,
@@ -568,7 +568,7 @@ class LLCControlView:
         shape = ttk.LabelFrame(
             page,
             text=self.tr(
-                "plugins.llc_shader_controller.group.backlight_shape"
+                "group.backlight_shape"
             ),
         )
         shape.grid(row=2, column=0, sticky="ew", padx=3, pady=2)
@@ -576,7 +576,7 @@ class LLCControlView:
         self._texts.append(
             (
                 shape,
-                "plugins.llc_shader_controller.group.backlight_shape",
+                "group.backlight_shape",
             )
         )
         for row, key in enumerate(
@@ -596,7 +596,7 @@ class LLCControlView:
         direction = ttk.LabelFrame(
             page,
             text=self.tr(
-                "plugins.llc_shader_controller.group.backlight_direction"
+                "group.backlight_direction"
             ),
         )
         direction.grid(row=3, column=0, sticky="ew", padx=3, pady=2)
@@ -604,7 +604,7 @@ class LLCControlView:
         self._texts.append(
             (
                 direction,
-                "plugins.llc_shader_controller.group.backlight_direction",
+                "group.backlight_direction",
             )
         )
         for row, key in enumerate(
@@ -624,12 +624,12 @@ class LLCControlView:
             ttk.Label(
                 page,
                 text=self.tr(
-                    "plugins.llc_shader_controller.backlight.direction_hint"
+                    "backlight.direction_hint"
                 ),
                 wraplength=300,
                 justify="left",
             ),
-            "plugins.llc_shader_controller.backlight.direction_hint",
+            "backlight.direction_hint",
         ).grid(row=4, column=0, sticky="w", padx=7, pady=(1, 5))
 
     def _build_presets_page(self) -> None:
@@ -652,12 +652,12 @@ class LLCControlView:
             ttk.Button(
                 toolbar,
                 text=self.tr(
-                    "plugins.llc_shader_controller.presets.save"
+                    "presets.save"
                 ),
                 command=self._save_preset,
                 style="Accent.TButton",
             ),
-            "plugins.llc_shader_controller.presets.save",
+            "presets.save",
         )
         save_button.grid(row=0, column=1)
         columns = ("name", "summary", "last_used")
@@ -701,33 +701,33 @@ class LLCControlView:
             ttk.Button(
                 actions,
                 text=self.tr(
-                    "plugins.llc_shader_controller.presets.apply"
+                    "presets.apply"
                 ),
                 command=self._apply_selected_preset,
             ),
-            "plugins.llc_shader_controller.presets.apply",
+            "presets.apply",
         )
         self.apply_preset_button.pack(side=tk.LEFT, padx=(0, 2))
         self.duplicate_preset_button = self._remember(
             ttk.Button(
                 actions,
                 text=self.tr(
-                    "plugins.llc_shader_controller.presets.duplicate"
+                    "presets.duplicate"
                 ),
                 command=self._duplicate_selected_preset,
             ),
-            "plugins.llc_shader_controller.presets.duplicate",
+            "presets.duplicate",
         )
         self.duplicate_preset_button.pack(side=tk.LEFT, padx=2)
         self.delete_preset_button = self._remember(
             ttk.Button(
                 actions,
                 text=self.tr(
-                    "plugins.llc_shader_controller.presets.delete"
+                    "presets.delete"
                 ),
                 command=self._delete_selected_preset,
             ),
-            "plugins.llc_shader_controller.presets.delete",
+            "presets.delete",
         )
         self.delete_preset_button.pack(side=tk.LEFT, padx=2)
         ttk.Label(
@@ -902,24 +902,24 @@ class LLCControlView:
         control = CONTROLS_BY_KEY[key]
         if control.transform == "temperature":
             name = self.tr(
-                "plugins.llc_shader_controller.temperature.name."
+                "temperature.name."
                 f"{temperature_name(value)}"
             )
             text = self.tr(
-                "plugins.llc_shader_controller.temperature.readout",
+                "temperature.readout",
                 kelvin=f"{value:.0f}",
                 name=name,
             )
         elif control.transform == "horizontal":
             percent = ((value + 180.0) / 360.0) * 100.0
             text = self.tr(
-                "plugins.llc_shader_controller.direction.horizontal_percent",
+                "direction.horizontal_percent",
                 percent=f"{percent:.0f}",
                 value=f"{value:+.0f}",
             )
         elif control.transform == "vertical":
             text = self.tr(
-                "plugins.llc_shader_controller.direction.vertical_value",
+                "direction.vertical_value",
                 value=f"{value:+.0f}",
             )
         else:
@@ -939,7 +939,7 @@ class LLCControlView:
         )
         self._direction_readout_var.set(
             self.tr(
-                "plugins.llc_shader_controller.direction.readout",
+                "direction.readout",
                 horizontal=f"{horizontal:+.0f}",
                 vertical=f"{vertical:+.0f}",
             )
@@ -960,12 +960,12 @@ class LLCControlView:
             else 6500.0
         )
         name = self.tr(
-            "plugins.llc_shader_controller.temperature.name."
+            "temperature.name."
             f"{temperature_name(kelvin)}"
         )
         self._temperature_readout_var.set(
             self.tr(
-                "plugins.llc_shader_controller.temperature.readout",
+                "temperature.readout",
                 kelvin=f"{kelvin:.0f}",
                 name=name,
             )
@@ -990,9 +990,9 @@ class LLCControlView:
             return
         text_var.set(
             self.tr(
-                "plugins.llc_shader_controller.switch.on"
+                "switch.on"
                 if variable.get()
-                else "plugins.llc_shader_controller.switch.off"
+                else "switch.off"
             )
         )
 
@@ -1006,7 +1006,7 @@ class LLCControlView:
             if self.plugin.has_saved_profile():
                 self._status_var.set(
                     self.tr(
-                        "plugins.llc_shader_controller.status.mapped",
+                        "status.mapped",
                         mapped=mapped,
                         total=total,
                         known=known_count,
@@ -1015,12 +1015,12 @@ class LLCControlView:
             else:
                 self._status_var.set(
                     self.tr(
-                        "plugins.llc_shader_controller.status.default"
+                        "status.default"
                     )
                 )
         else:
             self._status_var.set(
-                self.tr("plugins.llc_shader_controller.status.unmapped")
+                self.tr("status.unmapped")
             )
         for key, widget in self._bool_widgets.items():
             widget.state(
@@ -1096,10 +1096,10 @@ class LLCControlView:
     def _save_preset(self) -> None:
         name = simpledialog.askstring(
             self.tr(
-                "plugins.llc_shader_controller.presets.title"
+                "presets.title"
             ),
             self.tr(
-                "plugins.llc_shader_controller.presets.enter_name"
+                "presets.enter_name"
             ),
             parent=self.widget,
         )
@@ -1113,7 +1113,7 @@ class LLCControlView:
         except (OSError, ValueError) as exc:
             messagebox.showerror(
                 self.tr(
-                    "plugins.llc_shader_controller.presets.error"
+                    "presets.error"
                 ),
                 str(exc),
                 parent=self.widget,
@@ -1122,7 +1122,7 @@ class LLCControlView:
         self.refresh_presets()
         self._preset_status_var.set(
             self.tr(
-                "plugins.llc_shader_controller.presets.saved",
+                "presets.saved",
                 name=preset.name,
             )
         )
@@ -1138,7 +1138,7 @@ class LLCControlView:
         self.plugin.apply_preset(preset)
         self._preset_status_var.set(
             self.tr(
-                "plugins.llc_shader_controller.presets.applied",
+                "presets.applied",
                 name=preset.name,
             )
         )
@@ -1152,7 +1152,7 @@ class LLCControlView:
         except (KeyError, OSError, ValueError) as exc:
             messagebox.showerror(
                 self.tr(
-                    "plugins.llc_shader_controller.presets.error"
+                    "presets.error"
                 ),
                 str(exc),
                 parent=self.widget,
@@ -1171,10 +1171,10 @@ class LLCControlView:
             return
         if not messagebox.askyesno(
             self.tr(
-                "plugins.llc_shader_controller.presets.delete_confirm_title"
+                "presets.delete_confirm_title"
             ),
             self.tr(
-                "plugins.llc_shader_controller.presets.delete_confirm",
+                "presets.delete_confirm",
                 name=preset.name,
             ),
             parent=self.widget,
@@ -1205,7 +1205,7 @@ class LLCControlView:
     def _format_last_used(self, value: str | None) -> str:
         if not value:
             return self.tr(
-                "plugins.llc_shader_controller.presets.never"
+                "presets.never"
             )
         try:
             parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
@@ -1240,7 +1240,7 @@ class LLCMappingDialog:
         self.dialog = tk.Toplevel(parent)
         self.dialog.title(
             self.tr(
-                "plugins.llc_shader_controller.mapping.title"
+                "mapping.title"
             )
         )
         self.dialog.transient(parent.winfo_toplevel())
@@ -1258,7 +1258,7 @@ class LLCMappingDialog:
         ttk.Label(
             self.dialog,
             text=self.tr(
-                "plugins.llc_shader_controller.mapping.title"
+                "mapping.title"
             ),
             style="BentoTitle.TLabel",
         ).grid(
@@ -1272,7 +1272,7 @@ class LLCMappingDialog:
         ttk.Label(
             self.dialog,
             text=self.tr(
-                "plugins.llc_shader_controller.mapping.hint"
+                "mapping.hint"
             ),
             wraplength=520,
             justify="left",
@@ -1342,28 +1342,28 @@ class LLCMappingDialog:
         ttk.Button(
             footer,
             text=self.tr(
-                "plugins.llc_shader_controller.mapping.import"
+                "mapping.import"
             ),
             command=self._import_config,
         ).grid(row=0, column=0, padx=(0, 3))
         ttk.Button(
             footer,
             text=self.tr(
-                "plugins.llc_shader_controller.mapping.detect"
+                "mapping.detect"
             ),
             command=self._detect,
         ).grid(row=0, column=1, padx=3)
         ttk.Button(
             footer,
             text=self.tr(
-                "plugins.llc_shader_controller.mapping.cancel"
+                "mapping.cancel"
             ),
             command=self.dialog.destroy,
         ).grid(row=0, column=5, padx=3)
         ttk.Button(
             footer,
             text=self.tr(
-                "plugins.llc_shader_controller.mapping.save"
+                "mapping.save"
             ),
             command=self._save,
             style="Accent.TButton",
@@ -1395,7 +1395,7 @@ class LLCMappingDialog:
         selected = filedialog.askopenfilename(
             parent=self.dialog,
             title=self.tr(
-                "plugins.llc_shader_controller.mapping.import"
+                "mapping.import"
             ),
             filetypes=(("JSON", "*.json"), ("All files", "*.*")),
         )
@@ -1406,7 +1406,7 @@ class LLCMappingDialog:
         except (OSError, ValueError, TypeError) as exc:
             messagebox.showerror(
                 self.tr(
-                    "plugins.llc_shader_controller.mapping.import_error"
+                    "mapping.import_error"
                 ),
                 str(exc),
                 parent=self.dialog,
@@ -1436,7 +1436,7 @@ class LLCMappingDialog:
         except (OSError, ValueError) as exc:
             messagebox.showerror(
                 self.tr(
-                    "plugins.llc_shader_controller.mapping.invalid"
+                    "mapping.invalid"
                 ),
                 str(exc),
                 parent=self.dialog,

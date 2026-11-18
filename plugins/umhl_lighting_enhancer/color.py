@@ -219,7 +219,7 @@ class SunColorField(tk.Canvas):
                 width / 2.0,
                 height / 2.0,
                 text=self._tr(
-                    "plugins.umhl_lighting_enhancer.color.disabled"
+                    "color.disabled"
                 ),
                 fill=palette.fg_primary if palette is not None else "#ebedf2",
                 font=("Segoe UI", 9 if width < 220 else 10),

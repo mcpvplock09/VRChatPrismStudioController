@@ -22,13 +22,8 @@ class I18nTests(unittest.TestCase):
         self.assertEqual(translator.language, "en")
 
     def test_static_translation_keys_exist(self) -> None:
-        available = set(Translator("en")._load("en"))
-        used: set[str] = set()
-        for path in [
-            *Path("core").rglob("*.py"),
-            *Path("ui").rglob("*.py"),
-            *Path("plugins").rglob("*.py"),
-        ]:
+        def literal_keys(path: Path) -> set[str]:
+            found: set[str] = set()
             tree = ast.parse(path.read_text(encoding="utf-8"))
             for node in ast.walk(tree):
                 if not isinstance(node, ast.Call) or not node.args:
@@ -45,8 +40,38 @@ class I18nTests(unittest.TestCase):
                     continue
                 first = node.args[0]
                 if isinstance(first, ast.Constant) and isinstance(first.value, str):
-                    used.add(first.value)
+                    found.add(first.value)
+            return found
+
+        available = set(Translator("en")._load("en"))
+        used: set[str] = set()
+        for path in [*Path("core").rglob("*.py"), *Path("ui").rglob("*.py")]:
+            used.update(literal_keys(path))
         self.assertEqual(sorted(used - available), [])
+
+        for plugin_id in (
+            "decovision",
+            "llc_shader_controller",
+            "umhl_lighting_enhancer",
+        ):
+            translator = Translator("en")
+            translator.register_plugin_locales(
+                plugin_id,
+                Path("plugins") / plugin_id / "locales",
+            )
+            scoped = translator.for_plugin(plugin_id)
+            prefix = f"plugins.{plugin_id}."
+            missing: set[str] = set()
+            for path in Path("plugins", plugin_id).rglob("*.py"):
+                for key in literal_keys(path):
+                    relative = (
+                        key[len(prefix):]
+                        if key.startswith(prefix)
+                        else key
+                    )
+                    if scoped.translate(relative) == f"{prefix}{relative}":
+                        missing.add(relative)
+            self.assertEqual(sorted(missing), [])
 
 
 if __name__ == "__main__":

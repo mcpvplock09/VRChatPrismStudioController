@@ -8,12 +8,14 @@ from core.plugins.api import (
     PluginManifest,
     PluginRuntime,
 )
+from core.plugins.validation import validate_osc_value
 from plugins.decovision.manifest import (
     PARAMETERS,
     PARAMETERS_BY_ADDRESS,
     PARAMETERS_BY_KEY,
     RESET_KEY,
     VISION_MODE_KEYS,
+    self_test,
 )
 from plugins.decovision.store import (
     Favorite,
@@ -41,6 +43,7 @@ class DecoVisionPlugin(PluginRuntime):
         self._view: Any = None
         self._save_after_id: str | None = None
         self._reset_after_ids: list[str] = []
+        self._shutdown_done = False
 
     def build_view(self, parent: Any) -> Any:
         if self._view is not None:
@@ -54,46 +57,42 @@ class DecoVisionPlugin(PluginRuntime):
         parameter = PARAMETERS_BY_ADDRESS.get(address)
         if parameter is None or not args:
             return False
-        try:
-            if parameter.kind == "bool":
-                raw = args[0]
-                if isinstance(raw, bool):
-                    value: bool | float = raw
-                elif isinstance(raw, (int, float)) and raw in (0, 1):
-                    value = bool(raw)
-                else:
-                    return False
-            else:
-                raw = args[0]
-                if isinstance(raw, bool) or not isinstance(raw, (int, float)):
-                    return False
-                value = max(0.0, min(1.0, float(raw)))
-        except (TypeError, ValueError):
+        value = validate_osc_value(parameter.kind, args[0], 0.0, 1.0)
+        if value is None:
             return False
-
         with self._lock:
-            self._values[parameter.key] = value
-            self._known_keys.add(parameter.key)
+            self._apply_value_locked(parameter.key, value)
         return True
 
     def on_ui_event(self, address: str, value: Any) -> None:
         parameter = PARAMETERS_BY_ADDRESS.get(address)
         if parameter is None:
             return
-        if parameter.kind == "bool":
-            normalized: bool | float = bool(value)
-        else:
-            normalized = max(0.0, min(1.0, float(value)))
+        normalized = validate_osc_value(parameter.kind, value, 0.0, 1.0)
+        if normalized is None:
+            return
         with self._lock:
-            self._values[parameter.key] = normalized
-            self._known_keys.add(parameter.key)
+            self._apply_value_locked(parameter.key, normalized)
         if self._view is not None:
             self._view.update_parameter(
                 parameter.key,
                 normalized,
-                set(self._known_keys),
+                set(self.known_keys()),
             )
         self._schedule_state_save()
+
+    def _apply_value_locked(self, key: str, value: bool | float) -> None:
+        if key in VISION_MODE_KEYS:
+            if bool(value):
+                for mode_key in VISION_MODE_KEYS:
+                    self._values[mode_key] = mode_key == key
+                    self._known_keys.add(mode_key)
+            else:
+                self._values[key] = False
+                self._known_keys.add(key)
+            return
+        self._values[key] = value
+        self._known_keys.add(key)
 
     def restore_state(self) -> None:
         with self._lock:
@@ -189,6 +188,14 @@ class DecoVisionPlugin(PluginRuntime):
             self._view.apply_theme(palette)
 
     def shutdown(self) -> None:
+        if self._shutdown_done:
+            return
+        self._shutdown_done = True
+        if self._view is not None:
+            try:
+                self._view.shutdown()
+            except Exception:
+                pass
         self.host.cancel_ui(self._save_after_id)
         self._save_after_id = None
         for after_id in self._reset_after_ids:
@@ -235,8 +242,9 @@ class DecoVisionPlugin(PluginRuntime):
 
 PLUGIN = PluginManifest(
     plugin_id="decovision",
-    label_key="plugins.decovision.title",
+    label_key="title",
     version="1.3.5b",
     order=10,
     factory=lambda host: DecoVisionPlugin(host, PLUGIN),
+    self_test=self_test,
 )

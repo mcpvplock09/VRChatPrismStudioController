@@ -27,6 +27,16 @@ Write-Host "[4/7] Running headless self-test"
 python start.py --headless-self-test
 if ($LASTEXITCODE -ne 0) { throw "Headless self-test failed." }
 
+Write-Host "[4/7] Running source release smoke (languages x plugins)"
+$SourceSmokeReport = Join-Path $Root "build\smoke-source.json"
+python start.py --release-smoke-test --smoke-report $SourceSmokeReport
+if ($LASTEXITCODE -ne 0) {
+    if (Test-Path -LiteralPath $SourceSmokeReport) {
+        Get-Content -LiteralPath $SourceSmokeReport
+    }
+    throw "Source release smoke failed."
+}
+
 Write-Host "[5/7] Building PyInstaller onedir bundle"
 python -m PyInstaller --noconfirm --clean VRChatPrismStudioController.spec
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller build failed." }
@@ -39,6 +49,36 @@ if (Test-Path -LiteralPath $ConfigPath) {
 $PluginDataDir = Join-Path $DistRoot "plugin-data"
 if (Test-Path -LiteralPath $PluginDataDir) {
     Remove-Item -LiteralPath $PluginDataDir -Recurse -Force
+}
+
+Write-Host "[5/7] Verifying packaged plugin locales"
+$PluginDirs = Get-ChildItem -LiteralPath (Join-Path $Root "plugins") -Directory |
+    Where-Object { $_.Name -notlike "_*" }
+foreach ($PluginDir in $PluginDirs) {
+    $LocaleDir = Join-Path $PluginDir.FullName "locales"
+    if (-not (Test-Path -LiteralPath $LocaleDir)) { continue }
+    foreach ($LocaleFile in (Get-ChildItem -LiteralPath $LocaleDir -Filter *.json)) {
+        $Packaged = Join-Path $DistRoot "_internal\plugins\$($PluginDir.Name)\locales\$($LocaleFile.Name)"
+        if (-not (Test-Path -LiteralPath $Packaged)) {
+            throw "Packaged locale missing: $Packaged"
+        }
+    }
+}
+
+Write-Host "[5/7] Running packaged EXE release smoke"
+$DistSmokeReport = Join-Path $env:TEMP "vrcpsc-smoke-dist.json"
+if (Test-Path -LiteralPath $DistSmokeReport) {
+    Remove-Item -LiteralPath $DistSmokeReport -Force
+}
+$SmokeProcess = Start-Process `
+    -FilePath (Join-Path $DistRoot "VRChatPrismStudioController.exe") `
+    -ArgumentList "--release-smoke-test","--smoke-report",$DistSmokeReport `
+    -PassThru -Wait -WindowStyle Hidden
+if ($SmokeProcess.ExitCode -ne 0) {
+    if (Test-Path -LiteralPath $DistSmokeReport) {
+        Get-Content -LiteralPath $DistSmokeReport
+    }
+    throw "Packaged EXE release smoke failed."
 }
 
 $PortableZip = Join-Path $Root "dist\VRChatPrismStudioController-portable-2.4.0.zip"
@@ -60,6 +100,25 @@ for ($Attempt = 1; $Attempt -le 5; $Attempt++) {
     }
 }
 if (-not $ArchiveComplete) { throw "Portable archive was not created." }
+
+Write-Host "[5/7] Verifying plugin locales inside the portable ZIP"
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$Zip = [System.IO.Compression.ZipFile]::OpenRead($PortableZip)
+try {
+    foreach ($PluginDir in $PluginDirs) {
+        $LocaleDir = Join-Path $PluginDir.FullName "locales"
+        if (-not (Test-Path -LiteralPath $LocaleDir)) { continue }
+        foreach ($LocaleFile in (Get-ChildItem -LiteralPath $LocaleDir -Filter *.json)) {
+            $Relative = "_internal\plugins\$($PluginDir.Name)\locales\$($LocaleFile.Name)"
+            $Entry = "VRChatPrismStudioController\" + $Relative
+            if (-not ($Zip.GetEntry($Entry) -or $Zip.GetEntry(($Entry -replace '\\', '/')))) {
+                throw "Portable ZIP is missing locale entry: $Entry"
+            }
+        }
+    }
+} finally {
+    $Zip.Dispose()
+}
 
 Write-Host "[6/7] Packaging Integral Capture Bridge"
 $BridgeZip = Join-Path $Root "dist\IntegralCaptureBridge-1.0.0.zip"

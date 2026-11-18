@@ -3,6 +3,7 @@ from __future__ import annotations
 import dataclasses
 import copy
 import logging
+import math
 import queue
 import socket
 import threading
@@ -773,10 +774,20 @@ class CameraController:
 
     def send_parameter(self, address: str, value: Any) -> int:
         """Send one avatar parameter through the shared OSC transport."""
-        if not address.startswith("/avatar/"):
-            raise ValueError("avatar parameter address must start with /avatar/")
-        if not isinstance(value, (bool, int, float)):
-            raise TypeError("OSC parameter value must be bool, int, or float")
+        if not address.startswith("/avatar/parameters/"):
+            raise ValueError(
+                "avatar parameter address must start with /avatar/parameters/"
+            )
+        if isinstance(value, bool):
+            pass
+        elif isinstance(value, int):
+            pass
+        elif isinstance(value, float) and math.isfinite(value):
+            pass
+        else:
+            raise TypeError(
+                "OSC parameter value must be a finite bool, int, or float"
+            )
         packet = encode_osc_message(address, value)
         self._tx_sock.sendto(packet, (self.sender_ip, self.sender_port))
         return 1

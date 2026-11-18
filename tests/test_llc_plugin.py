@@ -132,25 +132,30 @@ class LLCManifestTests(unittest.TestCase):
     def test_all_llc_labels_exist_in_four_catalogues(self) -> None:
         keys = {
             PLUGIN.label_key,
-            "plugins.llc_shader_controller.tab.light",
-            "plugins.llc_shader_controller.tab.backlight",
-            "plugins.llc_shader_controller.tab.presets",
-            "plugins.llc_shader_controller.mapping.title",
-            "plugins.llc_shader_controller.mapping.hint",
-            "plugins.llc_shader_controller.status.default",
-            "plugins.llc_shader_controller.temperature.readout",
-            "plugins.llc_shader_controller.direction.readout",
-            "plugins.llc_shader_controller.presets.hint",
+            "tab.light",
+            "tab.backlight",
+            "tab.presets",
+            "mapping.title",
+            "mapping.hint",
+            "status.default",
+            "temperature.readout",
+            "direction.readout",
+            "presets.hint",
         }
         keys.update(control.label_key for control in CONTROLS)
         keys.update(
-            f"plugins.llc_shader_controller.temperature.name.{name}"
+            f"temperature.name.{name}"
             for name in ("warm", "neutral", "cool")
         )
         for language in ("en", "ja", "zh-TW", "zh-CN"):
             translator = Translator(language)
+            translator.register_plugin_locales(
+                "llc_shader_controller",
+                Path("plugins/llc_shader_controller/locales"),
+            )
+            plugin_translator = translator.for_plugin("llc_shader_controller")
             for key in keys:
-                self.assertNotEqual(translator.translate(key), key)
+                self.assertNotEqual(plugin_translator.translate(key), key)
 
     def test_dome_pointer_mapping(self) -> None:
         horizontal, vertical = LLCDirectionDome.pointer_to_direction(
@@ -495,7 +500,7 @@ class LLCRuntimeTests(unittest.TestCase):
             self.assertEqual(restored_host.sent, [])
             restored.shutdown()
 
-    def test_invalid_osc_types_are_ignored_and_float_is_clamped(self) -> None:
+    def test_invalid_osc_types_and_out_of_range_values_are_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             plugin = LLCPlugin(
                 FakeLLCHost(Path(temp_dir)),
@@ -514,7 +519,7 @@ class LLCRuntimeTests(unittest.TestCase):
                     ["bad"],
                 )
             )
-            self.assertTrue(
+            self.assertFalse(
                 plugin.on_osc(
                     "/avatar/parameters/LightLimitColorTemp",
                     [5.0],
@@ -522,7 +527,7 @@ class LLCRuntimeTests(unittest.TestCase):
             )
             self.assertEqual(
                 plugin.current_values()["color_temperature"],
-                1.0,
+                DEFAULT_VALUES["color_temperature"],
             )
             plugin.shutdown()
 

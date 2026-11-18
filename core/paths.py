@@ -4,6 +4,11 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from core.plugin_ids import (
+    PLUGIN_ID_RULE_TEXT,
+    is_valid_plugin_id,
+)
+
 
 def _runtime_roots() -> tuple[Path, Path]:
     if getattr(sys, "frozen", False):
@@ -36,6 +41,18 @@ class AppPaths:
     @property
     def lang_dir(self) -> Path:
         return self.resource_root / "lang"
+
+    def plugin_locales_dir(self, plugin_id: str) -> Path:
+        """Return the locale directory shipped inside one plugin package."""
+        if not is_valid_plugin_id(plugin_id):
+            raise ValueError(
+                f"plugin id must {PLUGIN_ID_RULE_TEXT}: {plugin_id!r}"
+            )
+        plugins_root = (self.resource_root / "plugins").resolve()
+        path = (plugins_root / plugin_id / "locales").resolve()
+        if path.parent != plugins_root / plugin_id:
+            raise ValueError(f"plugin id escapes the plugin directory: {plugin_id!r}")
+        return path
 
     @property
     def assets_dir(self) -> Path:

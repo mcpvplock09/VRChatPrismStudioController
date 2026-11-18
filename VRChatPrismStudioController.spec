@@ -58,6 +58,11 @@ datas = [
 ]
 for readme in sorted(ROOT.glob("README*.md")):
     datas.append((str(readme), "."))
+plugins_root = ROOT / "plugins"
+for locale_file in sorted(plugins_root.glob("*/locales/*.json")):
+    datas.append(
+        (str(locale_file), locale_file.parent.relative_to(ROOT).as_posix())
+    )
 TRANSPARENT_LOGO = ROOT / "build" / "logo-transparent.png"
 if TRANSPARENT_LOGO.exists():
     datas.append((str(TRANSPARENT_LOGO), "assets"))
