@@ -13,7 +13,7 @@
 
 <p align="center">
   <img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D4">
-  <img alt="Version" src="https://img.shields.io/badge/version-2.4.0-blue">
+  <img alt="Version" src="https://img.shields.io/badge/version-2.5.0-blue">
   <img alt="License" src="https://img.shields.io/badge/license-MPL--2.0-green">
 </p>
 
@@ -105,12 +105,48 @@ PrismStudio／第三方相機或 VRChat Native Streaming 必須發布一個可�
 
 取景器優先使用 Windows Graphics Capture；若系統擷取服務不可用或初始化失敗，會自動退回 Win32 `PrintWindow`／`BitBlt`。拍攝結果使用 VRChat 官方相機的 Spout。PSC 啟動結果串流時會關閉官方相機 UI mask，避免 UI layer 的取景器污染結果。
 
+### Ochikage OSC Unity Bridge
+
+`OchikageOscBridge-1.0.0.unitypackage` 是**可選**的 NDMF／Modular Avatar bridge，不是 Ochikage 原生控制的前置條件。
+
+只有以下情況需要使用：
+
+- 想在 PSC 以數值精確控制陰影方位與仰角，而不是只用 Ochikage 的右手即時方向。
+- 想使用 XYZ 取景偏移與正交尺度控制。
+- 需要在 PSC 中保存、套用並管理包含上述 bridge 參數的燈光預設。
+
+以下情況不需要安裝：
+
+- 只使用 Ochikage 原生的 Enable、Blur、RGBA、Local、Solid 與右手方向。
+- 沒有使用 Ochikage，或只在 VRChat 原生選單操作。
+- 正在使用 DecoVision、UMHL 或 LLC；這些插件不需要 Ochikage bridge。
+
+安裝與使用：
+
+1. 透過 VPM 安裝 NDMF `1.14.1` 以上、低於 `2.0`，以及 Modular Avatar `1.17.1` 以上、低於 `2.0`。
+2. 安裝 Ochikage `1.3.x`，並把其 `OchikageMA` prefab 放到 Avatar 下。
+3. 透過 `Assets → Import Package → Custom Package` 匯入 `OchikageOscBridge-1.0.0.unitypackage`。
+4. 把 `PSC Ochikage OSC Bridge.prefab` 放到 Avatar 根物件下，保留 `Install bridge`。
+5. 使用 NDMF 正常建置並上傳 Avatar。
+6. 若 VRChat 沒有出現新參數，先執行 `Options → OSC → Reset Config`；再在 PSC 的 Ochikage OSC 插件按 `Redetect`。
+
+Bridge 會新增六個本機專用、非網路同步的 normalized float：
+
+- Azimuth：`-180°..180°`
+- Elevation：`-90°..90°`
+- OffsetX／OffsetY／OffsetZ：`-100..100 cm`
+- Scale：正交尺度 `2..50`
+
+安裝 bridge 後，Ochikage 原生的右手方向按鈕會在 PSC 中隱藏。要退出 bridge，取消 `Install bridge` 或移除 prefab，再重新建置／上傳 Avatar，即可恢復原生右手方向。Bridge 不會改寫來源 Ochikage prefab、材質或 Animator Controller，也不會打包 Ochikage 資產。
+
+> Unity 2022.3 的 synthetic NDMF 與 `.unitypackage` import 驗證已通過；Ochikage bridge 尚未在 VRChat 實機驗證。使用前請備份 Unity 專案。
+
 ## 安裝 PSC
 
 ### 安裝檔：推薦給一般使用者
 
 1. 前往 [GitHub Releases](https://github.com/mcpvplock09/VRChatPrismStudioController/releases)。
-2. 下載 `VRChatPrismStudioController-2.4.0-Setup.exe`。
+2. 下載 `VRChatPrismStudioController-2.5.0-Setup.exe`。
 3. 執行安裝程式。
 4. 依需要勾選桌面捷徑，按完成。
 
@@ -128,7 +164,7 @@ PrismStudio／第三方相機或 VRChat Native Streaming 必須發布一個可�
 
 ### Portable ZIP
 
-1. 下載 `VRChatPrismStudioController-portable-2.4.0.zip`。
+1. 下載 `VRChatPrismStudioController-portable-2.5.0.zip`。
 2. **完整解壓縮**到本機資料夾。
 3. 執行資料夾內的 `VRChatPrismStudioController.exe`。
 
@@ -166,11 +202,11 @@ python start.py
 
 ## 版本與依賴
 
-最後人工驗證日期：**2026-11-18**。
+最後人工驗證日期：**2026-11-19**。
 
 | 項目 | 版本 | 用途 |
 | --- | --- | --- |
-| PSC | `2.4.0` | 本專案版本 |
+| PSC | `2.5.0` | 本專案版本 |
 | Windows | 10 Pro 24H2 build `26100.4770`、AMD64 | 實測作業系統 |
 | VRChat | Steam 最新正式版 | VRChat 會自動更新，不固定 build |
 | PrismStudio | 官方最新正式版 | 不固定版本，請閱讀官方 release notes |
@@ -185,13 +221,20 @@ python start.py
 
 ## 版本更新紀錄
 
+### 2.5.0 — 2026-11-19
+
+- LLC Shader Controller 更新至 v2.0.1，內建 LLC 2.12.2 靜態能力目錄，涵蓋照明、色彩、方向、lilToon、Poiyomi 與 79 項可控制參數。
+- LLC 支援展開／壓縮 OSC 能力偵測、每 Avatar 能力快取與重新偵測、Shader 能力診斷，以及可跨 Shader 套用的光源預設。
+- 新增 Ochikage OSC v1.0.2 與可選的 Unity bridge，提供原生落影控制、精確方位／仰角、XYZ 取景、尺度、HSVA、收藏與每 Avatar 本機狀態。
+- 插件 runtime 改為隔離載入與契約探測，四語系資源改由各插件獨立提供，破損插件或 locale 不再影響其他插件。
+- Release 建置加入 source／packaged smoke、插件 locale 封裝檢查與兩個 Unity bridge 套件；自動測試擴充至 226 項。
+
 ### 2.4.0 — 2026-11-18
 
-- 新增 LLC Shader Controller v1.0.0，直接控制 LLC v2.6+ 的光源、Kelvin 色溫、水平／垂直方向與輪廓光共 13 項參數。
-- LLC 插件支援 OSC JSON 匯入、每 Avatar 參數對應、能力偵測與降級，以及可保存、套用和管理光源預設。
-- UMHL LightingEnhancer 更新至 v1.3.0，改採光源／輪廓光／預設三頁、固定左側方向天穹與窄版上下排列。
-- UMHL 與 LLC 的水平方向控制改為 0–100% 循環，拖過任一端會從另一端無縫接續。
-- 改善插件與設定頁的響應式捲動元件及主題樣式，並將自動測試擴充至 143 項。
+- 新增 LLC Shader Controller v1.0.0，提供 13 項 LLC 直接控制與光源預設。
+- UMHL LightingEnhancer 更新至 v1.3.0，新增光源／輪廓光／預設三頁、固定方向天穹與窄版排列。
+- UMHL 與 LLC 的水平方向控制改為 0–100% 循環。
+- 改善插件與設定頁的響應式捲動和主題，並將自動測試擴充至 143 項。
 
 ### 2.3.0 — 2026-11-18
 
@@ -265,12 +308,14 @@ PSC 為避免在輸入欄位或普通 UI 操作時誤移動相機，**相機鍵�
 - 「監看／VRChat」是右下角的獨立工作區，可拖曳分隔線調整寬度。
 - 右下控制區優先上下排列；垂直空間不足時，監看與 VRChat 控制卡會自動並排。
 - 視窗頂部工具列可直接切換介面語言與主題。
-- 「插件類」以單排可捲動插件列導覽；目前內建 DecoVision v1.3.5b、UMHL LightingEnhancer v1.3.0 與 LLC Shader Controller v1.0.0。
+- 「插件類」以單排可捲動插件列導覽；目前內建 DecoVision v1.3.5b、UMHL LightingEnhancer v1.3.0、LLC Shader Controller v2.0.1 與 Ochikage OSC v1.0.2。
 - DecoVision 提供濾鏡控制與收藏庫；收藏可保存、命名、套用、搜尋、排序、匯入與匯出。
 - DecoVision 直接使用 Avatar 已產生的 OSC 參數，不需要安裝任何 Unity 組件。
 - UMHL LightingEnhancer 提供 Sunshine Flare、BackLight、太陽覆寫等 20 項 OSC 控制；v1.3.0 改採光源／輪廓光／預設三頁與 LLC 式固定天穹，太陽光束整合於光源頁。
-- LLC Shader Controller 直接控制 LLC v2.6+ 已生成的光源、Kelvin 色溫、水平／垂直方向與輪廓光參數；支援 OSC JSON 匯入、每 Avatar 參數對應、功能降級與光源預設。
-- UMHL 與 LLC 的方向天穹使用固定左側預覽；水平控制以 0–100% 循環，拖過任一端會從另一端無縫接續，窄版則自動改為上下排列。
+- LLC Shader Controller 依 LLC 2.12.2 靜態目錄控制已生成的光源、Kelvin 色溫、方向與 Shader 進階功能；優先使用展開位址，缺少逐項位址時改用壓縮 Index／Value，並在 Avatar 變更時重用能力快取。
+- Ochikage OSC 控制 Ochikage 1.3.x 的啟用、模糊、RGBA、Local、Solid 與右手定方向；可選的 `OchikageOscBridge-1.0.0.unitypackage` 增加方位角、仰角、XYZ 取景與尺度。完整安裝與使用時機見上方「Ochikage OSC Unity Bridge」。
+- 未安裝 Ochikage 橋接時，原生 OSC 控制仍可直接使用；匯入橋接後把 `PSC Ochikage OSC Bridge.prefab` 放到 Avatar 下並保留 `Install bridge`，取消勾選或移除則不安裝。來源 Ochikage 資產不會被改寫或打包。
+- UMHL、LLC 與 Ochikage 的方向天穹使用固定左側預覽；UMHL 與 LLC 的水平控制以 0–100% 循環，窄版則自動改為上下排列。
 - 設定會在允許範圍內保存並於下次啟動還原。
 
 ## 照片 Metadata
@@ -338,7 +383,7 @@ python start.py --config-migration-test
 python start.py --smoke-test-seconds 5
 ```
 
-目前版本以 143 項自動測試驗證相機換算、OSC、Config、插件、收藏、世界 log、EXIF／XMP、預覽與 UI 互動。
+目前版本以 226 項自動測試驗證相機換算、OSC、Config、插件、收藏、世界 log、EXIF／XMP、預覽與 UI 互動。
 
 建置 release：
 
@@ -366,11 +411,12 @@ core/world/                本機 VRChat 行程與世界 log
 core/config/               Config v5、原子寫入與舊版遷移
 core/startup/              背景工作與服務狀態
 ui/                        Tk 介面、主題與字型
-plugins/                   可自動探索的內建插件（DecoVision、UMHL 與 LLC Shader）
+plugins/                   可自動探索的內建插件（DecoVision、UMHL、LLC Shader 與 Ochikage）
 lang/                      四語系字串
 installer/                 Inno Setup 與安裝語言檔
 tests/                     自動測試
 unity/IntegralCaptureBridge  Integral Preview HUD 的 editor-only NDMF 套件
+unity/OchikageOscBridge     Ochikage 的可選 NDMF／Modular Avatar OSC bridge
 ```
 
 ### 相機 Adapter 設定擴充
@@ -392,7 +438,7 @@ unity/IntegralCaptureBridge  Integral Preview HUD 的 editor-only NDMF 套件
 - Spout sender 名稱與 OSC 設定。
 - 完整錯誤訊息與可重現步驟。
 
-請勿上傳帳號密碼、Cookie、私人 log 或含敏感資訊的照片。修改程式後請執行 93 項測試、headless self-test 與實際 Windows GUI smoke test。
+請勿上傳帳號密碼、Cookie、私人 log 或含敏感資訊的照片。修改程式後請執行 226 項測試、headless self-test 與實際 Windows GUI smoke test。
 
 ## AI Assistance
 
@@ -400,7 +446,7 @@ unity/IntegralCaptureBridge  Integral Preview HUD 的 editor-only NDMF 套件
 
 - **初始框架與功能補全：Gemini**
 - **後續程式重構：DeepSeek**
-- 除明確標示未經 Unity／VRChat 實機測試的 `IntegralCaptureBridge` 外，交付功能均經人工整合與自動測試。
+- 除明確標示未經 VRChat 實機測試的 `IntegralCaptureBridge` 與 `OchikageOscBridge` 外，交付功能均經人工整合與自動測試。
 - 目前應用程式不包含 AI 取景、模型載入或 AI 控制列。
 
 人工測試不代表程式完全無錯。AI 輔助程式特別可能出現：
@@ -412,7 +458,7 @@ unity/IntegralCaptureBridge  Integral Preview HUD 的 editor-only NDMF 套件
 - 重複、過度複雜或不一致的實作。
 - 測試只覆蓋 happy path，忽略真實第三方環境。
 
-後續貢獻者應以 code review、93 項測試、真實 VRChat／PrismStudio 環境測試與人工照片檢查判斷品質，不應把 AI 生成或測試通過視為完整保證。
+後續貢獻者應以 code review、226 項測試、真實 VRChat／PrismStudio 環境測試與人工照片檢查判斷品質，不應把 AI 生成或測試通過視為完整保證。
 
 ## License
 

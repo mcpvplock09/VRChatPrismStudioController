@@ -34,6 +34,13 @@ class PluginHostProbe:
             raise ValueError("invalid avatar parameter address")
         self.sent.append((address, value))
 
+    def send_parameters(
+        self,
+        messages: Sequence[tuple[str, Any]],
+    ) -> None:
+        for address, value in messages:
+            self.send_parameter(address, value)
+
     def schedule_ui(self, delay_ms: int, callback: Callable[[], None]) -> str:
         self._counter += 1
         after_id = f"probe-{self._counter}"

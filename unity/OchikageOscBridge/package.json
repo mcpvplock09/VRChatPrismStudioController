@@ -1,0 +1,11 @@
+{
+  "name": "dev.mcpvplock09.psc.ochikage-osc-bridge",
+  "displayName": "PSC Ochikage OSC Bridge",
+  "version": "1.0.0",
+  "unity": "2022.3",
+  "description": "Optional Modular Avatar and NDMF bridge that exposes local-only direction, framing, and scale controls for Ochikage 1.3.x.",
+  "vpmDependencies": {
+    "nadena.dev.ndmf": ">=1.14.1 <2.0.0-a",
+    "nadena.dev.modular-avatar": ">=1.17.1 <2.0.0-a"
+  }
+}

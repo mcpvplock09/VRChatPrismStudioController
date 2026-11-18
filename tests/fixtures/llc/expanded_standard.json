@@ -1,0 +1,25 @@
+{
+  "parameters": [
+    {
+      "name": "LightLimitChanger/Parameter/Light/MinLight",
+      "input": {
+        "address": "/avatar/parameters/LightLimitChanger/Parameter/Light/MinLight",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "LightLimitChanger/Parameter/Color/ColorTemperature",
+      "input": {
+        "address": "/avatar/parameters/LightLimitChanger/Parameter/Color/ColorTemperature",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "LightLimitChanger/Parameter/Light/LightDirection",
+      "input": {
+        "address": "/avatar/parameters/LightLimitChanger/Parameter/Light/LightDirection",
+        "type": "Float"
+      }
+    }
+  ]
+}

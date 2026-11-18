@@ -28,6 +28,12 @@ class _PluginHostAdapter:
     def send_parameter(self, address: str, value: OscValue) -> None:
         self._workspace.send_parameter(address, value)
 
+    def send_parameters(
+        self,
+        messages: Sequence[tuple[str, OscValue]],
+    ) -> None:
+        self._workspace.send_parameters(messages)
+
     def schedule_ui(self, delay_ms: int, callback: Callable[[], None]) -> str:
         return self._workspace.schedule_ui(delay_ms, callback)
 
@@ -247,6 +253,12 @@ class PluginWorkspace(ttk.Frame):
 
     def send_parameter(self, address: str, value: OscValue) -> None:
         self.app.camera.send_parameter(address, value)
+
+    def send_parameters(
+        self,
+        messages: Sequence[tuple[str, OscValue]],
+    ) -> None:
+        self.app.camera.send_parameters(messages)
 
     def schedule_ui(self, delay_ms: int, callback: Callable[[], None]) -> str:
         if threading.get_ident() != self._ui_thread_id:

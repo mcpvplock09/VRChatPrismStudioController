@@ -1,0 +1,124 @@
+{
+  "title": "Ochikage OSC",
+  "redetect": "重新偵測",
+  "apply_defaults": "套用預設值",
+  "tab": {
+    "shadow": "落影",
+    "color": "顏色",
+    "presets": "預設"
+  },
+  "section": {
+    "shadow": "落影",
+    "color": "顏色",
+    "behavior": "行為",
+    "presets": "預設"
+  },
+  "shadow": {
+    "heading": "Ochikage 落影工作台",
+    "direction": "方向取景",
+    "framing": "相機取景",
+    "effects": "效果",
+    "capture_hand": "以右手方向定位",
+    "azimuth": "方位角",
+    "elevation": "仰角",
+    "offset_x": "X 偏移",
+    "offset_y": "Y 偏移",
+    "offset_z": "Z 偏移",
+    "scale": "正交尺寸",
+    "blur": "模糊",
+    "local_only_note": "方向、XYZ 取景與尺寸是僅限本機的橋接參數；原生顏色與可見範圍仍保留原本的同步行為。"
+  },
+  "dome": {
+    "zenith": "+90° 天頂",
+    "horizon": "地平線 0°",
+    "readout": "方位角 {azimuth}° · 仰角 {elevation}°"
+  },
+  "bridge": {
+    "required": "請安裝並勾選可選的 MA 橋接，才能使用這項控制。"
+  },
+  "status": {
+    "not_detected": "此 Avatar 尚未偵測到 Ochikage。",
+    "install_native": "請安裝 Ochikage 1.3.x、上傳 Avatar，再按「重新偵測」。",
+    "ready": "原生 Ochikage 控制與僅限本機的 OSC 橋接均已就緒。",
+    "bridge_ready": "完整工作台已啟用；方向、取景與尺寸只會套用到本機。",
+    "partial": "可選橋接不完整，缺少 {count} 個參數。",
+    "partial_hint": "請啟用 OchikageOscBridge 後重新建置並上傳 Avatar。",
+    "native_only": "原生控制已就緒；進階方向與取景需要 MA 橋接。",
+    "bridge_missing": "安裝可選的 NDMF／MA 橋接 Prefab 即可解鎖角度、XYZ 與尺寸。"
+  },
+  "color": {
+    "heading": "落影顏色",
+    "hue": "色相",
+    "saturation": "飽和度",
+    "value": "明度",
+    "alpha": "透明度",
+    "rgba": "RGBA 色版",
+    "red": "紅",
+    "green": "綠",
+    "blue": "藍",
+    "hint": "HSV 區塊可調整色相與明度；飽和度、透明度與各 RGB 色版仍可在下方微調。",
+    "readout": "H {hue}° · S {saturation}% · V {value}% · A {alpha}%"
+  },
+  "presets": {
+    "builtin": "內建效果"
+  },
+  "preset": {
+    "neutral": "中性",
+    "left_45": "左 45°",
+    "right_45": "右 45°",
+    "top": "頂光",
+    "low": "低光",
+    "portrait": "人像",
+    "wide": "廣域"
+  },
+  "favorites": {
+    "search": "搜尋",
+    "save": "保存目前",
+    "import": "匯入",
+    "export": "匯出",
+    "apply": "套用",
+    "rename": "重新命名",
+    "duplicate": "複製",
+    "delete": "刪除",
+    "name": "名稱",
+    "last_used": "最近使用",
+    "never": "尚未使用",
+    "hint": "使用者預設會保存目前支援的控制；套用時會略過目前 Avatar 不支援的參數。",
+    "title": "Ochikage 預設庫",
+    "nothing_to_save": "請先成功偵測 Ochikage，再保存預設。",
+    "enter_name": "預設名稱",
+    "error": "預設操作失敗",
+    "saved": "已保存「{name}」",
+    "applied": "已套用「{name}」（略過 {skipped} 個不支援值）",
+    "delete_confirm": "要刪除「{name}」嗎？",
+    "imported": "已匯入 {count} 組預設",
+    "import_too_large": "預設檔太大，無法匯入。",
+    "exported": "預設已匯出",
+    "json": "JSON",
+    "all_files": "所有檔案"
+  },
+  "parameter": {
+    "Ochikage": {
+      "Enable": "Ochikage 啟用",
+      "SetShadowtDir": "使用右手方向",
+      "BluarScale": "落影模糊",
+      "ColorR": "紅",
+      "ColorG": "綠",
+      "ColorB": "藍",
+      "ColorA": "透明度",
+      "IsLocal": "僅本機可見",
+      "IsWorld": "世界相機模式",
+      "Solid": "實色落影"
+    },
+    "PSC": {
+      "Ochikage": {
+        "Azimuth": "方位角",
+        "Elevation": "仰角",
+        "OffsetX": "水平偏移",
+        "OffsetY": "垂直偏移",
+        "OffsetZ": "深度偏移",
+        "Scale": "正交尺寸"
+      }
+    }
+  }
+}

@@ -52,6 +52,7 @@ class I18nTests(unittest.TestCase):
         for plugin_id in (
             "decovision",
             "llc_shader_controller",
+            "ochikage",
             "umhl_lighting_enhancer",
         ):
             translator = Translator("en")

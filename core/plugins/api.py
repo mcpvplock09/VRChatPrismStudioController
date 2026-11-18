@@ -15,6 +15,12 @@ class PluginHost(Protocol):
     def send_parameter(self, address: str, value: OscValue) -> None:
         """Send one VRChat avatar parameter value."""
 
+    def send_parameters(
+        self,
+        messages: Sequence[tuple[str, OscValue]],
+    ) -> None:
+        """Send avatar parameter values in one ordered OSC bundle."""
+
     def schedule_ui(self, delay_ms: int, callback: Callable[[], None]) -> str:
         """Schedule work on the Tk main thread and return its after id.
 

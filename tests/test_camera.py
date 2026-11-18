@@ -33,6 +33,38 @@ class RecordingSocket(NullSocket):
 
 
 class CameraTests(unittest.TestCase):
+    def test_send_parameters_uses_one_ordered_bundle(self) -> None:
+        controller = CameraController(sender_port=0, listen_port=0)
+        controller._tx_sock.close()
+        recorder = RecordingSocket()
+        controller._tx_sock = recorder  # type: ignore[assignment]
+        count = controller.send_parameters(
+            [
+                (
+                    "/avatar/parameters/LightLimitChanger/"
+                    "System/ParameterSyncerValue",
+                    0.5,
+                ),
+                (
+                    "/avatar/parameters/LightLimitChanger/"
+                    "System/ParameterSyncerIndex",
+                    7,
+                ),
+            ]
+        )
+        self.assertEqual(count, 2)
+        decoded = decode_osc_packet(recorder.payloads[0])
+        self.assertEqual(
+            [address for address, _args in decoded],
+            [
+                "/avatar/parameters/LightLimitChanger/"
+                "System/ParameterSyncerValue",
+                "/avatar/parameters/LightLimitChanger/"
+                "System/ParameterSyncerIndex",
+            ],
+        )
+        controller.stop()
+
     def test_osc_round_trip(self) -> None:
         packet = encode_osc_message("/avatar/parameters/test", 1.25, 7, True)
         address, arguments = decode_osc_packet(packet)[0]

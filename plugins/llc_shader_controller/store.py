@@ -14,17 +14,23 @@ from core.plugins.storage import (
     read_json_object,
 )
 from plugins.llc_shader_controller.manifest import (
-    CONTROL_KEYS,
+    CATALOG_BY_ID,
+    CONTROL_IDS,
     DEFAULT_VALUES,
 )
-from plugins.llc_shader_controller.mapping import validate_mapping
+from plugins.llc_shader_controller.mapping import (
+    LLCConfigCapabilities,
+    migrate_legacy_mapping,
+    unavailable_capabilities,
+    validate_mapping,
+)
 
 
 PLUGIN_ID = "llc_shader_controller"
-PLUGIN_VERSION = "1.0.0"
-PROFILE_SCHEMA_VERSION = 1
-PRESET_SCHEMA_VERSION = 1
-STATE_SCHEMA_VERSION = 1
+PLUGIN_VERSION = "2.0.1"
+PROFILE_SCHEMA_VERSION = 2
+PRESET_SCHEMA_VERSION = 2
+STATE_SCHEMA_VERSION = 2
 MAX_PROFILE_ID_LENGTH = 160
 MAX_PRESET_NAME_LENGTH = 80
 
@@ -41,14 +47,14 @@ def _utc_now() -> str:
 class LLCProfile:
     avatar_id: str
     avatar_name: str
-    mapping: dict[str, str]
+    capabilities: LLCConfigCapabilities
     updated_at: str
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "avatar_id": self.avatar_id,
             "avatar_name": self.avatar_name,
-            "mapping": dict(self.mapping),
+            "capabilities": self.capabilities.to_dict(),
             "updated_at": self.updated_at,
         }
 
@@ -60,10 +66,44 @@ class LLCProfile:
         avatar_name = str(raw.get("avatar_name") or "").strip()
         if len(avatar_name) > 256:
             raise ValueError("LLC profile avatar name is too long")
+        capability_raw = raw.get("capabilities")
+        if isinstance(capability_raw, Mapping):
+            capabilities = LLCConfigCapabilities.from_dict(capability_raw)
+        else:
+            mapping = migrate_legacy_mapping(raw.get("mapping") or {})
+            controls = {
+                key: address
+                for key, address in mapping.items()
+                if address
+            }
+            capabilities = LLCConfigCapabilities(
+                transport="expanded" if controls else "unavailable",
+                direction_mode=(
+                    "advanced"
+                    if {
+                        "direction_enabled",
+                        "direction_horizontal",
+                        "direction_vertical",
+                    }.issubset(controls)
+                    else "standard"
+                    if "light_direction" in controls
+                    else "partial"
+                    if set(controls)
+                    & {
+                        "direction_enabled",
+                        "direction_horizontal",
+                        "direction_vertical",
+                    }
+                    else "unavailable"
+                ),
+                controls=controls,
+                available_controls=frozenset(controls),
+                note="Migrated from LLC profile schema v1.",
+            )
         return cls(
             avatar_id=avatar_id,
             avatar_name=avatar_name,
-            mapping=validate_mapping(raw.get("mapping")),
+            capabilities=capabilities,
             updated_at=str(raw.get("updated_at") or _utc_now()),
         )
 
@@ -81,7 +121,8 @@ class LLCProfileStore:
             return self.profiles
         try:
             raw = read_json_object(self.path)
-            if int(raw.get("schema_version", -1)) != PROFILE_SCHEMA_VERSION:
+            version = int(raw.get("schema_version", -1))
+            if version not in {1, PROFILE_SCHEMA_VERSION}:
                 raise ValueError("unsupported LLC profile schema")
             if str(raw.get("plugin_id") or "") != PLUGIN_ID:
                 raise ValueError("LLC profiles belong to another plugin")
@@ -110,7 +151,7 @@ class LLCProfileStore:
         normalized = replace(
             profile,
             avatar_id=str(profile.avatar_id or "default").strip(),
-            mapping=validate_mapping(profile.mapping),
+            capabilities=profile.capabilities,
             updated_at=_utc_now(),
         )
         if not normalized.avatar_id:
@@ -149,11 +190,15 @@ class LLCStateStore:
             return {}
         try:
             raw = read_json_object(self.path)
-            if int(raw.get("schema_version", -1)) != STATE_SCHEMA_VERSION:
+            version = int(raw.get("schema_version", -1))
+            if version not in {1, STATE_SCHEMA_VERSION}:
                 raise ValueError("unsupported LLC state schema")
             if str(raw.get("plugin_id") or "") != PLUGIN_ID:
                 raise ValueError("LLC state belongs to another plugin")
-            return normalize_values(raw.get("values"))
+            values = raw.get("values")
+            if version == 1:
+                values = migrate_legacy_values(values)
+            return normalize_values(values)
         except (OSError, TypeError, ValueError) as exc:
             self.last_backup_path = backup_invalid_file(
                 self.path,
@@ -176,29 +221,43 @@ class LLCStateStore:
 def normalize_values(raw: Any) -> dict[str, bool | float]:
     if not isinstance(raw, Mapping):
         raise ValueError("LLC preset values must be an object")
-    unknown = set(raw) - CONTROL_KEYS
+    raw = {
+        key: value
+        for key, value in raw.items()
+        if key != "enabled"
+    }
+    unknown = set(raw) - CONTROL_IDS
     if unknown:
         raise ValueError(
             "unknown LLC controls: " + ", ".join(sorted(unknown))
         )
     values = dict(DEFAULT_VALUES)
     for key, value in raw.items():
-        if key in {"enabled", "backlight_enabled"}:
+        spec = CATALOG_BY_ID[str(key)]
+        if spec.kind == "bool":
             if not isinstance(value, bool):
                 raise ValueError(f"{key} must be Bool")
-            values[key] = value
+            values[spec.control_id] = value
         else:
             if isinstance(value, bool) or not isinstance(value, (int, float)):
                 raise ValueError(f"{key} must be Float")
             number = float(value)
-            if key == "color_temperature":
-                if not -1.0 <= number <= 1.0:
-                    raise ValueError(
-                        "color_temperature must be between -1 and 1"
-                    )
-            elif not 0.0 <= number <= 1.0:
+            if not 0.0 <= number <= 1.0:
                 raise ValueError(f"{key} must be between 0 and 1")
-            values[key] = number
+            values[spec.control_id] = number
+    return values
+
+
+def migrate_legacy_values(raw: Any) -> Any:
+    """Map v1 single-axis direction values onto the LLC 2.12.2 IDs."""
+    if not isinstance(raw, Mapping):
+        return raw
+    values = dict(raw)
+    values.pop("enabled", None)
+    if "direction_horizontal" in values:
+        horizontal = values.pop("direction_horizontal")
+        values.setdefault("light_direction", horizontal)
+    values.pop("direction_vertical", None)
     return values
 
 
@@ -263,14 +322,24 @@ class LLCPresetStore:
             return self.presets
         try:
             raw = read_json_object(self.path)
-            if int(raw.get("schema_version", -1)) != PRESET_SCHEMA_VERSION:
+            version = int(raw.get("schema_version", -1))
+            if version not in {1, PRESET_SCHEMA_VERSION}:
                 raise ValueError("unsupported LLC preset schema")
             if str(raw.get("plugin_id") or "") != PLUGIN_ID:
                 raise ValueError("LLC presets belong to another plugin")
             items = raw.get("presets")
             if not isinstance(items, list):
                 raise ValueError("LLC presets must be a list")
-            self.presets = [LLCPreset.from_dict(item) for item in items]
+            self.presets = []
+            for item in items:
+                if not isinstance(item, Mapping):
+                    raise ValueError("LLC preset must be an object")
+                normalized = dict(item)
+                if version == 1:
+                    normalized["values"] = migrate_legacy_values(
+                        item.get("values")
+                    )
+                self.presets.append(LLCPreset.from_dict(normalized))
             ids = [item.preset_id for item in self.presets]
             if len(ids) != len(set(ids)):
                 raise ValueError("duplicate LLC preset ids")

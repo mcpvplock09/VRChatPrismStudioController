@@ -8,7 +8,17 @@ import queue
 import socket
 import threading
 import time
-from typing import Any, Callable, Dict, List, Mapping, Optional, Set, Tuple
+from typing import (
+    Any,
+    Callable,
+    Dict,
+    List,
+    Mapping,
+    Optional,
+    Sequence,
+    Set,
+    Tuple,
+)
 
 from core.camera.adapters.base import (
     CameraAdapter,
@@ -791,6 +801,35 @@ class CameraController:
         packet = encode_osc_message(address, value)
         self._tx_sock.sendto(packet, (self.sender_ip, self.sender_port))
         return 1
+
+    def send_parameters(
+        self,
+        messages: Sequence[tuple[str, Any]],
+    ) -> int:
+        """Send several avatar parameters atomically in one OSC bundle."""
+        normalized: list[tuple[str, tuple[Any, ...]]] = []
+        for address, value in messages:
+            if not str(address).startswith("/avatar/parameters/"):
+                raise ValueError(
+                    "avatar parameter address must start with "
+                    "/avatar/parameters/"
+                )
+            if isinstance(value, bool):
+                pass
+            elif isinstance(value, int):
+                pass
+            elif isinstance(value, float) and math.isfinite(value):
+                pass
+            else:
+                raise TypeError(
+                    "OSC parameter value must be a finite bool, int, or float"
+                )
+            normalized.append((str(address), (value,)))
+        if not normalized:
+            return 0
+        packet = encode_osc_bundle(normalized)
+        self._tx_sock.sendto(packet, (self.sender_ip, self.sender_port))
+        return len(normalized)
 
     def enable_vrchat_spout_stream(self, enabled: bool = True) -> None:
         pkt = encode_osc_message("/usercamera/Streaming", bool(enabled))

@@ -1,0 +1,14 @@
+{
+  "name": "PSC.OchikageOscBridge.Runtime",
+  "rootNamespace": "PSC.OchikageOscBridge",
+  "references": [],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

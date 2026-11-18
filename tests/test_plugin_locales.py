@@ -12,6 +12,7 @@ class PluginLocaleTests(unittest.TestCase):
     PLUGIN_IDS = (
         "decovision",
         "llc_shader_controller",
+        "ochikage",
         "umhl_lighting_enhancer",
     )
 

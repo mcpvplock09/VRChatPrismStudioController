@@ -1,0 +1,22 @@
+{
+  "name": "PSC.OchikageOscBridge.Editor",
+  "rootNamespace": "PSC.OchikageOscBridge",
+  "references": [
+    "nadena.dev.ndmf",
+    "nadena.dev.modular-avatar.core",
+    "PSC.OchikageOscBridge.Runtime",
+    "VRC.SDKBase",
+    "VRC.SDK3A"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

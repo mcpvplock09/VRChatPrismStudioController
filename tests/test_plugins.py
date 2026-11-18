@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from uuid import uuid4
 
@@ -55,6 +56,7 @@ from plugins.umhl_lighting_enhancer.plugin import (
     UMHLPlugin,
 )
 from plugins.umhl_lighting_enhancer.dome import SunDirectionDome
+from ui.plugins import _PluginHostAdapter
 
 
 class FakePluginHost:
@@ -115,6 +117,19 @@ def complete_umhl_values() -> dict[str, bool | float]:
 
 
 class PluginManifestTests(unittest.TestCase):
+    def test_plugin_host_adapter_forwards_parameter_bundle(self) -> None:
+        received: list[list[tuple[str, bool | int | float]]] = []
+        workspace = SimpleNamespace(
+            send_parameters=lambda messages: received.append(list(messages))
+        )
+        adapter = _PluginHostAdapter(workspace, "llc_shader_controller")
+        messages = [
+            ("/avatar/parameters/Value", 0.5),
+            ("/avatar/parameters/Index", 3),
+        ]
+        adapter.send_parameters(messages)
+        self.assertEqual(received, [messages])
+
     def test_decovision_manifest_matches_verified_contract(self) -> None:
         self.assertEqual(len(PARAMETERS), 65)
         self.assertEqual(len({item.address for item in PARAMETERS}), 65)
@@ -151,6 +166,7 @@ class PluginManifestTests(unittest.TestCase):
                 "decovision",
                 "umhl_lighting_enhancer",
                 "llc_shader_controller",
+                "ochikage",
             ],
         )
         self.assertEqual(registry.errors, ())

@@ -1,0 +1,46 @@
+{
+  "parameters": [
+    {
+      "name": "LightLimitChanger/System/ParameterSyncerIndex",
+      "input": {
+        "address": "/avatar/parameters/LightLimitChanger/System/ParameterSyncerIndex",
+        "type": "Int"
+      }
+    },
+    {
+      "name": "LightLimitChanger/System/ParameterSyncerValue",
+      "input": {
+        "address": "/avatar/parameters/LightLimitChanger/System/ParameterSyncerValue",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "LightLimitChanger/System/ParameterSyncerOverrideIndex",
+      "input": {
+        "address": "/avatar/parameters/LightLimitChanger/System/ParameterSyncerOverrideIndex",
+        "type": "Int"
+      }
+    },
+    {
+      "name": "LightLimitChanger/Parameter/Light/LightDirection",
+      "output": {
+        "address": "/avatar/parameters/LightLimitChanger/Parameter/Light/LightDirection",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "LightLimitChanger/Parameter/Color/ColorTemperature",
+      "output": {
+        "address": "/avatar/parameters/LightLimitChanger/Parameter/Color/ColorTemperature",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "LightLimitChanger/Parameter/Light/MinLight",
+      "output": {
+        "address": "/avatar/parameters/LightLimitChanger/Parameter/Light/MinLight",
+        "type": "Float"
+      }
+    }
+  ]
+}

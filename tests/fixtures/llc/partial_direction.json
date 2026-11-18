@@ -1,0 +1,25 @@
+{
+  "parameters": [
+    {
+      "name": "LightLimitChanger/Parameter/Light/MinLight",
+      "input": {
+        "address": "/avatar/parameters/LightLimitChanger/Parameter/Light/MinLight",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "LightLimitChanger/Parameter/Light/LightDirection.Enable",
+      "input": {
+        "address": "/avatar/parameters/LightLimitChanger/Parameter/Light/LightDirection.Enable",
+        "type": "Bool"
+      }
+    },
+    {
+      "name": "LightLimitChanger/Parameter/Light/LightDirection.X",
+      "input": {
+        "address": "/avatar/parameters/LightLimitChanger/Parameter/Light/LightDirection.X",
+        "type": "Float"
+      }
+    }
+  ]
+}

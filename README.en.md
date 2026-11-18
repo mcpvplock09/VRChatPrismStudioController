@@ -13,7 +13,7 @@
 
 <p align="center">
   <img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D4">
-  <img alt="Version" src="https://img.shields.io/badge/version-2.4.0-blue">
+  <img alt="Version" src="https://img.shields.io/badge/version-2.5.0-blue">
   <img alt="License" src="https://img.shields.io/badge/license-MPL--2.0-green">
 </p>
 
@@ -105,12 +105,43 @@ For the VRChat Native camera, click `Enable VRChat Spout stream` in PSC to send 
 
 The viewfinder uses Windows Graphics Capture when available and falls back to Win32 `PrintWindow`/`BitBlt` if the capture service is unavailable or fails to initialize. The result comes from VRChat's official-camera Spout output. PSC disables the user-camera UI mask before enabling its result stream so the UI-layer viewfinder does not contaminate the captured result.
 
+### Ochikage OSC Unity Bridge
+
+`OchikageOscBridge-1.0.0.unitypackage` is an **optional** NDMF/Modular Avatar bridge. It is not required for Ochikage's native controls.
+
+Install it only when you need:
+
+- Exact numeric control of shadow azimuth and elevation from PSC instead of only Ochikage's right-hand capture.
+- XYZ framing offsets and orthographic scale.
+- Lighting presets that include the bridge parameters.
+
+You do not need it when:
+
+- You only use native Ochikage Enable, Blur, RGBA, Local, Solid, or right-hand direction.
+- You do not use Ochikage or operate only through VRChat's native menus.
+- You use DecoVision, UMHL, or LLC; none of those plugins requires the Ochikage bridge.
+
+Setup:
+
+1. Install NDMF `1.14.1` or newer, below `2.0`, and Modular Avatar `1.17.1` or newer, below `2.0`, through VPM.
+2. Install Ochikage `1.3.x` and place its `OchikageMA` prefab under the Avatar.
+3. Import `OchikageOscBridge-1.0.0.unitypackage` through `Assets → Import Package → Custom Package`.
+4. Place `PSC Ochikage OSC Bridge.prefab` under the Avatar root and keep **Install bridge** enabled.
+5. Build normally with NDMF and upload the Avatar.
+6. If VRChat does not expose the new parameters, run `Options → OSC → Reset Config`, then select **Redetect** in PSC's Ochikage OSC plugin.
+
+The bridge adds six normalized, local-only, non-network-synced floats: Azimuth (`-180°..180°`), Elevation (`-90°..90°`), OffsetX/Y/Z (`-100..100 cm`), and Scale (orthographic size `2..50`).
+
+While the bridge is installed, PSC hides Ochikage's native right-hand direction button. To opt out, disable **Install bridge** or remove the prefab, then rebuild and reupload the Avatar. The bridge does not rewrite the source Ochikage prefab, materials, or Animator Controller, and it does not bundle Ochikage assets.
+
+> The Unity 2022.3 synthetic NDMF and `.unitypackage` import checks pass. The Ochikage bridge has not been tested in VRChat itself. Back up the Unity project before use.
+
 ## Install PSC
 
 ### Installer: Recommended for Most Users
 
 1. Open [GitHub Releases](https://github.com/mcpvplock09/VRChatPrismStudioController/releases).
-2. Download `VRChatPrismStudioController-2.4.0-Setup.exe`.
+2. Download `VRChatPrismStudioController-2.5.0-Setup.exe`.
 3. Run the installer.
 4. Select a desktop shortcut if desired and finish installation.
 
@@ -125,7 +156,7 @@ The viewfinder uses Windows Graphics Capture when available and falls back to Wi
 
 ### Portable ZIP
 
-1. Download `VRChatPrismStudioController-portable-2.4.0.zip`.
+1. Download `VRChatPrismStudioController-portable-2.5.0.zip`.
 2. **Extract it completely** to a local folder.
 3. Run `VRChatPrismStudioController.exe`.
 
@@ -163,11 +194,11 @@ You can also double-click `start.bat`. The old `python vrc_psc.py` entry point h
 
 ## Versions and Dependencies
 
-Last manual verification: **2026-11-18**.
+Last manual verification: **2026-11-19**.
 
 | Component | Version | Purpose |
 | --- | --- | --- |
-| PSC | `2.4.0` | Project version |
+| PSC | `2.5.0` | Project version |
 | Windows | 10 Pro 24H2 build `26100.4770`, AMD64 | Verified OS |
 | VRChat | Latest stable Steam release | Auto-updating; no fixed build |
 | PrismStudio | Latest official stable release | Not pinned; check official release notes |
@@ -182,13 +213,20 @@ Last manual verification: **2026-11-18**.
 
 ## Version History
 
+### 2.5.0 — 2026-11-19
+
+- Updated LLC Shader Controller to v2.0.1 with an LLC 2.12.2 static catalog covering 79 light, color, direction, lilToon, and Poiyomi controls.
+- Added expanded/compressed OSC capability detection, per-Avatar capability caching and redetection, shader diagnostics, and cross-shader lighting presets to LLC.
+- Added Ochikage OSC v1.0.2 and an optional Unity bridge with native shadow controls, precise angles, XYZ framing, scale, HSVA, favorites, and per-Avatar local state.
+- Isolated plugin runtime loading and contract probing, and moved localized resources into each plugin so a broken plugin or locale cannot break the others.
+- Added source/packaged release smoke tests, plugin locale packaging checks, and both Unity bridge packages; automated coverage is now 226 tests.
+
 ### 2.4.0 — 2026-11-18
 
-- Added LLC Shader Controller v1.0.0 with direct control of 13 LLC v2.6+ light, Kelvin temperature, horizontal/vertical direction, and backlight parameters.
-- The LLC plugin supports OSC JSON import, per-Avatar parameter mappings, capability detection and fallback, and lighting presets that can be saved, applied, and managed.
-- Updated UMHL LightingEnhancer to v1.3.0 with Light, Backlight, and Presets tabs, a fixed left-side direction dome, and narrow-layout stacking.
-- Changed the horizontal direction control in UMHL and LLC to wrap continuously across 0–100%.
-- Improved responsive scrolling components and theme styling across plugin and settings pages, and expanded automated coverage to 143 tests.
+- Added LLC Shader Controller v1.0.0 with 13 direct LLC controls and lighting presets.
+- Updated UMHL LightingEnhancer to v1.3.0 with Light, Backlight, and Presets tabs, a fixed direction dome, and narrow-layout stacking.
+- Changed the horizontal direction controls in UMHL and LLC to wrap continuously across 0–100%.
+- Improved responsive scrolling and plugin theming, and expanded automated coverage to 143 tests.
 
 ### 2.3.0 — 2026-11-18
 
@@ -262,12 +300,14 @@ Releasing RMB stops keyboard control and focal-length wheel input.
 - Monitor / VRChat is a separate bottom-right panel whose width can be resized.
 - The bottom-right cards prefer a vertical layout and switch side by side when vertical space is limited.
 - The global toolbar switches the interface language and theme.
-- Plugins uses one scrollable plugin row. DecoVision v1.3.5b exposes 65 OSC controls, UMHL LightingEnhancer v1.3.0 adds 20 more, and LLC Shader Controller v1.0.0 adds direct LLC controls.
+- Plugins uses one scrollable plugin row. DecoVision v1.3.5b exposes 65 OSC controls, UMHL LightingEnhancer v1.3.0 adds 20 more, LLC Shader Controller v2.0.1 adds uncompressed direct LLC controls, and Ochikage OSC v1.0.2 adds native shadow controls with an optional bridge.
 - DecoVision includes filter controls and a favorites library with save, rename, apply, search, reorder, import, and export.
 - DecoVision uses the Avatar's generated OSC parameters directly and requires no Unity component.
 - UMHL LightingEnhancer now uses LLC-style Light, Backlight, and Presets tabs with a fixed dome; Sunshine Flare is grouped into the Light page while all 20 OSC controls remain available.
-- LLC Shader Controller directly drives LLC v2.6+ light, Kelvin temperature, horizontal/vertical direction, and backlight parameters with OSC JSON import, per-Avatar mappings, capability fallback, and lighting presets.
-- UMHL and LLC use a fixed left-side direction preview; the horizontal control wraps 0–100% and automatically stacks below the details in narrow layouts.
+- LLC Shader Controller uses an LLC 2.12.2 static catalog to drive generated light, Kelvin temperature, direction, and advanced shader controls. It prefers expanded addresses, falls back to compressed Index/Value when needed, and reuses per-Avatar capability profiles until redetection is requested.
+- Ochikage OSC controls Ochikage 1.3.x Enable, Blur, RGBA, Local, Solid, and native right-hand direction capture. The optional `OchikageOscBridge-1.0.0.unitypackage` adds azimuth, elevation, XYZ framing, and orthographic scale; see "Ochikage OSC Unity Bridge" above for setup and use cases.
+- Native Ochikage controls work without the bridge. To opt in, import the bridge, add `PSC Ochikage OSC Bridge.prefab` under the Avatar, and keep **Install bridge** enabled. Uncheck it or remove the prefab to opt out. Vendor Ochikage assets are never rewritten or bundled.
+- UMHL, LLC, and Ochikage use a fixed left-side direction preview. The UMHL and LLC horizontal controls wrap 0–100%, and all three automatically stack the preview above the details in narrow layouts.
 - Valid sizes are saved and restored on the next launch.
 
 ## Photo Metadata
@@ -333,7 +373,7 @@ python start.py --config-migration-test
 python start.py --smoke-test-seconds 5
 ```
 
-The current release uses 143 automated tests covering camera conversion, OSC, config, plugins, favorites, world logs, EXIF/XMP, preview rendering, and UI interactions.
+The current release uses 226 automated tests covering camera conversion, OSC, config, plugins, favorites, world logs, EXIF/XMP, preview rendering, and UI interactions.
 
 Build a release:
 
@@ -361,11 +401,12 @@ core/world/                Local VRChat process and world log tracking
 core/config/               Config v5, atomic writes, legacy migration
 core/startup/              Background tasks and service state
 ui/                        Tk UI, themes, and fonts
-plugins/                   Auto-discovered built-in plugins (DecoVision, UMHL, and LLC Shader)
+plugins/                   Auto-discovered built-in plugins (DecoVision, UMHL, LLC Shader, and Ochikage)
 lang/                      Four-language strings
 installer/                 Inno Setup and installer translations
 tests/                     Automated tests
 unity/IntegralCaptureBridge  Editor-only NDMF bridge for the Integral Preview HUD
+unity/OchikageOscBridge     Optional NDMF/Modular Avatar OSC bridge for Ochikage
 ```
 
 ### Camera Adapter Settings
@@ -387,7 +428,7 @@ When submitting an Issue or Pull Request, include:
 - Spout sender name and OSC settings.
 - Full error text and reproduction steps.
 
-Do not upload passwords, cookies, private logs, or sensitive photos. After changing code, run all 93 tests, the headless self-test, and a real Windows GUI smoke test.
+Do not upload passwords, cookies, private logs, or sensitive photos. After changing code, run all 226 tests, the headless self-test, and a real Windows GUI smoke test.
 
 ## AI Assistance
 
@@ -395,7 +436,7 @@ AI collaboration on this project is disclosed centrally here:
 
 - **Initial framework and feature completion: Gemini**
 - **Subsequent code refactoring: DeepSeek**
-- Except for `IntegralCaptureBridge`, which is explicitly marked as not hardware-tested in Unity or VRChat, delivered features have been manually integrated and automatically tested.
+- Except for `IntegralCaptureBridge` and `OchikageOscBridge`, which are explicitly marked as not tested in VRChat, delivered features have been manually integrated and automatically tested.
 - The current application contains no AI framing, model loading, or AI control panel.
 
 Manual testing is not a guarantee that the program is error-free. AI-assisted code can be especially prone to:
@@ -407,7 +448,7 @@ Manual testing is not a guarantee that the program is error-free. AI-assisted co
 - Duplicated, overcomplicated, or inconsistent implementations.
 - Tests covering only the happy path.
 
-Contributors should judge quality through code review, the 93 tests, real VRChat/PrismStudio testing, and manual photo inspection rather than treating AI generation or passing tests as a complete guarantee.
+Contributors should judge quality through code review, the 226 tests, real VRChat/PrismStudio testing, and manual photo inspection rather than treating AI generation or passing tests as a complete guarantee.
 
 ## License
 

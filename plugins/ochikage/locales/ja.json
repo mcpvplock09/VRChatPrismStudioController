@@ -1,0 +1,124 @@
+{
+  "title": "Ochikage OSC",
+  "redetect": "再検出",
+  "apply_defaults": "既定値に戻す",
+  "tab": {
+    "shadow": "影",
+    "color": "色",
+    "presets": "プリセット"
+  },
+  "section": {
+    "shadow": "影",
+    "color": "色",
+    "behavior": "動作",
+    "presets": "プリセット"
+  },
+  "shadow": {
+    "heading": "Ochikage 影ワークベンチ",
+    "direction": "方向キャプチャ",
+    "framing": "カメラフレーミング",
+    "effects": "エフェクト",
+    "capture_hand": "右手の方向を取得",
+    "azimuth": "方位角",
+    "elevation": "仰角",
+    "offset_x": "X オフセット",
+    "offset_y": "Y オフセット",
+    "offset_z": "Z オフセット",
+    "scale": "正投影サイズ",
+    "blur": "ぼかし",
+    "local_only_note": "方向、XYZ フレーミング、サイズはローカル専用ブリッジパラメーターです。ネイティブの色と表示範囲の同期動作は変わりません。"
+  },
+  "dome": {
+    "zenith": "+90° 天頂",
+    "horizon": "地平線 0°",
+    "readout": "方位角 {azimuth}° · 仰角 {elevation}°"
+  },
+  "bridge": {
+    "required": "この操作には任意の MA ブリッジを導入して選択してください。"
+  },
+  "status": {
+    "not_detected": "このアバターでは Ochikage を検出できません。",
+    "install_native": "Ochikage 1.3.x を導入してアップロードし、「再検出」を実行してください。",
+    "ready": "ネイティブ Ochikage 操作とローカル専用 OSC ブリッジを使用できます。",
+    "bridge_ready": "フル操作を有効化しました。方向、フレーミング、サイズはローカルにのみ適用されます。",
+    "partial": "任意ブリッジのパラメーターが不足しています（{count} 個）。",
+    "partial_hint": "OchikageOscBridge を有効にしてアバターを再ビルド・アップロードしてください。",
+    "native_only": "ネイティブ操作は使用できます。詳細な方向とフレーミングには MA ブリッジが必要です。",
+    "bridge_missing": "任意の NDMF/MA ブリッジ Prefab を導入すると角度、XYZ、サイズを操作できます。"
+  },
+  "color": {
+    "heading": "影の色",
+    "hue": "色相",
+    "saturation": "彩度",
+    "value": "明度",
+    "alpha": "アルファ",
+    "rgba": "RGBA チャンネル",
+    "red": "赤",
+    "green": "緑",
+    "blue": "青",
+    "hint": "HSV フィールドでは色相と明度を編集します。彩度、アルファ、個別の RGB は下で調整できます。",
+    "readout": "H {hue}° · S {saturation}% · V {value}% · A {alpha}%"
+  },
+  "presets": {
+    "builtin": "内蔵ルック"
+  },
+  "preset": {
+    "neutral": "ニュートラル",
+    "left_45": "左 45°",
+    "right_45": "右 45°",
+    "top": "トップ",
+    "low": "ロー",
+    "portrait": "ポートレート",
+    "wide": "ワイド"
+  },
+  "favorites": {
+    "search": "検索",
+    "save": "現在を保存",
+    "import": "読み込み",
+    "export": "書き出し",
+    "apply": "適用",
+    "rename": "名前変更",
+    "duplicate": "複製",
+    "delete": "削除",
+    "name": "名前",
+    "last_used": "最終使用",
+    "never": "未使用",
+    "hint": "ユーザープリセットは対応中の全操作を保存し、適用時に対応外パラメーターを省略します。",
+    "title": "Ochikage プリセット",
+    "nothing_to_save": "プリセットを保存する前に Ochikage を検出してください。",
+    "enter_name": "プリセット名",
+    "error": "プリセット操作に失敗しました",
+    "saved": "「{name}」を保存しました",
+    "applied": "「{name}」を適用しました（未対応 {skipped} 項目を省略）",
+    "delete_confirm": "「{name}」を削除しますか？",
+    "imported": "{count} 件のプリセットを読み込みました",
+    "import_too_large": "プリセットファイルが大きすぎるため読み込めません。",
+    "exported": "プリセットを書き出しました",
+    "json": "JSON",
+    "all_files": "すべてのファイル"
+  },
+  "parameter": {
+    "Ochikage": {
+      "Enable": "Ochikage 有効",
+      "SetShadowtDir": "右手の方向を使用",
+      "BluarScale": "影のぼかし",
+      "ColorR": "赤",
+      "ColorG": "緑",
+      "ColorB": "青",
+      "ColorA": "アルファ",
+      "IsLocal": "ローカル表示のみ",
+      "IsWorld": "ワールドカメラモード",
+      "Solid": "ソリッドシャドウ"
+    },
+    "PSC": {
+      "Ochikage": {
+        "Azimuth": "方位角",
+        "Elevation": "仰角",
+        "OffsetX": "水平オフセット",
+        "OffsetY": "垂直オフセット",
+        "OffsetZ": "奥行きオフセット",
+        "Scale": "正投影サイズ"
+      }
+    }
+  }
+}

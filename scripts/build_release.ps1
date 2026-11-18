@@ -11,7 +11,7 @@ python scripts/prepare_branding.py
 if ($LASTEXITCODE -ne 0) { throw "Branding generation failed." }
 
 Write-Host "[2/7] Running lint (ruff, skipped when unavailable)"
-python -c "import ruff" 2>$null
+python -c "import importlib.util, sys; sys.exit(0 if importlib.util.find_spec('ruff') else 1)"
 if ($LASTEXITCODE -eq 0) {
     python -m ruff check .
     if ($LASTEXITCODE -ne 0) { throw "Lint failed." }
@@ -81,7 +81,7 @@ if ($SmokeProcess.ExitCode -ne 0) {
     throw "Packaged EXE release smoke failed."
 }
 
-$PortableZip = Join-Path $Root "dist\VRChatPrismStudioController-portable-2.4.0.zip"
+$PortableZip = Join-Path $Root "dist\VRChatPrismStudioController-portable-2.5.0.zip"
 if (Test-Path -LiteralPath $PortableZip) {
     Remove-Item -LiteralPath $PortableZip -Force
 }
@@ -120,7 +120,7 @@ try {
     $Zip.Dispose()
 }
 
-Write-Host "[6/7] Packaging Integral Capture Bridge"
+Write-Host "[6/7] Packaging Unity bridge packages"
 $BridgeZip = Join-Path $Root "dist\IntegralCaptureBridge-1.0.0.zip"
 if (Test-Path -LiteralPath $BridgeZip) {
     Remove-Item -LiteralPath $BridgeZip -Force
@@ -132,6 +132,17 @@ $BridgePackage = Join-Path $Root "dist\IntegralCaptureBridge-1.0.0.unitypackage"
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $BridgePackage)) {
     throw "Unity package build failed."
 }
+$OchikageBridgeZip = Join-Path $Root "dist\OchikageOscBridge-1.0.0.zip"
+if (Test-Path -LiteralPath $OchikageBridgeZip) {
+    Remove-Item -LiteralPath $OchikageBridgeZip -Force
+}
+$OchikageBridgeSource = Join-Path $Root "unity\OchikageOscBridge\*"
+Compress-Archive -Path $OchikageBridgeSource -DestinationPath $OchikageBridgeZip -CompressionLevel Optimal
+$OchikageBridgePackage = Join-Path $Root "dist\OchikageOscBridge-1.0.0.unitypackage"
+& (Join-Path $Root "scripts\build_ochikage_bridge_unitypackage.ps1") -OutputPath $OchikageBridgePackage
+if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $OchikageBridgePackage)) {
+    throw "Ochikage bridge Unity package build failed."
+}
 
 if ($SkipInstaller) {
     Write-Host "[7/7] Installer skipped by request"
@@ -139,29 +150,23 @@ if ($SkipInstaller) {
     Write-Host "Portable archive: $PortableZip"
     Write-Host "Unity bridge: $BridgeZip"
     Write-Host "Unity package: $BridgePackage"
+    Write-Host "Ochikage bridge: $OchikageBridgeZip"
+    Write-Host "Ochikage Unity package: $OchikageBridgePackage"
     exit 0
 }
 
-$IsccCandidates = @(
-    (Join-Path ${env:ProgramFiles(x86)} "Inno Setup 6\ISCC.exe"),
-    (Join-Path $env:ProgramFiles "Inno Setup 6\ISCC.exe"),
-    (Join-Path $env:LOCALAPPDATA "Programs\Inno Setup 6\ISCC.exe")
-)
-$Iscc = $IsccCandidates | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
-if (-not $Iscc) {
-    throw "Inno Setup 6 was not found. Install it or run with -SkipInstaller."
-}
-
 Write-Host "[7/7] Building per-user installer"
-& $Iscc (Join-Path $Root "installer\VRChatPrismStudioController.iss")
+& (Join-Path $PSScriptRoot "build_installer.ps1") -Root $Root
 if ($LASTEXITCODE -ne 0) { throw "Inno Setup build failed." }
 
-$Installer = Join-Path $Root "dist\installer\VRChatPrismStudioController-2.4.0-Setup.exe"
+$Installer = Join-Path $Root "dist\installer\VRChatPrismStudioController-2.5.0-Setup.exe"
 $Checksums = Join-Path $Root "dist\SHA256SUMS.txt"
 $Artifacts = @(
     $PortableZip
     $BridgeZip
     $BridgePackage
+    $OchikageBridgeZip
+    $OchikageBridgePackage
     $Installer
 )
 $ChecksumLines = $Artifacts | ForEach-Object {
@@ -180,5 +185,7 @@ Write-Host "Portable bundle: $DistRoot"
 Write-Host "Portable archive: $PortableZip"
 Write-Host "Unity bridge: $BridgeZip"
 Write-Host "Unity package: $BridgePackage"
+Write-Host "Ochikage bridge: $OchikageBridgeZip"
+Write-Host "Ochikage Unity package: $OchikageBridgePackage"
 Write-Host "Installer: $Root\dist\installer"
 Write-Host "Checksums: $Checksums"

@@ -13,7 +13,7 @@
 
 <p align="center">
   <img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D4">
-  <img alt="Version" src="https://img.shields.io/badge/version-2.4.0-blue">
+  <img alt="Version" src="https://img.shields.io/badge/version-2.5.0-blue">
   <img alt="License" src="https://img.shields.io/badge/license-MPL--2.0-green">
 </p>
 
@@ -105,12 +105,43 @@ VRChat Native カメラの場合、PSC の「VRChat Spout ストリームを有�
 
 ファインダーは Windows Graphics Capture を優先し、システムの取得サービスが利用できない、または初期化に失敗した場合は Win32 `PrintWindow`／`BitBlt` へ自動的に切り替えます。結果は VRChat 公式カメラの Spout 出力を使用します。PSC は結果ストリーム開始前に公式カメラの UI mask を無効化し、UI layer のファインダーが結果へ混入しないようにします。
 
+### Ochikage OSC Unity Bridge
+
+`OchikageOscBridge-1.0.0.unitypackage` は**任意**の NDMF／Modular Avatar bridge です。Ochikage のネイティブ操作には必要ありません。
+
+次の場合だけ導入してください。
+
+- Ochikage の右手方向取得だけでなく、PSC から影の方位と仰角を数値で正確に操作したい。
+- XYZ フレーミング移動と正投影スケールを使いたい。
+- Bridge パラメーターを含む lighting preset を保存・適用・管理したい。
+
+次の場合は不要です。
+
+- Ochikage ネイティブの Enable、Blur、RGBA、Local、Solid、右手方向だけを使う。
+- Ochikage を使わない、または VRChat ネイティブメニューだけで操作する。
+- DecoVision、UMHL、LLC を使う。これらの plugin に Ochikage bridge は不要です。
+
+導入手順：
+
+1. VPM で NDMF `1.14.1` 以上 `2.0` 未満、Modular Avatar `1.17.1` 以上 `2.0` 未満を導入します。
+2. Ochikage `1.3.x` を導入し、`OchikageMA` prefab を Avatar 下に配置します。
+3. `Assets → Import Package → Custom Package` から `OchikageOscBridge-1.0.0.unitypackage` をインポートします。
+4. `PSC Ochikage OSC Bridge.prefab` を Avatar root 下に置き、**Install bridge** を有効のままにします。
+5. NDMF で通常どおり build し、Avatar を upload します。
+6. VRChat に新しいパラメーターが出ない場合は `Options → OSC → Reset Config` を実行し、PSC の Ochikage OSC plugin で **Redetect** を押します。
+
+Bridge は local-only かつ network 非同期の正規化 float を六つ追加します。Azimuth `-180°..180°`、Elevation `-90°..90°`、OffsetX／Y／Z `-100..100 cm`、Scale は正投影 size `2..50` です。
+
+Bridge 導入中は PSC の Ochikage ネイティブ右手方向 button が非表示になります。**Install bridge** を解除するか prefab を削除して再 build／upload すると元に戻ります。Bridge は元の Ochikage prefab、material、Animator Controller を書き換えず、Ochikage asset も同梱しません。
+
+> Unity 2022.3 の synthetic NDMF と `.unitypackage` import 検証は通過しています。Ochikage bridge は VRChat 実機では未検証です。使用前に Unity プロジェクトをバックアップしてください。
+
 ## PSC のインストール
 
 ### インストーラー：一般ユーザー向け
 
 1. [GitHub Releases](https://github.com/mcpvplock09/VRChatPrismStudioController/releases) を開く。
-2. `VRChatPrismStudioController-2.4.0-Setup.exe` をダウンロードする。
+2. `VRChatPrismStudioController-2.5.0-Setup.exe` をダウンロードする。
 3. インストーラーを実行する。
 4. 必要ならデスクトップショートカットを選び、インストールを完了する。
 
@@ -125,7 +156,7 @@ VRChat Native カメラの場合、PSC の「VRChat Spout ストリームを有�
 
 ### Portable ZIP
 
-1. `VRChatPrismStudioController-portable-2.4.0.zip` をダウンロードする。
+1. `VRChatPrismStudioController-portable-2.5.0.zip` をダウンロードする。
 2. ローカルフォルダーへ**完全に展開**する。
 3. 中の `VRChatPrismStudioController.exe` を実行する。
 
@@ -163,11 +194,11 @@ python start.py
 
 ## バージョンと依存関係
 
-最終手動検証日：**2026-11-18**。
+最終手動検証日：**2026-11-19**。
 
 | 項目 | バージョン | 用途 |
 | --- | --- | --- |
-| PSC | `2.4.0` | 本プロジェクト |
+| PSC | `2.5.0` | 本プロジェクト |
 | Windows | 10 Pro 24H2 build `26100.4770`、AMD64 | 検証環境 |
 | VRChat | Steam 最新正式版 | 自動更新のため build 固定なし |
 | PrismStudio | 公式最新正式版 | 固定せず公式 release notes を確認 |
@@ -182,13 +213,20 @@ python start.py
 
 ## バージョン履歴
 
+### 2.5.0 — 2026-11-19
+
+- LLC Shader Controller を v2.0.1 に更新し、LLC 2.12.2 の静的 catalog で光源、色、方向、lilToon、Poiyomi、合計 79 個の制御可能なパラメーターを扱います。
+- LLC に展開／圧縮 OSC capability 検出、Avatar ごとの capability cache と再検出、Shader 診断、Shader をまたぐ lighting preset を追加しました。
+- Ochikage OSC v1.0.2 と任意の Unity bridge を追加し、ネイティブ shadow 操作、正確な方位／仰角、XYZ framing、scale、HSVA、お気に入り、Avatar ごとの local state に対応しました。
+- plugin runtime の読み込みと contract probe を分離し、言語資源を plugin ごとに移動したため、壊れた plugin や locale が他へ影響しなくなりました。
+- source／packaged smoke、plugin locale packaging 検査、2 種類の Unity bridge package を release build に追加し、自動テストを 226 件に拡張しました。
+
 ### 2.4.0 — 2026-11-18
 
-- LLC Shader Controller v1.0.0 を追加し、LLC v2.6+ の光源、Kelvin 色温度、水平／垂直方向、逆光の合計 13 パラメーターを直接制御できます。
-- LLC plugin は OSC JSON 読み込み、Avatar ごとの parameter mapping、capability 検出と fallback、保存・適用・管理可能な lighting preset に対応します。
-- UMHL LightingEnhancer を v1.3.0 に更新し、「光源／逆光／プリセット」3 タブ、左固定の direction dome、狭い画面向けの縦積み layout を追加しました。
-- UMHL と LLC の水平方向 control を 0–100% の循環式に変更し、端を越えた操作が反対側へ連続してつながります。
-- plugin と設定 page の responsive scroll component と theme style を改善し、自動テストを 143 件に拡張しました。
+- LLC Shader Controller v1.0.0 を追加し、13 個の LLC 直接制御と lighting preset に対応しました。
+- UMHL LightingEnhancer を v1.3.0 に更新し、「光源／逆光／プリセット」3 タブ、左固定 direction dome、狭い画面向け layout を追加しました。
+- UMHL と LLC の水平方向 control を 0–100% の循環式に変更しました。
+- plugin と設定 page の responsive scroll と theme を改善し、自動テストを 143 件に拡張しました。
 
 ### 2.3.0 — 2026-11-18
 
@@ -262,12 +300,14 @@ RMB を離すと、キーボードと焦点距離ホイール操作は停止し�
 - 「モニター／VRChat」は右下の独立パネルで、分割線をドラッグして幅を変更できます。
 - 右下パネルは縦配置を優先し、高さが不足するとモニターと VRChat のカードを自動で横並びにします。
 - ウィンドウ上部のツールバーから表示言語とテーマを切り替えられます。
-- 「プラグイン」は 1 段のスクロール可能なプラグイン一覧です。DecoVision v1.3.5b、UMHL LightingEnhancer v1.3.0、LLC Shader Controller v1.0.0 を内蔵しています。
+- 「プラグイン」は 1 段のスクロール可能なプラグイン一覧です。DecoVision v1.3.5b、UMHL LightingEnhancer v1.3.0、LLC Shader Controller v2.0.1、Ochikage OSC v1.0.2 を内蔵しています。
 - DecoVision にはフィルター設定とお気に入りがあり、保存、名前変更、適用、検索、並べ替え、インポート、エクスポートに対応します。
 - DecoVision は Avatar が生成する OSC パラメータを直接使用するため、Unity コンポーネントの追加は不要です。
 - UMHL LightingEnhancer は LLC 風の「光源／逆光／プリセット」3 タブと固定 dome を採用し、Sunshine Flare は光源ページに統合されています。20 個の OSC コントロールは維持されます。
-- LLC Shader Controller は LLC v2.6+ の光源、Kelvin 色温度、水平／垂直方向、逆光パラメーターを直接制御します。OSC JSON 読み込み、Avatar ごとの対応表、機能のフォールバック、ライティングプリセットに対応します。
-- UMHL と LLC の方向 dome は左側に固定され、水平方向は 0–100% で循環します。狭いレイアウトでは詳細の上に自動で積み重なります。
+- LLC Shader Controller は LLC 2.12.2 の静的 catalog を使い、生成済みの光源、Kelvin 色温度、方向、Shader 詳細機能を制御します。展開アドレスを優先し、必要な場合は圧縮 Index／Value に切り替え、再検出を要求するまで Avatar ごとの capability profile を再利用します。
+- Ochikage OSC は Ochikage 1.3.x の有効化、ぼかし、RGBA、Local、Solid、右手方向取得を制御します。任意の `OchikageOscBridge-1.0.0.unitypackage` は方位角、仰角、XYZ フレーミング、正投影サイズを追加します。設定と使用条件は上記「Ochikage OSC Unity Bridge」を参照してください。
+- ブリッジなしでも Ochikage のネイティブ OSC 操作は使用できます。導入する場合はブリッジを読み込み、`PSC Ochikage OSC Bridge.prefab` を Avatar 下へ追加し、**Install bridge** を有効にします。チェックを外すか Prefab を削除すると導入されません。Ochikage 本体は改変・同梱しません。
+- UMHL、LLC、Ochikage の方向 dome は左側に固定されます。UMHL と LLC の水平方向は 0–100% で循環し、狭いレイアウトでは 3 つとも詳細の上へ自動で積み重なります。
 - 許可範囲内の値が保存され、次回起動時に復元されます。
 
 ## 写真メタデータ
@@ -333,7 +373,7 @@ python start.py --config-migration-test
 python start.py --smoke-test-seconds 5
 ```
 
-現在のバージョンは 143 件の自動テストで、カメラ変換、OSC、Config、プラグイン、お気に入り、ワールド log、EXIF／XMP、プレビュー、UI 操作を検証しています。
+現在のバージョンは 226 件の自動テストで、カメラ変換、OSC、Config、プラグイン、お気に入り、ワールド log、EXIF／XMP、プレビュー、UI 操作を検証しています。
 
 ```powershell
 python -m pip install -r requirements-dev.txt
@@ -359,11 +399,12 @@ core/world/                ローカル VRChat process と world log
 core/config/               Config v5、atomic write、旧版 migration
 core/startup/              background task と service state
 ui/                        Tk UI、theme、font
-plugins/                   自動検出される内蔵プラグイン（DecoVision、UMHL、LLC Shader）
+plugins/                   自動検出される内蔵プラグイン（DecoVision、UMHL、LLC Shader、Ochikage）
 lang/                      4言語 strings
 installer/                 Inno Setup と installer translations
 tests/                     automated tests
 unity/IntegralCaptureBridge  Integral Preview HUD 用 editor-only NDMF package
+unity/OchikageOscBridge     Ochikage 用の任意 NDMF／Modular Avatar OSC bridge
 ```
 
 ### Camera Adapter 設定の拡張
@@ -385,7 +426,7 @@ Issue／Pull Request には次を含めてください。
 - Spout sender 名、OSC 設定。
 - 完全なエラーと再現手順。
 
-パスワード、Cookie、個人 log、機密写真をアップロードしないでください。コード変更後は 93 件のテスト、headless self-test、実際の Windows GUI smoke test を実行してください。
+パスワード、Cookie、個人 log、機密写真をアップロードしないでください。コード変更後は 226 件のテスト、headless self-test、実際の Windows GUI smoke test を実行してください。
 
 ## AI Assistance
 
@@ -393,7 +434,7 @@ Issue／Pull Request には次を含めてください。
 
 - **初期フレームワークと機能補完：Gemini**
 - **その後のコードリファクタリング：DeepSeek**
-- Unity／VRChat での実機テストをしていないと明記した `IntegralCaptureBridge` を除き、提供機能は人が統合し、自動テストしています。
+- VRChat 実機テストをしていないと明記した `IntegralCaptureBridge` と `OchikageOscBridge` を除き、提供機能は人が統合し、自動テストしています。
 - 現在のアプリケーションには AI framing、モデル読み込み、AI コントロールパネルはありません。
 
 手動テストは完全な無バグ保証ではありません。AI 支援コードでは特に次の問題が起こり得ます。
@@ -405,7 +446,7 @@ Issue／Pull Request には次を含めてください。
 - 重複、過剰な複雑化、一貫性のない実装。
 - happy path だけのテスト。
 
-貢献者は code review、93 件のテスト、実際の VRChat／PrismStudio 環境、人の写真確認で品質を判断し、AI 生成やテスト成功だけを完全な保証にしないでください。
+貢献者は code review、226 件のテスト、実際の VRChat／PrismStudio 環境、人の写真確認で品質を判断し、AI 生成やテスト成功だけを完全な保証にしないでください。
 
 ## License
 
