@@ -13,7 +13,7 @@
 
 <p align="center">
   <img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D4">
-  <img alt="Version" src="https://img.shields.io/badge/version-2.3.0-blue">
+  <img alt="Version" src="https://img.shields.io/badge/version-2.4.0-blue">
   <img alt="License" src="https://img.shields.io/badge/license-MPL--2.0-green">
 </p>
 
@@ -110,7 +110,7 @@ PrismStudio／第三方相機或 VRChat Native Streaming 必須發布一個可�
 ### 安裝檔：推薦給一般使用者
 
 1. 前往 [GitHub Releases](https://github.com/mcpvplock09/VRChatPrismStudioController/releases)。
-2. 下載 `VRChatPrismStudioController-2.3.0-Setup.exe`。
+2. 下載 `VRChatPrismStudioController-2.4.0-Setup.exe`。
 3. 執行安裝程式。
 4. 依需要勾選桌面捷徑，按完成。
 
@@ -128,7 +128,7 @@ PrismStudio／第三方相機或 VRChat Native Streaming 必須發布一個可�
 
 ### Portable ZIP
 
-1. 下載 `VRChatPrismStudioController-portable-2.3.0.zip`。
+1. 下載 `VRChatPrismStudioController-portable-2.4.0.zip`。
 2. **完整解壓縮**到本機資料夾。
 3. 執行資料夾內的 `VRChatPrismStudioController.exe`。
 
@@ -170,7 +170,7 @@ python start.py
 
 | 項目 | 版本 | 用途 |
 | --- | --- | --- |
-| PSC | `2.3.0` | 本專案版本 |
+| PSC | `2.4.0` | 本專案版本 |
 | Windows | 10 Pro 24H2 build `26100.4770`、AMD64 | 實測作業系統 |
 | VRChat | Steam 最新正式版 | VRChat 會自動更新，不固定 build |
 | PrismStudio | 官方最新正式版 | 不固定版本，請閱讀官方 release notes |
@@ -184,6 +184,14 @@ python start.py
 | Inno Setup | `6.7.3` | Windows installer build |
 
 ## 版本更新紀錄
+
+### 2.4.0 — 2026-11-18
+
+- 新增 LLC Shader Controller v1.0.0，直接控制 LLC v2.6+ 的光源、Kelvin 色溫、水平／垂直方向與輪廓光共 13 項參數。
+- LLC 插件支援 OSC JSON 匯入、每 Avatar 參數對應、能力偵測與降級，以及可保存、套用和管理光源預設。
+- UMHL LightingEnhancer 更新至 v1.3.0，改採光源／輪廓光／預設三頁、固定左側方向天穹與窄版上下排列。
+- UMHL 與 LLC 的水平方向控制改為 0–100% 循環，拖過任一端會從另一端無縫接續。
+- 改善插件與設定頁的響應式捲動元件及主題樣式，並將自動測試擴充至 143 項。
 
 ### 2.3.0 — 2026-11-18
 
@@ -257,10 +265,12 @@ PSC 為避免在輸入欄位或普通 UI 操作時誤移動相機，**相機鍵�
 - 「監看／VRChat」是右下角的獨立工作區，可拖曳分隔線調整寬度。
 - 右下控制區優先上下排列；垂直空間不足時，監看與 VRChat 控制卡會自動並排。
 - 視窗頂部工具列可直接切換介面語言與主題。
-- 「插件類」以單排可捲動插件列導覽；目前內建 DecoVision v1.3.5b 與 UMHL LightingEnhancer v1.2.2。
+- 「插件類」以單排可捲動插件列導覽；目前內建 DecoVision v1.3.5b、UMHL LightingEnhancer v1.3.0 與 LLC Shader Controller v1.0.0。
 - DecoVision 提供濾鏡控制與收藏庫；收藏可保存、命名、套用、搜尋、排序、匯入與匯出。
 - DecoVision 直接使用 Avatar 已產生的 OSC 參數，不需要安裝任何 Unity 組件。
-- UMHL LightingEnhancer 提供 Sunshine Flare、BackLight、太陽覆寫等 20 項 OSC 控制；太陽覆寫具 HSV 色板、半球天穹方向預覽與角度滑桿，並內建收藏庫。
+- UMHL LightingEnhancer 提供 Sunshine Flare、BackLight、太陽覆寫等 20 項 OSC 控制；v1.3.0 改採光源／輪廓光／預設三頁與 LLC 式固定天穹，太陽光束整合於光源頁。
+- LLC Shader Controller 直接控制 LLC v2.6+ 已生成的光源、Kelvin 色溫、水平／垂直方向與輪廓光參數；支援 OSC JSON 匯入、每 Avatar 參數對應、功能降級與光源預設。
+- UMHL 與 LLC 的方向天穹使用固定左側預覽；水平控制以 0–100% 循環，拖過任一端會從另一端無縫接續，窄版則自動改為上下排列。
 - 設定會在允許範圍內保存並於下次啟動還原。
 
 ## 照片 Metadata
@@ -328,7 +338,7 @@ python start.py --config-migration-test
 python start.py --smoke-test-seconds 5
 ```
 
-目前版本以 121 項自動測試驗證相機換算、OSC、Config、插件、收藏、世界 log、EXIF／XMP、預覽與 UI 互動。
+目前版本以 143 項自動測試驗證相機換算、OSC、Config、插件、收藏、世界 log、EXIF／XMP、預覽與 UI 互動。
 
 建置 release：
 
@@ -356,7 +366,7 @@ core/world/                本機 VRChat 行程與世界 log
 core/config/               Config v5、原子寫入與舊版遷移
 core/startup/              背景工作與服務狀態
 ui/                        Tk 介面、主題與字型
-plugins/                   可自動探索的內建插件（DecoVision 與 UMHL LightingEnhancer）
+plugins/                   可自動探索的內建插件（DecoVision、UMHL 與 LLC Shader）
 lang/                      四語系字串
 installer/                 Inno Setup 與安裝語言檔
 tests/                     自動測試

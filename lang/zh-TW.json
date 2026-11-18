@@ -251,6 +251,11 @@
     },
     "umhl_lighting_enhancer": {
       "title": "UMHL LightingEnhancer",
+      "tab": {
+        "light": "光源",
+        "backlight": "輪廓光",
+        "presets": "預設"
+      },
       "controls": "燈光控制",
       "favorites_tab": "收藏庫",
       "apply_defaults": "套用預設值",
@@ -298,7 +303,7 @@
         "horizon": "地平線 0°",
         "below": "地平線以下（負高度）",
         "disabled": "方向覆寫未啟用",
-        "hint": "拖曳太陽位置，或使用下方滑桿微調。",
+        "hint": "拖曳太陽位置；水平方向以 0–100% 循環，或使用下方滑桿微調。",
         "readout": "方位 {azimuth}° · 高度 {elevation}°"
       },
       "parameter": {
@@ -350,6 +355,114 @@
         "imported": "已匯入 {count} 筆收藏",
         "import_too_large": "收藏檔太大，無法匯入。",
         "exported": "收藏已匯出"
+      }
+    },
+    "llc_shader_controller": {
+      "title": "LLC Shader",
+      "tab": {
+        "light": "光源",
+        "backlight": "輪廓光",
+        "presets": "預設"
+      },
+      "control": {
+        "enabled": "啟用 LLC 控制",
+        "brightness_min": "亮度下限",
+        "brightness_max": "亮度上限",
+        "color_temperature": "色溫",
+        "saturation": "彩度",
+        "direction_horizontal": "水平方向",
+        "direction_vertical": "垂直方向",
+        "backlight_enabled": "啟用輪廓光",
+        "backlight_strength": "輪廓光強度",
+        "backlight_range": "受光範圍",
+        "backlight_blur": "邊緣柔和度",
+        "backlight_light_influence": "光源方向影響",
+        "backlight_view_influence": "視線方向影響"
+      },
+      "group": {
+        "tone": "亮度與色調",
+        "direction": "光源方向",
+        "backlight_color": "顏色與強度",
+        "backlight_shape": "形狀",
+        "backlight_direction": "方向"
+      },
+      "action": {
+        "defaults": "套用預設值"
+      },
+      "switch": {
+        "on": "已開啟",
+        "off": "已關閉"
+      },
+      "status": {
+        "default": "使用 LLC 預設名稱 · 請檢查參數對應",
+        "mapped": "已綁定 {mapped}/{total} 項 · 已記錄 {known} 項",
+        "unmapped": "尚未綁定 LLC 參數"
+      },
+      "temperature": {
+        "readout": "{kelvin} K · {name}",
+        "name": {
+          "warm": "暖色",
+          "neutral": "中性",
+          "cool": "冷色"
+        },
+        "preset": {
+          "3200": "鎢絲 3200K",
+          "5600": "日光 5600K",
+          "7000": "陰天 7000K",
+          "9000": "陰影 9000K"
+        }
+      },
+      "direction": {
+        "readout": "水平 {horizontal}° · 垂直 {vertical}°",
+        "horizontal_percent": "{percent}% · {value}°",
+        "horizontal_value": "{value}°",
+        "vertical_value": "{value}°",
+        "preset": {
+          "front": "正面",
+          "left": "左上",
+          "back": "背後",
+          "top": "頂光"
+        },
+        "compat": "詳細垂直方向需要 LLC v2.6+；水平控制以 0–100% 循環，World／Local 方向跟隨 Avatar 原設定。"
+      },
+      "dome": {
+        "top": "天頂",
+        "unmapped": "水平方向尚未綁定",
+        "vertical_unavailable": "垂直方向未啟用"
+      },
+      "backlight": {
+        "color_hint": "色溫預覽",
+        "color_note": "輪廓光色仍由 LLC 原設定管理；此處同步顯示目前色溫。",
+        "direction_hint": "光源與視線影響可調整逆光方向；輪廓光方向沿用 LLC 的光源設定。"
+      },
+      "mapping": {
+        "open": "參數對應",
+        "title": "LLC 參數對應",
+        "hint": "匯入 VRChat 的 OSC JSON，或直接輸入 LLC 參數名稱。每個 Avatar 會保存一份對應表。",
+        "import": "匯入 OSC 設定",
+        "detect": "重新偵測",
+        "cancel": "取消",
+        "save": "保存並重新連線",
+        "import_error": "無法匯入 OSC 設定",
+        "invalid": "參數對應無效"
+      },
+      "presets": {
+        "title": "LLC 光源預設",
+        "name": "名稱",
+        "summary": "色溫與方向",
+        "last_used": "最近使用",
+        "never": "尚未使用",
+        "save": "儲存目前",
+        "apply": "套用",
+        "duplicate": "複製",
+        "delete": "刪除",
+        "enter_name": "預設名稱",
+        "hint": "預設保存完整光源狀態；套用時只送給目前 Avatar 已綁定的 LLC 參數。",
+        "error": "預設操作失敗",
+        "saved": "已保存「{name}」",
+        "applied": "已套用「{name}」",
+        "delete_confirm_title": "刪除 LLC 預設",
+        "delete_confirm": "要刪除「{name}」嗎？"
       }
     }
   },

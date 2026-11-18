@@ -14,7 +14,6 @@ from plugins.umhl_lighting_enhancer.color import (
     PRESET_HUES,
     SunColorField,
     color_for,
-    sun_layout_mode,
 )
 from plugins.umhl_lighting_enhancer.dome import SunDirectionDome
 from plugins.umhl_lighting_enhancer.manifest import (
@@ -39,12 +38,40 @@ from plugins.umhl_lighting_enhancer.manifest import (
     value_to_strength_percent,
 )
 from plugins.umhl_lighting_enhancer.store import Favorite
-from ui.widgets import PositionScale, VerticalScrolledFrame
+from ui.widgets import (
+    AdaptivePreviewWorkspace,
+    CyclicPositionScale,
+    PositionScale,
+    VerticalScrolledFrame,
+)
 
 
 class UMHLView:
+    LIGHT_PAGE = "light"
+    BACKLIGHT_PAGE = "backlight"
+    PRESETS_PAGE = "presets"
     CONTROL_PAGE = "controls"
     FAVORITES_PAGE = "favorites"
+
+    @classmethod
+    def page_index(cls, page: str) -> int:
+        return {
+            cls.LIGHT_PAGE: 0,
+            cls.CONTROL_PAGE: 0,
+            cls.BACKLIGHT_PAGE: 1,
+            cls.PRESETS_PAGE: 2,
+            cls.FAVORITES_PAGE: 2,
+        }.get(str(page), 0)
+
+    @classmethod
+    def page_id_at(cls, index: int) -> str:
+        return (
+            cls.LIGHT_PAGE
+            if index == 0
+            else cls.BACKLIGHT_PAGE
+            if index == 1
+            else cls.PRESETS_PAGE
+        )
 
     def __init__(
         self,
@@ -57,7 +84,7 @@ class UMHLView:
         self.tr = host.translate
         self.widget = ttk.Frame(parent)
         self.widget.columnconfigure(0, weight=1)
-        self.widget.rowconfigure(0, weight=1)
+        self.widget.rowconfigure(1, weight=1)
         self._texts: list[tuple[ttk.Widget, str]] = []
         self._bool_vars: dict[str, tk.BooleanVar] = {}
         self._switch_text_vars: dict[str, tk.StringVar] = {}
@@ -65,10 +92,13 @@ class UMHLView:
         self._float_value_vars: dict[str, tk.StringVar] = {}
         self._parameter_rows: dict[str, ttk.Frame] = {}
         self._parameter_labels: dict[str, ttk.Label] = {}
+        self._parameter_controls: dict[str, ttk.Widget] = {}
         self._section_pages: dict[str, ttk.Frame] = {}
         self._section_rows: dict[str, list[ttk.Frame]] = {}
-        self._section_buttons: dict[str, ttk.Button] = {}
+        self._section_labels: dict[str, str] = {}
         self._section_columns: dict[str, int] = {}
+        self._section_layout_state: dict[str, tuple[int, int]] = {}
+        self._parameter_label_state: dict[str, tuple[str, int]] = {}
         self._active_section = SECTIONS[0].section_id
         self._known_keys: set[str] = set()
         self._pending_float_values: dict[str, float] = {}
@@ -99,12 +129,27 @@ class UMHLView:
         self._color_pending: tuple[float, float] | None = None
         self._color_last_send = 0.0
         self._sun_compact_bar: ttk.Frame | None = None
+        self._sun_preview_frame: ttk.Frame | None = None
+        self._controls_workspace: AdaptivePreviewWorkspace | None = None
         self._sun_color_panel: ttk.Frame | None = None
         self._sun_direction_panel: ttk.Frame | None = None
         self._sun_color_button: ttk.Button | None = None
         self._sun_direction_button: ttk.Button | None = None
         self._sun_hint: ttk.Label | None = None
         self._color_hint: ttk.Label | None = None
+        self._color_visual_frame: ttk.Frame | None = None
+        self._color_rail_frame: ttk.Frame | None = None
+        self._color_footer_frame: ttk.Frame | None = None
+        self._color_meta_frame: ttk.Frame | None = None
+        self._color_switch_row: ttk.Frame | None = None
+        self._color_readout_label: ttk.Label | None = None
+        self._color_preset_frame: ttk.Frame | None = None
+        self._color_preset_buttons: list[tk.Button] = []
+        self._direction_visual_frame: ttk.Frame | None = None
+        self._direction_rail_frame: ttk.Frame | None = None
+        self._direction_footer_frame: ttk.Frame | None = None
+        self._direction_switch_row: ttk.Frame | None = None
+        self._direction_readout_label: ttk.Label | None = None
         self._sun_slider_rows: list[ttk.Frame] = []
         self._sun_active_tab = "color"
         self._sun_layout_mode = ""
@@ -114,28 +159,122 @@ class UMHLView:
         self._drag_item = ""
         self._drag_moved = False
 
-        self.notebook = ttk.Notebook(self.widget)
-        self.notebook.grid(row=0, column=0, sticky="nsew")
+        self._build_header()
+        self._controls_workspace = AdaptivePreviewWorkspace(self.widget)
+        self._controls_workspace.grid(
+            row=1,
+            column=0,
+            sticky="nsew",
+            padx=4,
+            pady=(1, 4),
+        )
+        self._sun_preview_frame = ttk.Frame(self._controls_workspace)
+        self._sun_preview_frame.columnconfigure(0, weight=1)
+        self._sun_preview_frame.rowconfigure(1, weight=1)
+        self._remember(
+            ttk.Label(
+                self._sun_preview_frame,
+                text=self.tr(
+                    "plugins.umhl_lighting_enhancer.sun.tabs.direction"
+                ),
+                style="BentoTitle.TLabel",
+            ),
+            "plugins.umhl_lighting_enhancer.sun.tabs.direction",
+        ).grid(row=0, column=0, sticky="w", padx=3, pady=(2, 1))
+        self._dome = SunDirectionDome(
+            self._sun_preview_frame,
+            on_change=self._on_direction_drag,
+            translate=self.tr,
+            height=170,
+        )
+        self._dome.grid(
+            row=1,
+            column=0,
+            sticky="nsew",
+            padx=3,
+            pady=1,
+        )
+        self._remember(
+            ttk.Label(
+                self._sun_preview_frame,
+                textvariable=self._direction_readout_var,
+                style="Secondary.TLabel",
+                wraplength=190,
+                justify="left",
+            ),
+            "plugins.umhl_lighting_enhancer.dome.readout",
+        ).grid(row=2, column=0, sticky="w", padx=5, pady=(0, 3))
+        self.notebook = ttk.Notebook(self._controls_workspace)
         self.controls_page = ttk.Frame(self.notebook)
+        self.backlight_page = ttk.Frame(self.notebook)
         self.favorites_page = ttk.Frame(self.notebook)
+        self.light_page = self.controls_page
+        self.presets_page = self.favorites_page
         self.notebook.add(
             self.controls_page,
-            text=self.tr("plugins.umhl_lighting_enhancer.controls"),
+            text=self.tr("plugins.umhl_lighting_enhancer.tab.light"),
+        )
+        self.notebook.add(
+            self.backlight_page,
+            text=self.tr(
+                "plugins.umhl_lighting_enhancer.tab.backlight"
+            ),
         )
         self.notebook.add(
             self.favorites_page,
-            text=self.tr("plugins.umhl_lighting_enhancer.favorites_tab"),
+            text=self.tr("plugins.umhl_lighting_enhancer.tab.presets"),
+        )
+        self._controls_workspace.set_panes(
+            self._sun_preview_frame,
+            self.notebook,
         )
         self._build_controls_page()
+        self._build_backlight_page()
         self._build_favorites_page()
+        self.widget.after_idle(self._refresh_parameter_labels)
         self.notebook.bind("<<NotebookTabChanged>>", self._on_page_changed)
         initial_page = host.get_plugin_page(
             plugin.manifest.plugin_id,
-            self.CONTROL_PAGE,
+            self.LIGHT_PAGE,
         )
         self._select_page(initial_page)
         self.sync_all(plugin.current_values(), plugin.known_keys())
         self.refresh_favorites()
+
+    def _build_header(self) -> None:
+        header = ttk.Frame(self.widget)
+        header.grid(row=0, column=0, sticky="ew", padx=4, pady=(4, 2))
+        header.columnconfigure(1, weight=1)
+        self._remember(
+            ttk.Label(
+                header,
+                text=self.tr("plugins.umhl_lighting_enhancer.title"),
+                style="BentoTitle.TLabel",
+            ),
+            "plugins.umhl_lighting_enhancer.title",
+        ).grid(row=0, column=0, sticky="w")
+        self._remember(
+            ttk.Button(
+                header,
+                text=self.tr(
+                    "plugins.umhl_lighting_enhancer.apply_defaults"
+                ),
+                command=self._apply_defaults,
+                style="Accent.TButton",
+            ),
+            "plugins.umhl_lighting_enhancer.apply_defaults",
+        ).grid(row=0, column=2, sticky="e")
+        ttk.Label(
+            header,
+            textvariable=self._sync_var,
+            style="Secondary.TLabel",
+        ).grid(
+            row=1,
+            column=0,
+            columnspan=3,
+            sticky="w",
+            pady=(2, 0),
+        )
 
     def update_parameter(
         self,
@@ -287,20 +426,27 @@ class UMHLView:
                 widget.configure(text=self.tr(key))
         self.notebook.tab(
             0,
-            text=self.tr("plugins.umhl_lighting_enhancer.controls"),
+            text=self.tr("plugins.umhl_lighting_enhancer.tab.light"),
         )
         self.notebook.tab(
             1,
-            text=self.tr("plugins.umhl_lighting_enhancer.favorites_tab"),
+            text=self.tr(
+                "plugins.umhl_lighting_enhancer.tab.backlight"
+            ),
         )
-        for spec in PARAMETERS:
-            row = self._parameter_rows.get(spec.key)
-            if row is not None:
-                for child in row.winfo_children():
-                    if isinstance(child, ttk.Label):
-                        child.configure(text=self._parameter_label(spec))
-                        break
+        self.notebook.tab(
+            2,
+            text=self.tr("plugins.umhl_lighting_enhancer.tab.presets"),
+        )
+        self._refresh_parameter_labels()
         self._refresh_sun_labels()
+        for section in SECTIONS:
+            self._section_labels[section.section_id] = self.tr(
+                section.label_key
+            )
+            frame = self._section_pages.get(section.section_id)
+            if frame is not None:
+                frame.configure(text=self._section_labels[section.section_id])
         for key in self._switch_text_vars:
             self._update_switch_text(key)
         self.favorites_tree.heading(
@@ -328,6 +474,7 @@ class UMHLView:
     def apply_theme(self, palette: Any) -> None:
         self._palette = palette
         self.section_scroll.apply_palette(palette)
+        self.backlight_scroll.apply_palette(palette)
         if self._dome is not None:
             self._dome.apply_palette(palette)
         if self._color_field is not None:
@@ -337,57 +484,59 @@ class UMHLView:
     def _build_controls_page(self) -> None:
         page = self.controls_page
         page.columnconfigure(0, weight=1)
-        page.rowconfigure(1, weight=1)
-        summary = ttk.Frame(page)
-        summary.grid(row=0, column=0, sticky="ew", padx=5, pady=(5, 3))
-        summary.columnconfigure(0, weight=1)
-        ttk.Label(
-            summary,
-            textvariable=self._sync_var,
-            style="Secondary.TLabel",
-        ).grid(row=0, column=0, sticky="w")
-        self._remember(
-            ttk.Button(
-                summary,
-                text=self.tr("plugins.umhl_lighting_enhancer.apply_defaults"),
-                command=self._apply_defaults,
-                style="Accent.TButton",
-            ),
-            "plugins.umhl_lighting_enhancer.apply_defaults",
-        ).grid(row=0, column=1, padx=(6, 0))
-
-        body = ttk.Frame(page)
-        body.grid(row=1, column=0, sticky="nsew", padx=4, pady=(0, 4))
-        body.columnconfigure(1, weight=1)
-        body.rowconfigure(0, weight=1)
-        navigation = ttk.Frame(body)
-        navigation.grid(row=0, column=0, sticky="ns", padx=(0, 4))
-        self.section_scroll = VerticalScrolledFrame(body)
-        self.section_scroll.grid(row=0, column=1, sticky="nsew")
-        self.section_scroll.body.columnconfigure(0, weight=1)
-
-        for section in SECTIONS:
-            button = self._remember(
-                ttk.Button(
-                    navigation,
-                    text=self.tr(section.label_key),
-                    command=lambda value=section.section_id: self._show_section(
-                        value
-                    ),
-                    width=15,
-                ),
-                section.label_key,
+        page.rowconfigure(0, weight=1)
+        self.light_scroll = VerticalScrolledFrame(page)
+        self.light_scroll.grid(row=0, column=0, sticky="nsew")
+        self.section_scroll = self.light_scroll
+        body = self.light_scroll.body
+        body.columnconfigure(0, weight=1)
+        for row, section_id in enumerate(
+            ("main", "sun_override", "flare")
+        ):
+            section = next(
+                item for item in SECTIONS
+                if item.section_id == section_id
             )
-            button.pack(fill=tk.X, pady=1)
-            self._section_buttons[section.section_id] = button
-            section_page = ttk.Frame(self.section_scroll.body)
-            section_page.columnconfigure(0, weight=1)
-            section_page.columnconfigure(1, weight=1)
-            self._section_pages[section.section_id] = section_page
-            self._build_section(section_page, section.section_id)
-            section_page.grid(row=0, column=0, sticky="nsew")
-            section_page.grid_remove()
-        self._show_section(self._active_section)
+            self._section_labels[section_id] = self.tr(
+                section.label_key
+            )
+            card = ttk.LabelFrame(
+                body,
+                text=self._section_labels[section_id],
+            )
+            card.grid(
+                row=row,
+                column=0,
+                sticky="ew",
+                padx=3,
+                pady=2,
+            )
+            card.columnconfigure(0, weight=1)
+            self._section_pages[section_id] = card
+            self._build_section(card, section_id)
+        self._active_section = "main"
+        self.widget.after_idle(self._layout_sun_override)
+
+    def _build_backlight_page(self) -> None:
+        page = self.backlight_page
+        page.columnconfigure(0, weight=1)
+        page.rowconfigure(0, weight=1)
+        self.backlight_scroll = VerticalScrolledFrame(page)
+        self.backlight_scroll.grid(row=0, column=0, sticky="nsew")
+        body = self.backlight_scroll.body
+        body.columnconfigure(0, weight=1)
+        section = next(
+            item for item in SECTIONS
+            if item.section_id == "backlight"
+        )
+        card = ttk.LabelFrame(
+            body,
+            text=self.tr(section.label_key),
+        )
+        card.grid(row=0, column=0, sticky="ew", padx=3, pady=3)
+        card.columnconfigure(0, weight=1)
+        self._section_pages["backlight"] = card
+        self._build_section(card, "backlight")
 
     def _build_section(self, parent: ttk.Frame, section_id: str) -> None:
         if section_id == "sun_override":
@@ -397,13 +546,6 @@ class UMHLView:
         for spec in parameters_for_section(section_id):
             rows.append(self._build_parameter_row(parent, spec))
         self._section_rows[section_id] = rows
-        parent.bind(
-            "<Configure>",
-            lambda event, sid=section_id: self._layout_section_rows(
-                sid,
-                event.width,
-            ),
-        )
         self._layout_section_rows(section_id, 900)
 
     def _build_parameter_row(
@@ -470,6 +612,7 @@ class UMHLView:
                 width=5,
                 anchor="e",
             ).grid(row=0, column=2, sticky="e", padx=(2, 5))
+        self._parameter_controls[spec.key] = control
         self._parameter_rows[spec.key] = row
         return row
 
@@ -485,7 +628,7 @@ class UMHLView:
                     "plugins.umhl_lighting_enhancer.sun.tabs.color"
                 ),
                 command=lambda: self._select_sun_tab("color"),
-                width=6,
+                width=9,
             ),
             "plugins.umhl_lighting_enhancer.sun.tabs.color",
         )
@@ -497,7 +640,7 @@ class UMHLView:
                     "plugins.umhl_lighting_enhancer.sun.tabs.direction"
                 ),
                 command=lambda: self._select_sun_tab("direction"),
-                width=6,
+                width=9,
             ),
             "plugins.umhl_lighting_enhancer.sun.tabs.direction",
         )
@@ -506,11 +649,6 @@ class UMHLView:
 
         self._sun_color_panel = self._build_color_panel(parent)
         self._sun_direction_panel = self._build_direction_panel(parent)
-        self.section_scroll.canvas.bind(
-            "<Configure>",
-            self._on_sun_canvas_configure,
-            add="+",
-        )
         self._set_color_display(
             DEFAULT_HUE_DEGREES,
             DEFAULT_STRENGTH_PERCENT,
@@ -524,30 +662,22 @@ class UMHLView:
     def _build_color_panel(self, parent: ttk.Frame) -> ttk.Frame:
         panel = ttk.Frame(parent)
         panel.columnconfigure(0, weight=1)
-        panel.rowconfigure(1, weight=1)
-        switch_row = self._build_parameter_row(
-            panel,
+        self._color_rail_frame = ttk.Frame(panel)
+        self._color_switch_row = self._build_parameter_row(
+            self._color_rail_frame,
             PARAMETERS_BY_KEY["LE_Flare_SunColorOverride"],
         )
-        switch_row.grid(row=0, column=0, sticky="ew", padx=2)
-        self._color_field = SunColorField(
-            panel,
-            on_change=self._on_color_drag,
-            translate=self.tr,
-            height=90,
-        )
-        self._color_field.grid(
+        self._color_switch_row.grid(row=0, column=0, sticky="ew")
+        self._color_meta_frame = ttk.Frame(self._color_rail_frame)
+        self._color_meta_frame.grid(
             row=1,
             column=0,
-            sticky="nsew",
-            padx=3,
-            pady=(1, 2),
+            sticky="ew",
+            pady=(1, 0),
         )
-        footer = ttk.Frame(panel)
-        footer.grid(row=2, column=0, sticky="ew", padx=3, pady=(0, 2))
-        footer.columnconfigure(1, weight=1)
+        self._color_meta_frame.columnconfigure(1, weight=1)
         self._color_swatch = tk.Canvas(
-            footer,
+            self._color_meta_frame,
             width=42,
             height=18,
             highlightthickness=1,
@@ -562,13 +692,28 @@ class UMHLView:
             fill=color_for(self._color_hue, self._color_strength),
             outline="",
         )
-        ttk.Label(
-            footer,
+        self._color_readout_label = ttk.Label(
+            self._color_meta_frame,
             textvariable=self._color_readout_var,
             style="Secondary.TLabel",
-        ).grid(row=0, column=1, sticky="w")
-        presets = ttk.Frame(panel)
-        presets.grid(row=3, column=0, sticky="w", padx=3, pady=(0, 2))
+        )
+        self._color_readout_label.grid(row=0, column=1, sticky="w")
+
+        self._color_visual_frame = ttk.Frame(panel)
+        self._color_visual_frame.columnconfigure(0, weight=1)
+        self._color_visual_frame.rowconfigure(0, weight=1)
+        self._color_field = SunColorField(
+            self._color_visual_frame,
+            on_change=self._on_color_drag,
+            translate=self.tr,
+            height=64,
+        )
+        self._color_field.grid(row=0, column=0, sticky="nsew")
+
+        self._color_footer_frame = ttk.Frame(panel)
+        self._color_footer_frame.columnconfigure(0, weight=1)
+        self._color_preset_frame = ttk.Frame(self._color_footer_frame)
+        self._color_preset_frame.grid(row=0, column=0, sticky="w")
         for index, (preset_key, hue, color) in enumerate(PRESET_HUES):
             foreground = "#111111" if color in {
                 "#ffd23f",
@@ -576,7 +721,7 @@ class UMHLView:
                 "#22d3d3",
             } else "#ffffff"
             button = tk.Button(
-                presets,
+                self._color_preset_frame,
                 text=self.tr(
                     "plugins.umhl_lighting_enhancer.color.preset."
                     f"{preset_key}"
@@ -592,6 +737,7 @@ class UMHLView:
                 highlightthickness=1,
             )
             button.grid(row=0, column=index, padx=1)
+            self._color_preset_buttons.append(button)
             self._remember(
                 button,
                 "plugins.umhl_lighting_enhancer.color.preset."
@@ -608,8 +754,28 @@ class UMHLView:
             self._color_hint,
             "plugins.umhl_lighting_enhancer.color.hint",
         )
+        self._color_rail_frame.grid(
+            row=0,
+            column=0,
+            sticky="ew",
+            padx=2,
+        )
+        self._color_visual_frame.grid(
+            row=1,
+            column=0,
+            sticky="nsew",
+            padx=3,
+            pady=(1, 2),
+        )
+        self._color_footer_frame.grid(
+            row=2,
+            column=0,
+            sticky="ew",
+            padx=3,
+            pady=(0, 2),
+        )
         self._color_hint.grid(
-            row=4,
+            row=3,
             column=0,
             sticky="w",
             padx=6,
@@ -620,32 +786,17 @@ class UMHLView:
     def _build_direction_panel(self, parent: ttk.Frame) -> ttk.Frame:
         panel = ttk.Frame(parent)
         panel.columnconfigure(0, weight=1)
-        panel.rowconfigure(1, weight=1)
-        switch_row = self._build_parameter_row(
-            panel,
+        self._direction_rail_frame = ttk.Frame(panel)
+        self._direction_switch_row = self._build_parameter_row(
+            self._direction_rail_frame,
             PARAMETERS_BY_KEY["LE_Flare_SunDirectionOverride"],
         )
-        switch_row.grid(row=0, column=0, sticky="ew", padx=2)
-        self._dome = SunDirectionDome(
-            panel,
-            on_change=self._on_direction_drag,
-            translate=self.tr,
-            height=90,
-        )
-        self._dome.grid(
-            row=1,
-            column=0,
-            sticky="nsew",
-            padx=3,
-            pady=(1, 1),
-        )
-        ttk.Label(
-            panel,
-            textvariable=self._direction_readout_var,
-            style="Secondary.TLabel",
-        ).grid(row=2, column=0, sticky="w", padx=6, pady=(0, 1))
+        self._direction_switch_row.grid(row=0, column=0, sticky="ew")
+        self._direction_visual_frame = None
+        self._direction_footer_frame = ttk.Frame(panel)
+        self._direction_footer_frame.columnconfigure(0, weight=1)
         elevation_row = self._build_direction_slider_row(
-            panel,
+            self._direction_footer_frame,
             key=DIRECTION_ELEVATION_KEY,
             variable=self._direction_elevation_var,
             value_var=self._direction_elevation_text,
@@ -653,14 +804,14 @@ class UMHLView:
             to=90.0,
         )
         elevation_row.grid(
-            row=3,
+            row=0,
             column=0,
             sticky="ew",
             padx=2,
-            pady=1,
+            pady=0,
         )
         azimuth_row = self._build_direction_slider_row(
-            panel,
+            self._direction_footer_frame,
             key=DIRECTION_AZIMUTH_KEY,
             variable=self._direction_azimuth_var,
             value_var=self._direction_azimuth_text,
@@ -668,11 +819,11 @@ class UMHLView:
             to=180.0,
         )
         azimuth_row.grid(
-            row=4,
+            row=1,
             column=0,
             sticky="ew",
             padx=2,
-            pady=1,
+            pady=0,
         )
         self._sun_slider_rows = [elevation_row, azimuth_row]
         self._sun_hint = ttk.Label(
@@ -686,17 +837,27 @@ class UMHLView:
             self._sun_hint,
             "plugins.umhl_lighting_enhancer.dome.hint",
         )
+        self._direction_rail_frame.grid(
+            row=0,
+            column=0,
+            sticky="ew",
+            padx=2,
+        )
+        self._direction_footer_frame.grid(
+            row=1,
+            column=0,
+            sticky="ew",
+            padx=2,
+            pady=0,
+        )
         self._sun_hint.grid(
-            row=5,
+            row=2,
             column=0,
             sticky="w",
             padx=6,
             pady=(0, 2),
         )
         return panel
-
-    def _on_sun_canvas_configure(self, _event: tk.Event) -> None:
-        self._layout_sun_override()
 
     def _layout_sun_override(self) -> None:
         if (
@@ -705,66 +866,329 @@ class UMHLView:
             or self._sun_compact_bar is None
         ):
             return
-        canvas = self.section_scroll.canvas
-        width = max(1, canvas.winfo_width())
-        height = max(1, canvas.winfo_height())
-        mode = sun_layout_mode(width - 16, height - 8)
-        self._sun_layout_mode = mode
+        self._sun_layout_mode = "stacked"
         parent = self._sun_color_panel.master
-        if mode == "wide":
-            self._sun_compact_bar.grid_remove()
-            parent.columnconfigure(0, weight=2)
-            parent.columnconfigure(1, weight=3)
-            if self._color_field is not None:
-                self._color_field.configure(height=200)
-            if self._dome is not None:
-                self._dome.configure(height=200)
-            if self._sun_hint is not None:
-                self._sun_hint.grid()
-            if self._color_hint is not None:
-                self._color_hint.grid()
-            for row in self._sun_slider_rows:
-                row.grid_configure(pady=2)
-            self._refresh_sun_labels()
-            self._sun_color_panel.grid(
-                row=1,
-                column=0,
-                sticky="nsew",
-                padx=(2, 3),
-                pady=1,
-            )
-            self._sun_direction_panel.grid(
-                row=1,
-                column=1,
-                sticky="nsew",
-                padx=(3, 2),
-                pady=1,
-            )
+        parent.columnconfigure(0, weight=1)
+        parent.columnconfigure(1, weight=0)
+        self._sun_compact_bar.grid(
+            row=0,
+            column=0,
+            sticky="ew",
+            pady=(0, 1),
+        )
+        if self._color_field is not None:
+            self._color_field.configure(height=64)
+        self._layout_color_contents("vertical")
+        self._layout_direction_contents("vertical")
+        if self._sun_hint is not None:
+            self._sun_hint.grid_remove()
+        if self._color_hint is not None:
+            self._color_hint.grid_remove()
+        self._apply_sun_tab_visibility()
+        self._refresh_sun_labels()
+
+    def _layout_color_contents(self, mode: str) -> None:
+        panel = self._sun_color_panel
+        if panel is None:
+            return
+        for widget in (
+            self._color_rail_frame,
+            self._color_visual_frame,
+            self._color_footer_frame,
+            self._color_hint,
+        ):
+            if widget is not None:
+                widget.grid_remove()
+        for column in (0, 1):
+            panel.columnconfigure(column, weight=0)
+        for row in (0, 1, 2, 3):
+            panel.rowconfigure(row, weight=0)
+        self._set_switch_layout(
+            "LE_Flare_SunColorOverride",
+            stacked=mode == "horizontal",
+        )
+        if self._color_meta_frame is not None:
+            for column in (0, 1):
+                self._color_meta_frame.columnconfigure(column, weight=0)
+        if mode == "horizontal":
+            panel.columnconfigure(0, weight=3, minsize=140)
+            panel.columnconfigure(1, weight=2, minsize=100)
+            panel.rowconfigure(0, weight=1)
+            if self._color_visual_frame is not None:
+                self._color_visual_frame.grid(
+                    row=0,
+                    column=0,
+                    sticky="nsew",
+                    padx=(2, 1),
+                    pady=0,
+                )
+            if self._color_rail_frame is not None:
+                self._color_rail_frame.grid(
+                    row=0,
+                    column=1,
+                    sticky="nsew",
+                    padx=(1, 2),
+                    pady=0,
+                )
+            if self._color_footer_frame is not None:
+                self._color_footer_frame.grid(
+                    row=1,
+                    column=0,
+                    columnspan=2,
+                    sticky="ew",
+                    padx=2,
+                    pady=(0, 1),
+                )
+            if self._color_meta_frame is not None:
+                self._color_meta_frame.columnconfigure(0, weight=1)
+            if self._color_swatch is not None:
+                self._color_swatch.grid_configure(
+                    row=0,
+                    column=0,
+                    sticky="w",
+                    padx=(0, 0),
+                )
+            if self._color_readout_label is not None:
+                self._color_readout_label.grid_configure(
+                    row=1,
+                    column=0,
+                    sticky="w",
+                    pady=(1, 0),
+                )
+                self._color_readout_label.configure(wraplength=95)
+            for index, button in enumerate(self._color_preset_buttons):
+                button.grid_configure(
+                    row=0,
+                    column=index,
+                    sticky="",
+                    padx=1,
+                    pady=0,
+                )
+            if self._color_preset_frame is not None:
+                self._color_preset_frame.columnconfigure(0, weight=0)
+                self._color_preset_frame.columnconfigure(1, weight=0)
         else:
-            parent.columnconfigure(0, weight=1)
-            parent.columnconfigure(1, weight=0)
-            self._sun_compact_bar.grid(
+            panel.columnconfigure(0, weight=1)
+            panel.rowconfigure(1, weight=1)
+            if self._color_rail_frame is not None:
+                self._color_rail_frame.grid(
+                    row=0,
+                    column=0,
+                    sticky="ew",
+                    padx=2,
+                )
+            if self._color_visual_frame is not None:
+                self._color_visual_frame.grid(
+                    row=1,
+                    column=0,
+                    sticky="nsew",
+                    padx=3,
+                    pady=(1, 2),
+                )
+            if self._color_footer_frame is not None:
+                self._color_footer_frame.grid(
+                    row=2,
+                    column=0,
+                    sticky="ew",
+                    padx=3,
+                    pady=(0, 2),
+                )
+            if self._color_hint is not None:
+                self._color_hint.grid(
+                    row=3,
+                    column=0,
+                    sticky="w",
+                    padx=6,
+                    pady=(0, 2),
+                )
+            if self._color_meta_frame is not None:
+                self._color_meta_frame.columnconfigure(1, weight=1)
+            if self._color_swatch is not None:
+                self._color_swatch.grid_configure(
+                    row=0,
+                    column=0,
+                    sticky="w",
+                    padx=(1, 4),
+                )
+            if self._color_readout_label is not None:
+                self._color_readout_label.grid_configure(
+                    row=0,
+                    column=1,
+                    sticky="w",
+                    pady=0,
+                )
+                self._color_readout_label.configure(wraplength=400)
+            for index, button in enumerate(self._color_preset_buttons):
+                button.grid_configure(
+                    row=0,
+                    column=index,
+                    sticky="",
+                    padx=1,
+                    pady=0,
+                )
+            if self._color_preset_frame is not None:
+                self._color_preset_frame.columnconfigure(0, weight=0)
+                self._color_preset_frame.columnconfigure(1, weight=0)
+
+    def _layout_direction_contents(self, mode: str) -> None:
+        panel = self._sun_direction_panel
+        if panel is None:
+            return
+        for widget in (
+            self._direction_rail_frame,
+            self._direction_visual_frame,
+            self._direction_footer_frame,
+            self._sun_hint,
+        ):
+            if widget is not None:
+                widget.grid_remove()
+        for column in (0, 1):
+            panel.columnconfigure(column, weight=0)
+        for row in (0, 1, 2, 3):
+            panel.rowconfigure(row, weight=0)
+        self._set_switch_layout(
+            "LE_Flare_SunDirectionOverride",
+            stacked=mode == "horizontal",
+        )
+        if self._direction_footer_frame is not None:
+            for column in (0, 1):
+                self._direction_footer_frame.columnconfigure(
+                    column,
+                    weight=0,
+                )
+        if mode == "horizontal":
+            panel.columnconfigure(0, weight=3, minsize=140)
+            panel.columnconfigure(1, weight=2, minsize=100)
+            panel.rowconfigure(0, weight=1)
+            if self._direction_visual_frame is not None:
+                self._direction_visual_frame.grid(
+                    row=0,
+                    column=0,
+                    sticky="nsew",
+                    padx=(2, 1),
+                    pady=0,
+                )
+            if self._direction_rail_frame is not None:
+                self._direction_rail_frame.grid(
+                    row=0,
+                    column=1,
+                    sticky="nsew",
+                    padx=(1, 2),
+                    pady=0,
+                )
+            if self._direction_readout_label is not None:
+                self._direction_readout_label.configure(wraplength=95)
+            if self._direction_footer_frame is not None:
+                self._direction_footer_frame.grid(
+                    row=1,
+                    column=0,
+                    columnspan=2,
+                    sticky="ew",
+                    padx=2,
+                    pady=(0, 1),
+                )
+                self._direction_footer_frame.columnconfigure(0, weight=1)
+                self._direction_footer_frame.columnconfigure(1, weight=1)
+            for index, row in enumerate(self._sun_slider_rows):
+                row.grid_configure(
+                    row=0,
+                    column=index,
+                    sticky="ew",
+                    padx=1,
+                    pady=0,
+                )
+        else:
+            panel.columnconfigure(0, weight=1)
+            panel.rowconfigure(1, weight=1)
+            if self._direction_rail_frame is not None:
+                self._direction_rail_frame.grid(
+                    row=0,
+                    column=0,
+                    sticky="ew",
+                    padx=2,
+                )
+            if self._direction_visual_frame is not None:
+                self._direction_visual_frame.grid(
+                    row=1,
+                    column=0,
+                    sticky="nsew",
+                    padx=3,
+                    pady=(1, 1),
+                )
+            if self._direction_readout_label is not None:
+                self._direction_readout_label.configure(wraplength=400)
+            if self._direction_footer_frame is not None:
+                self._direction_footer_frame.grid(
+                    row=2,
+                    column=0,
+                    sticky="ew",
+                    padx=2,
+                )
+                self._direction_footer_frame.columnconfigure(0, weight=1)
+            for index, row in enumerate(self._sun_slider_rows):
+                row.grid_configure(
+                    row=index,
+                    column=0,
+                    sticky="ew",
+                    padx=2,
+                    pady=0,
+                )
+            if self._sun_hint is not None:
+                self._sun_hint.grid(
+                    row=3,
+                    column=0,
+                    sticky="w",
+                    padx=6,
+                    pady=(0, 2),
+                )
+
+    def _set_switch_layout(self, key: str, *, stacked: bool) -> None:
+        row = self._parameter_rows.get(key)
+        label = self._parameter_labels.get(key)
+        control = self._parameter_controls.get(key)
+        if row is None or label is None or control is None:
+            return
+        row.columnconfigure(0, weight=1)
+        row.columnconfigure(1, weight=0 if stacked else 1)
+        if stacked:
+            label.grid_configure(
                 row=0,
                 column=0,
                 columnspan=2,
-                sticky="ew",
-                pady=(0, 1),
+                sticky="w",
+                padx=(2, 2),
+                pady=0,
             )
-            if self._color_field is not None:
-                self._color_field.configure(height=64)
-            if self._dome is not None:
-                self._dome.configure(height=56)
-            if self._sun_hint is not None:
-                self._sun_hint.grid_remove()
-            if self._color_hint is not None:
-                self._color_hint.grid_remove()
-            for row in self._sun_slider_rows:
-                row.grid_configure(pady=0)
-            self._refresh_sun_labels()
-            self._apply_sun_tab_visibility()
+            label.configure(wraplength=100)
+            control.grid_configure(
+                row=1,
+                column=0,
+                columnspan=2,
+                sticky="w",
+                padx=(2, 2),
+                pady=0,
+            )
+        else:
+            label.grid_configure(
+                row=0,
+                column=0,
+                columnspan=1,
+                sticky="w",
+                padx=(5, 3),
+                pady=0,
+            )
+            label.configure(wraplength=240)
+            control.grid_configure(
+                row=0,
+                column=1,
+                columnspan=1,
+                sticky="w",
+                padx=3,
+                pady=0,
+            )
 
     def _refresh_sun_labels(self) -> None:
-        compact = self._sun_layout_mode == "compact"
+        compact = self._sun_layout_mode != "wide"
 
         def set_label(key: str, compact_key: str) -> None:
             label = self._parameter_labels.get(key)
@@ -866,7 +1290,12 @@ class UMHLView:
         )
         label.grid(row=0, column=0, sticky="w", padx=(5, 3), pady=0)
         self._parameter_labels[spec.key] = label
-        scale = PositionScale(
+        scale_class = (
+            CyclicPositionScale
+            if key == DIRECTION_AZIMUTH_KEY
+            else PositionScale
+        )
+        scale = scale_class(
             slider_row,
             from_=from_,
             to=to,
@@ -881,7 +1310,7 @@ class UMHLView:
         ttk.Label(
             slider_row,
             textvariable=value_var,
-            width=6,
+            width=11,
             anchor="e",
         ).grid(row=0, column=2, sticky="e", padx=(2, 5))
         self._parameter_rows[key] = slider_row
@@ -893,8 +1322,10 @@ class UMHLView:
             return
         page = self._section_pages[section_id]
         columns = 2 if width >= 560 else 1
-        if self._section_columns.get(section_id) == columns:
+        state = (columns, int(width))
+        if self._section_layout_state.get(section_id) == state:
             return
+        self._section_layout_state[section_id] = state
         self._section_columns[section_id] = columns
         for column in (0, 1):
             page.columnconfigure(column, weight=1 if column < columns else 0)
@@ -906,23 +1337,15 @@ class UMHLView:
                 padx=3,
                 pady=0,
             )
+        self._refresh_parameter_labels()
     def _show_section(self, section_id: str) -> None:
         if section_id not in self._section_pages:
             return
         self._active_section = section_id
-        for key, page in self._section_pages.items():
-            if key == section_id:
-                page.grid()
-            else:
-                page.grid_remove()
-        for key, button in self._section_buttons.items():
-            button.configure(
-                style=(
-                    "PluginTabActive.TButton"
-                    if key == section_id
-                    else "PluginTab.TButton"
-                )
-            )
+        if section_id == "backlight":
+            self.notebook.select(self.backlight_page)
+        else:
+            self.notebook.select(self.controls_page)
         if section_id == "sun_override":
             self.widget.after_idle(self._layout_sun_override)
 
@@ -1059,7 +1482,10 @@ class UMHLView:
         finally:
             self._direction_syncing = False
         self._direction_elevation_text.set(f"{elevation:.0f}°")
-        self._direction_azimuth_text.set(f"{azimuth:.0f}°")
+        azimuth_percent = ((azimuth + 180.0) / 360.0) * 100.0
+        self._direction_azimuth_text.set(
+            f"{azimuth_percent:.0f}% · {azimuth:.0f}°"
+        )
         self._direction_readout_var.set(
             self.tr(
                 "plugins.umhl_lighting_enhancer.dome.readout",
@@ -1302,14 +1728,24 @@ class UMHLView:
             index = self.notebook.index(self.notebook.select())
         except tk.TclError:
             return
-        page = self.CONTROL_PAGE if index == 0 else self.FAVORITES_PAGE
+        page = self.page_id_at(index)
+        self._active_section = (
+            "backlight"
+            if index == 1
+            else "main"
+        )
+        if self._controls_workspace is not None:
+            self._controls_workspace.set_preview_visible(index in (0, 1))
         self.host.set_plugin_page(self.plugin.manifest.plugin_id, page)
 
     def _select_page(self, page: str) -> None:
-        if page == self.FAVORITES_PAGE:
-            self.notebook.select(self.favorites_page)
-        else:
-            self.notebook.select(self.controls_page)
+        self.notebook.select(self.page_index(page))
+        if self._controls_workspace is not None:
+            try:
+                index = self.notebook.index(self.notebook.select())
+            except tk.TclError:
+                index = 0
+            self._controls_workspace.set_preview_visible(index in (0, 1))
 
     def _refresh_sync_status(self) -> None:
         count = len(self._known_keys)
@@ -1332,6 +1768,40 @@ class UMHLView:
     def _parameter_label(self, spec: UMHLParameter) -> str:
         translated = self.tr(spec.label_key)
         return spec.label if translated == spec.label_key else translated
+
+    def _compact_parameter_label(self, spec: UMHLParameter) -> str:
+        text = self._parameter_label(spec)
+        for separator in ("（", " ("):
+            if separator in text:
+                text = text.split(separator, 1)[0]
+        return text.rstrip("：: ")
+
+    def _refresh_parameter_labels(self) -> None:
+        for section_id in ("main", "flare", "backlight"):
+            frame = self._section_pages.get(section_id)
+            if frame is None:
+                continue
+            width = max(1, frame.winfo_width())
+            compact = width < 340
+            wraplength = max(74, width - 80)
+            for spec in parameters_for_section(section_id):
+                label = self._parameter_labels.get(spec.key)
+                if label is None:
+                    continue
+                text = (
+                    self._compact_parameter_label(spec)
+                    if compact
+                    else self._parameter_label(spec)
+                )
+                wrap = wraplength if compact else 240
+                state = (text, wrap)
+                if self._parameter_label_state.get(spec.key) == state:
+                    continue
+                self._parameter_label_state[spec.key] = state
+                label.configure(
+                    text=text,
+                    wraplength=wrap,
+                )
 
     def _save_current(self) -> None:
         values = self.plugin.snapshot_values()

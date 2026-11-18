@@ -280,7 +280,7 @@ class UMHLPlugin(PluginRuntime):
 PLUGIN = PluginManifest(
     plugin_id="umhl_lighting_enhancer",
     label_key="plugins.umhl_lighting_enhancer.title",
-    version="1.2.2",
+    version="1.3.0",
     order=20,
     factory=lambda host: UMHLPlugin(host, PLUGIN),
 )

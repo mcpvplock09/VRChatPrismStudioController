@@ -13,7 +13,7 @@
 
 <p align="center">
   <img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D4">
-  <img alt="Version" src="https://img.shields.io/badge/version-2.3.0-blue">
+  <img alt="Version" src="https://img.shields.io/badge/version-2.4.0-blue">
   <img alt="License" src="https://img.shields.io/badge/license-MPL--2.0-green">
 </p>
 
@@ -110,7 +110,7 @@ VRChat Native カメラの場合、PSC の「VRChat Spout ストリームを有�
 ### インストーラー：一般ユーザー向け
 
 1. [GitHub Releases](https://github.com/mcpvplock09/VRChatPrismStudioController/releases) を開く。
-2. `VRChatPrismStudioController-2.3.0-Setup.exe` をダウンロードする。
+2. `VRChatPrismStudioController-2.4.0-Setup.exe` をダウンロードする。
 3. インストーラーを実行する。
 4. 必要ならデスクトップショートカットを選び、インストールを完了する。
 
@@ -125,7 +125,7 @@ VRChat Native カメラの場合、PSC の「VRChat Spout ストリームを有�
 
 ### Portable ZIP
 
-1. `VRChatPrismStudioController-portable-2.3.0.zip` をダウンロードする。
+1. `VRChatPrismStudioController-portable-2.4.0.zip` をダウンロードする。
 2. ローカルフォルダーへ**完全に展開**する。
 3. 中の `VRChatPrismStudioController.exe` を実行する。
 
@@ -167,7 +167,7 @@ python start.py
 
 | 項目 | バージョン | 用途 |
 | --- | --- | --- |
-| PSC | `2.3.0` | 本プロジェクト |
+| PSC | `2.4.0` | 本プロジェクト |
 | Windows | 10 Pro 24H2 build `26100.4770`、AMD64 | 検証環境 |
 | VRChat | Steam 最新正式版 | 自動更新のため build 固定なし |
 | PrismStudio | 公式最新正式版 | 固定せず公式 release notes を確認 |
@@ -181,6 +181,14 @@ python start.py
 | Inno Setup | `6.7.3` | Windows installer build |
 
 ## バージョン履歴
+
+### 2.4.0 — 2026-11-18
+
+- LLC Shader Controller v1.0.0 を追加し、LLC v2.6+ の光源、Kelvin 色温度、水平／垂直方向、逆光の合計 13 パラメーターを直接制御できます。
+- LLC plugin は OSC JSON 読み込み、Avatar ごとの parameter mapping、capability 検出と fallback、保存・適用・管理可能な lighting preset に対応します。
+- UMHL LightingEnhancer を v1.3.0 に更新し、「光源／逆光／プリセット」3 タブ、左固定の direction dome、狭い画面向けの縦積み layout を追加しました。
+- UMHL と LLC の水平方向 control を 0–100% の循環式に変更し、端を越えた操作が反対側へ連続してつながります。
+- plugin と設定 page の responsive scroll component と theme style を改善し、自動テストを 143 件に拡張しました。
 
 ### 2.3.0 — 2026-11-18
 
@@ -254,10 +262,12 @@ RMB を離すと、キーボードと焦点距離ホイール操作は停止し�
 - 「モニター／VRChat」は右下の独立パネルで、分割線をドラッグして幅を変更できます。
 - 右下パネルは縦配置を優先し、高さが不足するとモニターと VRChat のカードを自動で横並びにします。
 - ウィンドウ上部のツールバーから表示言語とテーマを切り替えられます。
-- 「プラグイン」は 1 段のスクロール可能なプラグイン一覧です。DecoVision v1.3.5b に加えて UMHL LightingEnhancer v1.2.2 を内蔵しています。
+- 「プラグイン」は 1 段のスクロール可能なプラグイン一覧です。DecoVision v1.3.5b、UMHL LightingEnhancer v1.3.0、LLC Shader Controller v1.0.0 を内蔵しています。
 - DecoVision にはフィルター設定とお気に入りがあり、保存、名前変更、適用、検索、並べ替え、インポート、エクスポートに対応します。
 - DecoVision は Avatar が生成する OSC パラメータを直接使用するため、Unity コンポーネントの追加は不要です。
-- UMHL LightingEnhancer は Sunshine Flare、BackLight、Sun Overrides の 20 個の OSC コントロール、HSV カラーフィールド、太陽方向の半球プレビューと角度スライダー、お気に入りに対応します。
+- UMHL LightingEnhancer は LLC 風の「光源／逆光／プリセット」3 タブと固定 dome を採用し、Sunshine Flare は光源ページに統合されています。20 個の OSC コントロールは維持されます。
+- LLC Shader Controller は LLC v2.6+ の光源、Kelvin 色温度、水平／垂直方向、逆光パラメーターを直接制御します。OSC JSON 読み込み、Avatar ごとの対応表、機能のフォールバック、ライティングプリセットに対応します。
+- UMHL と LLC の方向 dome は左側に固定され、水平方向は 0–100% で循環します。狭いレイアウトでは詳細の上に自動で積み重なります。
 - 許可範囲内の値が保存され、次回起動時に復元されます。
 
 ## 写真メタデータ
@@ -323,7 +333,7 @@ python start.py --config-migration-test
 python start.py --smoke-test-seconds 5
 ```
 
-現在のバージョンは 121 件の自動テストで、カメラ変換、OSC、Config、プラグイン、お気に入り、ワールド log、EXIF／XMP、プレビュー、UI 操作を検証しています。
+現在のバージョンは 143 件の自動テストで、カメラ変換、OSC、Config、プラグイン、お気に入り、ワールド log、EXIF／XMP、プレビュー、UI 操作を検証しています。
 
 ```powershell
 python -m pip install -r requirements-dev.txt
@@ -349,7 +359,7 @@ core/world/                ローカル VRChat process と world log
 core/config/               Config v5、atomic write、旧版 migration
 core/startup/              background task と service state
 ui/                        Tk UI、theme、font
-plugins/                   自動検出される内蔵プラグイン（DecoVision と UMHL LightingEnhancer）
+plugins/                   自動検出される内蔵プラグイン（DecoVision、UMHL、LLC Shader）
 lang/                      4言語 strings
 installer/                 Inno Setup と installer translations
 tests/                     automated tests

@@ -73,12 +73,66 @@ class SunDirectionDome(tk.Canvas):
     def _apply_pointer(self, event: tk.Event) -> None:
         if not self._enabled:
             return
-        width = max(1, self.winfo_width())
-        height = max(1, self.winfo_height())
-        azimuth = (event.x / width) * 360.0 - 180.0
-        elevation = 90.0 - (event.y / height) * 180.0
+        elevation, azimuth = self.pointer_to_direction(
+            event.x,
+            event.y,
+            self.winfo_width(),
+            self.winfo_height(),
+        )
         self.set_direction(elevation, azimuth)
         self._on_change(self._elevation, self._azimuth)
+
+    @staticmethod
+    def pointer_to_direction(
+        x: float,
+        y: float,
+        width: float,
+        height: float,
+    ) -> tuple[float, float]:
+        width = max(1.0, float(width))
+        height = max(1.0, float(height))
+        extent = max(1.0, float(width))
+        fraction = float(x) / extent
+        fraction = (
+            max(0.0, min(1.0, fraction))
+            if 0.0 <= x <= extent
+            else fraction % 1.0
+        )
+        azimuth = fraction * 360.0 - 180.0
+        horizon_y = height * 0.64
+        radius = min(
+            width * 0.42,
+            max(24.0, horizon_y - 22.0 - 10.0),
+        )
+        elevation = math.degrees(
+            math.asin(
+                max(
+                    -1.0,
+                    min(1.0, (horizon_y - float(y)) / radius),
+                )
+            )
+        )
+        return (
+            max(-90.0, min(90.0, elevation)),
+            max(-180.0, min(180.0, azimuth)),
+        )
+
+    @staticmethod
+    def elevation_to_y(
+        elevation: float,
+        width: float,
+        height: float,
+    ) -> float:
+        safe_width = max(1.0, float(width))
+        safe_height = max(1.0, float(height))
+        horizon_y = safe_height * 0.64
+        radius = min(
+            safe_width * 0.42,
+            max(24.0, horizon_y - 22.0 - 10.0),
+        )
+        return horizon_y - radius * math.sin(
+            math.radians(float(elevation))
+        )
 
     def _redraw(self) -> None:
         self.delete("all")
@@ -151,7 +205,7 @@ class SunDirectionDome(tk.Canvas):
             horizon_y,
             fill=text_color,
         )
-        if height >= 100:
+        if height >= 100 and width >= 260:
             self.create_text(
                 center_x,
                 max(10.0, horizon_y - radius - 12.0),
@@ -196,10 +250,11 @@ class SunDirectionDome(tk.Canvas):
         sun_x = center_x + (
             radius * math.cos(elevation_rad) * math.sin(azimuth_rad)
         )
-        vertical_scale = max(8.0, horizon_y - top_margin - 8.0)
-        sun_y = horizon_y - (self._elevation / 90.0) * vertical_scale
-        sun_x = max(12.0, min(width - 12.0, sun_x))
-        sun_y = max(12.0, min(height - 12.0, sun_y))
+        sun_y = self.elevation_to_y(self._elevation, width, height)
+        sun_radius = max(6.0, min(13.0, height * 0.09))
+        margin = sun_radius + 4.0
+        sun_x = max(margin, min(width - margin, sun_x))
+        sun_y = max(margin, min(height - margin, sun_y))
         self.create_line(
             center_x,
             horizon_y,
@@ -209,23 +264,24 @@ class SunDirectionDome(tk.Canvas):
             dash=(4, 4),
         )
         self.create_oval(
-            sun_x - 8.0,
-            sun_y - 8.0,
-            sun_x + 8.0,
-            sun_y + 8.0,
+            sun_x - sun_radius,
+            sun_y - sun_radius,
+            sun_x + sun_radius,
+            sun_y + sun_radius,
             fill=sun_color,
             outline=sun_outline,
             width=2,
         )
         self.create_oval(
-            sun_x - 14.0,
-            sun_y - 14.0,
-            sun_x + 14.0,
-            sun_y + 14.0,
+            sun_x - sun_radius - 6.0,
+            sun_y - sun_radius - 6.0,
+            sun_x + sun_radius + 6.0,
+            sun_y + sun_radius + 6.0,
             outline=sun_color,
         )
 
         if not self._enabled:
+            compact_overlay = height < 160 or width < 260
             self.create_rectangle(
                 0,
                 0,
@@ -237,10 +293,10 @@ class SunDirectionDome(tk.Canvas):
             )
             self.create_text(
                 center_x,
-                12.0 if height < 100 else height / 2.0,
+                12.0 if compact_overlay else max(24.0, height * 0.22),
                 text=self._tr(
                     "plugins.umhl_lighting_enhancer.dome.disabled"
                 ),
                 fill=palette.fg_primary if palette is not None else "#ebedf2",
-                font=("Segoe UI", 8 if height < 100 else 10),
+                font=("Segoe UI", 8 if compact_overlay else 10),
             )

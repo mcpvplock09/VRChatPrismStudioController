@@ -1211,7 +1211,7 @@ class DesktopApplication(
             label.pack(padx=18, pady=(18, 8))
         ttk.Label(
             dialog,
-            text=self.tr("app.version", version="2.3.0"),
+            text=self.tr("app.version", version="2.4.0"),
             anchor="center",
         ).pack(padx=18, pady=(0, 18))
 

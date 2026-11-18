@@ -13,7 +13,7 @@
 
 <p align="center">
   <img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D4">
-  <img alt="Version" src="https://img.shields.io/badge/version-2.3.0-blue">
+  <img alt="Version" src="https://img.shields.io/badge/version-2.4.0-blue">
   <img alt="License" src="https://img.shields.io/badge/license-MPL--2.0-green">
 </p>
 
@@ -110,7 +110,7 @@ The viewfinder uses Windows Graphics Capture when available and falls back to Wi
 ### Installer: Recommended for Most Users
 
 1. Open [GitHub Releases](https://github.com/mcpvplock09/VRChatPrismStudioController/releases).
-2. Download `VRChatPrismStudioController-2.3.0-Setup.exe`.
+2. Download `VRChatPrismStudioController-2.4.0-Setup.exe`.
 3. Run the installer.
 4. Select a desktop shortcut if desired and finish installation.
 
@@ -125,7 +125,7 @@ The viewfinder uses Windows Graphics Capture when available and falls back to Wi
 
 ### Portable ZIP
 
-1. Download `VRChatPrismStudioController-portable-2.3.0.zip`.
+1. Download `VRChatPrismStudioController-portable-2.4.0.zip`.
 2. **Extract it completely** to a local folder.
 3. Run `VRChatPrismStudioController.exe`.
 
@@ -167,7 +167,7 @@ Last manual verification: **2026-11-18**.
 
 | Component | Version | Purpose |
 | --- | --- | --- |
-| PSC | `2.3.0` | Project version |
+| PSC | `2.4.0` | Project version |
 | Windows | 10 Pro 24H2 build `26100.4770`, AMD64 | Verified OS |
 | VRChat | Latest stable Steam release | Auto-updating; no fixed build |
 | PrismStudio | Latest official stable release | Not pinned; check official release notes |
@@ -181,6 +181,14 @@ Last manual verification: **2026-11-18**.
 | Inno Setup | `6.7.3` | Windows installer build |
 
 ## Version History
+
+### 2.4.0 — 2026-11-18
+
+- Added LLC Shader Controller v1.0.0 with direct control of 13 LLC v2.6+ light, Kelvin temperature, horizontal/vertical direction, and backlight parameters.
+- The LLC plugin supports OSC JSON import, per-Avatar parameter mappings, capability detection and fallback, and lighting presets that can be saved, applied, and managed.
+- Updated UMHL LightingEnhancer to v1.3.0 with Light, Backlight, and Presets tabs, a fixed left-side direction dome, and narrow-layout stacking.
+- Changed the horizontal direction control in UMHL and LLC to wrap continuously across 0–100%.
+- Improved responsive scrolling components and theme styling across plugin and settings pages, and expanded automated coverage to 143 tests.
 
 ### 2.3.0 — 2026-11-18
 
@@ -254,10 +262,12 @@ Releasing RMB stops keyboard control and focal-length wheel input.
 - Monitor / VRChat is a separate bottom-right panel whose width can be resized.
 - The bottom-right cards prefer a vertical layout and switch side by side when vertical space is limited.
 - The global toolbar switches the interface language and theme.
-- Plugins uses one scrollable plugin row. DecoVision v1.3.5b exposes 65 OSC controls, and UMHL LightingEnhancer v1.2.2 adds 20 more.
+- Plugins uses one scrollable plugin row. DecoVision v1.3.5b exposes 65 OSC controls, UMHL LightingEnhancer v1.3.0 adds 20 more, and LLC Shader Controller v1.0.0 adds direct LLC controls.
 - DecoVision includes filter controls and a favorites library with save, rename, apply, search, reorder, import, and export.
 - DecoVision uses the Avatar's generated OSC parameters directly and requires no Unity component.
-- UMHL LightingEnhancer covers Sunshine Flare, BackLight, and sun overrides with an HSV color field, a hemisphere sky preview for sun direction, fine angle sliders, and a favorites library.
+- UMHL LightingEnhancer now uses LLC-style Light, Backlight, and Presets tabs with a fixed dome; Sunshine Flare is grouped into the Light page while all 20 OSC controls remain available.
+- LLC Shader Controller directly drives LLC v2.6+ light, Kelvin temperature, horizontal/vertical direction, and backlight parameters with OSC JSON import, per-Avatar mappings, capability fallback, and lighting presets.
+- UMHL and LLC use a fixed left-side direction preview; the horizontal control wraps 0–100% and automatically stacks below the details in narrow layouts.
 - Valid sizes are saved and restored on the next launch.
 
 ## Photo Metadata
@@ -323,7 +333,7 @@ python start.py --config-migration-test
 python start.py --smoke-test-seconds 5
 ```
 
-The current release uses 121 automated tests covering camera conversion, OSC, config, plugins, favorites, world logs, EXIF/XMP, preview rendering, and UI interactions.
+The current release uses 143 automated tests covering camera conversion, OSC, config, plugins, favorites, world logs, EXIF/XMP, preview rendering, and UI interactions.
 
 Build a release:
 
@@ -351,7 +361,7 @@ core/world/                Local VRChat process and world log tracking
 core/config/               Config v5, atomic writes, legacy migration
 core/startup/              Background tasks and service state
 ui/                        Tk UI, themes, and fonts
-plugins/                   Auto-discovered built-in plugins (DecoVision and UMHL LightingEnhancer)
+plugins/                   Auto-discovered built-in plugins (DecoVision, UMHL, and LLC Shader)
 lang/                      Four-language strings
 installer/                 Inno Setup and installer translations
 tests/                     Automated tests

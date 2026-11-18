@@ -54,6 +54,7 @@ from plugins.umhl_lighting_enhancer.plugin import (
     PLUGIN as UMHL_PLUGIN,
     UMHLPlugin,
 )
+from plugins.umhl_lighting_enhancer.dome import SunDirectionDome
 
 
 class FakePluginHost:
@@ -146,7 +147,11 @@ class PluginManifestTests(unittest.TestCase):
         registry = PluginRegistry.discover()
         self.assertEqual(
             [item.plugin_id for item in registry.manifests],
-            ["decovision", "umhl_lighting_enhancer"],
+            [
+                "decovision",
+                "umhl_lighting_enhancer",
+                "llc_shader_controller",
+            ],
         )
         self.assertEqual(registry.errors, ())
 
@@ -432,6 +437,19 @@ class OscRoutingTests(unittest.TestCase):
 
 
 class UMHLManifestTests(unittest.TestCase):
+    def test_umhl_page_mapping_preserves_legacy_preferences(self) -> None:
+        from plugins.umhl_lighting_enhancer.view import UMHLView
+
+        self.assertEqual(UMHLView.page_index("controls"), 0)
+        self.assertEqual(UMHLView.page_index("light"), 0)
+        self.assertEqual(UMHLView.page_index("backlight"), 1)
+        self.assertEqual(UMHLView.page_index("favorites"), 2)
+        self.assertEqual(UMHLView.page_index("presets"), 2)
+        self.assertEqual(UMHLView.page_index("unknown"), 0)
+        self.assertEqual(UMHLView.page_id_at(0), "light")
+        self.assertEqual(UMHLView.page_id_at(1), "backlight")
+        self.assertEqual(UMHLView.page_id_at(2), "presets")
+
     def test_umhl_manifest_matches_verified_contract(self) -> None:
         self.assertEqual(len(UMHL_PARAMETERS), 20)
         self.assertEqual(
@@ -466,6 +484,9 @@ class UMHLManifestTests(unittest.TestCase):
     def test_all_umhl_labels_exist_in_four_catalogues(self) -> None:
         keys = {
             UMHL_PLUGIN.label_key,
+            "plugins.umhl_lighting_enhancer.tab.light",
+            "plugins.umhl_lighting_enhancer.tab.backlight",
+            "plugins.umhl_lighting_enhancer.tab.presets",
             "plugins.umhl_lighting_enhancer.controls",
             "plugins.umhl_lighting_enhancer.favorites_tab",
             "plugins.umhl_lighting_enhancer.apply_defaults",
@@ -648,12 +669,45 @@ class UMHLRuntimeTests(unittest.TestCase):
             self.assertEqual(len(plugin.favorites.favorites), 1)
             payload = plugin.favorites.to_export_payload()
             self.assertEqual(payload["plugin_id"], "umhl_lighting_enhancer")
-            self.assertEqual(payload["plugin_version"], "1.2.2")
+            self.assertEqual(payload["plugin_version"], "1.3.0")
             self.assertEqual(len(payload["favorites"][0]["values"]), 20)
             plugin.shutdown()
 
 
 class UMHLDirectionTests(unittest.TestCase):
+    def test_vertical_pointer_uses_rendered_dome_coordinate(self) -> None:
+        elevation, azimuth = SunDirectionDome.pointer_to_direction(
+            50.0,
+            44.0,
+            100.0,
+            100.0,
+        )
+        self.assertAlmostEqual(azimuth, 0.0)
+        self.assertGreater(elevation, 0.0)
+        self.assertAlmostEqual(
+            SunDirectionDome.elevation_to_y(
+                elevation,
+                100.0,
+                100.0,
+            ),
+            44.0,
+        )
+        _, horizon = SunDirectionDome.pointer_to_direction(
+            50.0,
+            64.0,
+            100.0,
+            100.0,
+        )
+        self.assertAlmostEqual(horizon, 0.0)
+        self.assertAlmostEqual(
+            SunDirectionDome.elevation_to_y(
+                horizon,
+                100.0,
+                100.0,
+            ),
+            64.0,
+        )
+
     def test_degrees_round_trip_and_clamp(self) -> None:
         self.assertAlmostEqual(elevation_to_value(-36.0), 0.3)
         self.assertAlmostEqual(value_to_elevation(0.3), -36.0)
@@ -705,7 +759,8 @@ class UMHLColorTests(unittest.TestCase):
         self.assertAlmostEqual(value_to_strength_percent(0.4), 40.0)
         self.assertAlmostEqual(DEFAULT_HUE_DEGREES, 0.0)
         self.assertAlmostEqual(DEFAULT_STRENGTH_PERCENT, 100.0)
-        self.assertEqual(sun_layout_mode(404, 274), "compact")
+        self.assertEqual(sun_layout_mode(404, 274), "horizontal")
+        self.assertEqual(sun_layout_mode(250, 274), "stacked")
         self.assertEqual(sun_layout_mode(900, 500), "wide")
 
 

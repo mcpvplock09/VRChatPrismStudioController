@@ -7,7 +7,11 @@ from core.camera.types import ClientCameraType
 from core.i18n import Translator
 from core.preview.types import ViewportSubRects
 from ui.main_window import DesktopApplication
-from ui.widgets import PositionScale
+from ui.widgets import (
+    AdaptivePreviewWorkspace,
+    CyclicPositionScale,
+    PositionScale,
+)
 
 
 class FakeVar:
@@ -232,6 +236,30 @@ class UiInteractionTests(unittest.TestCase):
             SimpleNamespace(x=10, y=75),
         )
         self.assertAlmostEqual(vertical_value, 0.75)
+
+    def test_cyclic_scale_wraps_only_after_crossing_an_edge(self) -> None:
+        scale = FakeScale(region="")
+        at_right = CyclicPositionScale._pointer_value(
+            scale,  # type: ignore[arg-type]
+            SimpleNamespace(x=100, y=10),
+        )
+        wrapped_right = CyclicPositionScale._pointer_value(
+            scale,  # type: ignore[arg-type]
+            SimpleNamespace(x=102, y=10),
+        )
+        wrapped_left = CyclicPositionScale._pointer_value(
+            scale,  # type: ignore[arg-type]
+            SimpleNamespace(x=-2, y=10),
+        )
+        self.assertAlmostEqual(at_right, 1.0)
+        self.assertAlmostEqual(wrapped_right, 2.0 / 100.0)
+        self.assertAlmostEqual(wrapped_left, 98.0 / 100.0)
+
+    def test_adaptive_preview_breakpoints(self) -> None:
+        self.assertEqual(AdaptivePreviewWorkspace.preview_width(900), 220)
+        self.assertEqual(AdaptivePreviewWorkspace.preview_width(500), 180)
+        self.assertEqual(AdaptivePreviewWorkspace.preview_width(387), 150)
+        self.assertEqual(AdaptivePreviewWorkspace.BREAKPOINT, 360)
 
 
 if __name__ == "__main__":

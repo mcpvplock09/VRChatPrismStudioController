@@ -67,7 +67,9 @@ def color_for(hue_degrees: float, strength_percent: float) -> str:
 def sun_layout_mode(width: int, height: int) -> str:
     if width >= WIDE_MIN_WIDTH and height >= WIDE_MIN_HEIGHT:
         return "wide"
-    return "compact"
+    if width >= 260:
+        return "horizontal"
+    return "stacked"
 
 
 class SunColorField(tk.Canvas):
@@ -220,6 +222,7 @@ class SunColorField(tk.Canvas):
                     "plugins.umhl_lighting_enhancer.color.disabled"
                 ),
                 fill=palette.fg_primary if palette is not None else "#ebedf2",
+                font=("Segoe UI", 9 if width < 220 else 10),
             )
 
     def _draw_marker(self) -> None:
@@ -228,14 +231,16 @@ class SunColorField(tk.Canvas):
         self.delete("marker")
         width = max(2, self.winfo_width())
         height = max(2, self.winfo_height())
+        marker_radius = max(6.0, min(12.0, height * 0.07))
+        margin = marker_radius + 2.0
         x = max(
-            8.0,
-            min(width - 8.0, (self._hue / 360.0) * width),
+            margin,
+            min(width - margin, (self._hue / 360.0) * width),
         )
         y = max(
-            8.0,
+            margin,
             min(
-                height - 8.0,
+                height - margin,
                 (1.0 - self._strength / 100.0) * height,
             ),
         )
@@ -258,19 +263,19 @@ class SunColorField(tk.Canvas):
             tags="marker",
         )
         self.create_oval(
-            x - 7,
-            y - 7,
-            x + 7,
-            y + 7,
+            x - marker_radius - 1,
+            y - marker_radius - 1,
+            x + marker_radius + 1,
+            y + marker_radius + 1,
             outline="#111111",
             width=4,
             tags="marker",
         )
         self.create_oval(
-            x - 6,
-            y - 6,
-            x + 6,
-            y + 6,
+            x - marker_radius,
+            y - marker_radius,
+            x + marker_radius,
+            y + marker_radius,
             outline="#ffffff",
             width=2,
             tags="marker",

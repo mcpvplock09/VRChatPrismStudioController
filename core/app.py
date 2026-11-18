@@ -14,7 +14,7 @@ from core.logging_setup import configure_logging
 from core.paths import AppPaths
 
 
-APP_VERSION = "2.3.0"
+APP_VERSION = "2.4.0"
 
 
 def _protect_stdout() -> None:
@@ -50,6 +50,9 @@ def headless_self_test() -> int:
     from core.capture.window import HAS_WINDOWS_CAPTURE
     from core.plugins.registry import PluginRegistry
     from plugins.decovision.manifest import PARAMETERS
+    from plugins.llc_shader_controller.manifest import (
+        CONTROLS as LLC_CONTROLS,
+    )
     from plugins.umhl_lighting_enhancer.manifest import (
         PARAMETERS as UMHL_PARAMETERS,
     )
@@ -83,12 +86,15 @@ def headless_self_test() -> int:
     if [item.plugin_id for item in registry.manifests] != [
         "decovision",
         "umhl_lighting_enhancer",
+        "llc_shader_controller",
     ]:
         errors.append("built-in plugin discovery failed")
     if len(PARAMETERS) != 65:
         errors.append("DecoVision parameter manifest failed")
     if len(UMHL_PARAMETERS) != 20:
         errors.append("UMHL LightingEnhancer parameter manifest failed")
+    if len(LLC_CONTROLS) != 13:
+        errors.append("LLC Shader Controller parameter manifest failed")
     clear_adapter_cache()
     del CameraController, ClientCameraType
     elapsed = (time.perf_counter() - started) * 1000.0

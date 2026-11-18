@@ -25,7 +25,7 @@ FAVORITES_SCHEMA_VERSION = 1
 STATE_SCHEMA_VERSION = 1
 MAX_FAVORITE_NAME_LENGTH = 80
 PLUGIN_ID = "umhl_lighting_enhancer"
-PLUGIN_VERSION = "1.2.2"
+PLUGIN_VERSION = "1.3.0"
 
 
 def _utc_now() -> str:

@@ -47,6 +47,172 @@ class PositionScale(ttk.Scale):
         return start + (end - start) * fraction
 
 
+class CyclicPositionScale(PositionScale):
+    """Horizontal scale that wraps once the pointer crosses either edge."""
+
+    def _pointer_value(self, event: tk.Event) -> float:
+        start = float(self.cget("from"))
+        end = float(self.cget("to"))
+        orient = str(self.cget("orient"))
+        if orient == "vertical":
+            return super()._pointer_value(event)
+        extent = max(1, self.winfo_width() - 1)
+        fraction = event.x / extent
+        if 0.0 <= event.x <= extent:
+            fraction = max(0.0, min(1.0, fraction))
+        else:
+            fraction %= 1.0
+        return start + (end - start) * fraction
+
+
+class AdaptivePreviewWorkspace(ttk.Frame):
+    """Keep a preview pane beside scrollable details, stacking when narrow."""
+
+    BREAKPOINT = 360
+    COMPACT_HEIGHT = 170
+
+    def __init__(self, parent: tk.Misc, **kwargs: Any) -> None:
+        super().__init__(parent, **kwargs)
+        self.preview: tk.Widget | None = None
+        self.detail: tk.Widget | None = None
+        self._preview_visible = True
+        self._side_by_side = True
+        self._layout_mode = ""
+        self._layout_width = 0
+        self._preview_width = 0
+        self.bind("<Configure>", self._on_configure)
+
+    def set_panes(
+        self,
+        preview: tk.Widget,
+        detail: tk.Widget,
+    ) -> None:
+        self.preview = preview
+        self.detail = detail
+        self._layout_mode = ""
+        self.layout_now()
+
+    def set_preview_visible(self, visible: bool) -> None:
+        self._preview_visible = bool(visible)
+        self._layout_mode = ""
+        self.layout_now()
+
+    def layout_now(self) -> None:
+        if self.preview is None or self.detail is None:
+            return
+        width = max(1, self.winfo_width())
+        self._layout(width)
+
+    @classmethod
+    def preview_width(cls, width: int) -> int:
+        if width >= 560:
+            return 220
+        if width >= 420:
+            return 180
+        return 150
+
+    def _on_configure(self, event: tk.Event) -> None:
+        self._layout(int(event.width))
+
+    def _layout(self, width: int) -> None:
+        preview = self.preview
+        detail = self.detail
+        if preview is None or detail is None:
+            return
+        if not self._preview_visible:
+            if self._layout_mode == "hidden":
+                return
+            self._layout_mode = "hidden"
+            self._side_by_side = False
+            for child in (preview, detail):
+                child.grid_forget()
+            for column in (0, 1):
+                self.columnconfigure(column, weight=0, minsize=0)
+            for row in (0, 1):
+                self.rowconfigure(row, weight=0, minsize=0)
+            self.columnconfigure(0, weight=1)
+            self.rowconfigure(0, weight=1)
+            detail.grid(
+                row=0,
+                column=0,
+                sticky="nsew",
+            )
+            return
+        if width < self.BREAKPOINT:
+            if self._layout_mode == "narrow":
+                if width != self._layout_width:
+                    preview.configure(width=max(1, width))
+                    self._layout_width = width
+                return
+            self._layout_mode = "narrow"
+            self._side_by_side = False
+            self._layout_width = width
+            for child in (preview, detail):
+                child.grid_forget()
+            for column in (0, 1):
+                self.columnconfigure(column, weight=0, minsize=0)
+            for row in (0, 1):
+                self.rowconfigure(row, weight=0, minsize=0)
+            preview.grid_propagate(False)
+            preview.configure(
+                width=max(1, width),
+                height=self.COMPACT_HEIGHT,
+            )
+            self.columnconfigure(0, weight=1)
+            self.rowconfigure(0, minsize=self.COMPACT_HEIGHT)
+            self.rowconfigure(1, weight=1)
+            preview.grid(
+                row=0,
+                column=0,
+                sticky="nsew",
+                pady=(0, 3),
+            )
+            detail.grid(
+                row=1,
+                column=0,
+                sticky="nsew",
+            )
+            return
+        preview_width = self.preview_width(width)
+        if self._layout_mode == "side":
+            if preview_width != self._preview_width:
+                self._preview_width = preview_width
+                preview.configure(width=preview_width)
+                self.columnconfigure(0, minsize=preview_width)
+            return
+        self._layout_mode = "side"
+        self._side_by_side = True
+        self._preview_width = preview_width
+        for child in (preview, detail):
+            child.grid_forget()
+        for column in (0, 1):
+            self.columnconfigure(column, weight=0, minsize=0)
+        for row in (0, 1):
+            self.rowconfigure(row, weight=0, minsize=0)
+        preview.grid_propagate(False)
+        preview.configure(
+            width=preview_width,
+            height=1,
+        )
+        self.columnconfigure(
+            0,
+            minsize=self.preview_width(width),
+        )
+        self.columnconfigure(1, weight=1)
+        self.rowconfigure(0, weight=1)
+        preview.grid(
+            row=0,
+            column=0,
+            sticky="nsew",
+            padx=(0, 4),
+        )
+        detail.grid(
+            row=0,
+            column=1,
+            sticky="nsew",
+        )
+
+
 class VerticalScrolledFrame(ttk.Frame):
     """A reusable vertical scroll area with a ttk content body."""
 
