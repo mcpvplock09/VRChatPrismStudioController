@@ -13,7 +13,7 @@
 
 <p align="center">
   <img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D4">
-  <img alt="Version" src="https://img.shields.io/badge/version-2.5.0-blue">
+  <img alt="Version" src="https://img.shields.io/badge/version-2.6.0-blue">
   <img alt="License" src="https://img.shields.io/badge/license-MPL--2.0-green">
 </p>
 
@@ -96,12 +96,17 @@ VRChat Native カメラの場合、PSC の「VRChat Spout ストリームを有�
 ### Integral ファインダー＋撮影結果
 
 > [!WARNING]
-> `IntegralCaptureBridge-1.0.0` は Unity Editor または VRChat での実機テストをまだ行っていません。現時点ではパッケージ構成、metadata、Editor-only 設定、自動テストだけを検証しており、特定の Unity、NDMF、Modular Avatar、Integral バージョンの組み合わせを保証しません。使用前に Unity プロジェクトをバックアップしてください。
+> `IntegralCaptureBridge-1.1.0` は Unity 2022.3、NDMF 1.14.1、Modular Avatar 1.17.1 の synthetic NDMF build と `.unitypackage` インポートを検証済みですが、VRChat 上での最終 HUD 位置と `VRCSender1` 分離は未検証です。使用前に Unity プロジェクトをバックアップしてください。
 
-1. VPM で NDMF と Modular Avatar をインストールします。PrismStudio 1.17 UniversalPatcher で Integral を patch した後、`Assets → Import Package → Custom Package` から `IntegralCaptureBridge-1.0.0.unitypackage` をインポートして Avatar をアップロードします。NDMF 専用パッケージで、実行時コンポーネントは追加しません。VPM 依存パッケージは同梱されません。
-2. VRChat をウィンドウまたはボーダーレスで起動し、公式カメラを Stream Camera モードで開いて `VRCSender1` を有効にします。
-3. PSC で Integral を選択し「ファインダー＋撮影結果」を有効化します。リアルタイムファインダーがメイン、撮影結果が右上の小窓になります。小窓または「交換」で切り替えます。
-4. FOV、アスペクト比、Avatar 配置を変更した場合は「ファインダーを調整」で PrismStudio Integral Preview HUD を囲み直します。
+1. 展開した `IntegralCaptureBridge-1.1.0.zip` を ALCOM／VCC の User Packages に追加します。PSC VPM repository が公開済みの場合は repository から直接導入することもできます。不足している NDMF `1.14.1+` と Modular Avatar `1.17.1+` は依存関係から導入されます。手動の場合は `IntegralCaptureBridge-1.1.0.unitypackage` をインポートしますが、外部依存は VPM で導入してください。
+2. PrismStudio 1.17 UniversalPatcher で Integral を patch します。
+3. `PSC Integral Capture Bridge.prefab` を Avatar へドラッグし、**Install bridge** を有効にします。HUD の位置や大きさを変える場合は prefab 内の `Display Anchor` を調整します。
+4. NDMF で通常どおり build して Avatar をアップロードします。bridge prefab、marker、MA Bone Proxy は build 結果に残りません。prefab を削除するか **Install bridge** を無効にすると停止できます。
+5. VRChat をウィンドウまたはボーダーレスで起動し、公式カメラを Stream Camera モードで開いて `VRCSender1` を有効にします。
+6. PSC で Integral を選択し「ファインダー＋撮影結果」を有効化します。リアルタイムファインダーがメイン、撮影結果が右上の小窓になります。小窓または「交換」で切り替えます。
+7. FOV、アスペクト比、Avatar 配置を変更した場合は「ファインダーを調整」で PrismStudio Integral Preview HUD を囲み直します。
+
+1.0.0 から更新する場合は、旧 standalone editor script／重複インストールを削除し、1.1.0 をインポートして packaged prefab を追加してください。1.1.0 は strict prefab-only で、有効な prefab がない場合は Avatar を自動変更しません。
 
 ファインダーは Windows Graphics Capture を優先し、システムの取得サービスが利用できない、または初期化に失敗した場合は Win32 `PrintWindow`／`BitBlt` へ自動的に切り替えます。結果は VRChat 公式カメラの Spout 出力を使用します。PSC は結果ストリーム開始前に公式カメラの UI mask を無効化し、UI layer のファインダーが結果へ混入しないようにします。
 
@@ -141,7 +146,7 @@ Bridge 導入中は PSC の Ochikage ネイティブ右手方向 button が非�
 ### インストーラー：一般ユーザー向け
 
 1. [GitHub Releases](https://github.com/mcpvplock09/VRChatPrismStudioController/releases) を開く。
-2. `VRChatPrismStudioController-2.5.0-Setup.exe` をダウンロードする。
+2. `VRChatPrismStudioController-2.6.0-Setup.exe` をダウンロードする。
 3. インストーラーを実行する。
 4. 必要ならデスクトップショートカットを選び、インストールを完了する。
 
@@ -156,7 +161,7 @@ Bridge 導入中は PSC の Ochikage ネイティブ右手方向 button が非�
 
 ### Portable ZIP
 
-1. `VRChatPrismStudioController-portable-2.5.0.zip` をダウンロードする。
+1. `VRChatPrismStudioController-portable-2.6.0.zip` をダウンロードする。
 2. ローカルフォルダーへ**完全に展開**する。
 3. 中の `VRChatPrismStudioController.exe` を実行する。
 
@@ -194,11 +199,11 @@ python start.py
 
 ## バージョンと依存関係
 
-最終手動検証日：**2026-11-19**。
+最終手動検証日：**2026-11-22**。
 
 | 項目 | バージョン | 用途 |
 | --- | --- | --- |
-| PSC | `2.5.0` | 本プロジェクト |
+| PSC | `2.6.0` | 本プロジェクト |
 | Windows | 10 Pro 24H2 build `26100.4770`、AMD64 | 検証環境 |
 | VRChat | Steam 最新正式版 | 自動更新のため build 固定なし |
 | PrismStudio | 公式最新正式版 | 固定せず公式 release notes を確認 |
@@ -212,6 +217,13 @@ python start.py
 | Inno Setup | `6.7.3` | Windows installer build |
 
 ## バージョン履歴
+
+### 2.6.0 — 2026-11-22
+
+- ShadowField OSC v1.0.0 を追加し、ShadowField 1.2.2 の方向 offset、shadow、AO、exposure、bloom、volume effect、hatching、表示 mode、favorites を直接制御します。追加の Unity bridge は不要です。
+- Integral Capture Bridge を v1.1.0 に更新し、削除可能な Modular Avatar prefab＋MA Bone Proxy に変更しました。NDMF build 後に bridge prefab、marker、runtime component は残りません。
+- Unity 2022.3、NDMF 1.14.1、Modular Avatar 1.17.1 の synthetic build と `.unitypackage` import を検証済みです。VRChat 上での最終 HUD 位置と `VRCSender1` 分離は未検証です。
+- Integral bridge の Unity compile／package import 検証 script と clean package build を追加し、自動テストを 254 件に拡張しました。
 
 ### 2.5.0 — 2026-11-19
 
@@ -300,13 +312,14 @@ RMB を離すと、キーボードと焦点距離ホイール操作は停止し�
 - 「モニター／VRChat」は右下の独立パネルで、分割線をドラッグして幅を変更できます。
 - 右下パネルは縦配置を優先し、高さが不足するとモニターと VRChat のカードを自動で横並びにします。
 - ウィンドウ上部のツールバーから表示言語とテーマを切り替えられます。
-- 「プラグイン」は 1 段のスクロール可能なプラグイン一覧です。DecoVision v1.3.5b、UMHL LightingEnhancer v1.3.0、LLC Shader Controller v2.0.1、Ochikage OSC v1.0.2 を内蔵しています。
+- 「プラグイン」は 1 段のスクロール可能なプラグイン一覧です。DecoVision v1.3.5b、UMHL LightingEnhancer v1.3.0、LLC Shader Controller v2.0.1、Ochikage OSC v1.0.2、ShadowField OSC v1.0.0 を内蔵しています。
 - DecoVision にはフィルター設定とお気に入りがあり、保存、名前変更、適用、検索、並べ替え、インポート、エクスポートに対応します。
 - DecoVision は Avatar が生成する OSC パラメータを直接使用するため、Unity コンポーネントの追加は不要です。
 - UMHL LightingEnhancer は LLC 風の「光源／逆光／プリセット」3 タブと固定 dome を採用し、Sunshine Flare は光源ページに統合されています。20 個の OSC コントロールは維持されます。
 - LLC Shader Controller は LLC 2.12.2 の静的 catalog を使い、生成済みの光源、Kelvin 色温度、方向、Shader 詳細機能を制御します。展開アドレスを優先し、必要な場合は圧縮 Index／Value に切り替え、再検出を要求するまで Avatar ごとの capability profile を再利用します。
 - Ochikage OSC は Ochikage 1.3.x の有効化、ぼかし、RGBA、Local、Solid、右手方向取得を制御します。任意の `OchikageOscBridge-1.0.0.unitypackage` は方位角、仰角、XYZ フレーミング、正投影サイズを追加します。設定と使用条件は上記「Ochikage OSC Unity Bridge」を参照してください。
 - ブリッジなしでも Ochikage のネイティブ OSC 操作は使用できます。導入する場合はブリッジを読み込み、`PSC Ochikage OSC Bridge.prefab` を Avatar 下へ追加し、**Install bridge** を有効にします。チェックを外すか Prefab を削除すると導入されません。Ochikage 本体は改変・同梱しません。
+- ShadowField OSC は ShadowField 1.2.2 が公開する `ShF_*` parameter を使用します。内蔵 preset は sync／local-only／camera／world-fix mode を保持し、favorites は対応中の完全な状態を保存します。
 - UMHL、LLC、Ochikage の方向 dome は左側に固定されます。UMHL と LLC の水平方向は 0–100% で循環し、狭いレイアウトでは 3 つとも詳細の上へ自動で積み重なります。
 - 許可範囲内の値が保存され、次回起動時に復元されます。
 
@@ -373,7 +386,7 @@ python start.py --config-migration-test
 python start.py --smoke-test-seconds 5
 ```
 
-現在のバージョンは 226 件の自動テストで、カメラ変換、OSC、Config、プラグイン、お気に入り、ワールド log、EXIF／XMP、プレビュー、UI 操作を検証しています。
+現在のバージョンは 254 件の自動テストで、カメラ変換、OSC、Config、プラグイン、お気に入り、ワールド log、EXIF／XMP、プレビュー、UI 操作を検証しています。
 
 ```powershell
 python -m pip install -r requirements-dev.txt
@@ -399,11 +412,11 @@ core/world/                ローカル VRChat process と world log
 core/config/               Config v5、atomic write、旧版 migration
 core/startup/              background task と service state
 ui/                        Tk UI、theme、font
-plugins/                   自動検出される内蔵プラグイン（DecoVision、UMHL、LLC Shader、Ochikage）
+plugins/                   自動検出される内蔵プラグイン（DecoVision、UMHL、LLC Shader、Ochikage、ShadowField）
 lang/                      4言語 strings
 installer/                 Inno Setup と installer translations
 tests/                     automated tests
-unity/IntegralCaptureBridge  Integral Preview HUD 用 editor-only NDMF package
+unity/IntegralCaptureBridge  Integral Preview HUD 用 MA prefab＋NDMF build package
 unity/OchikageOscBridge     Ochikage 用の任意 NDMF／Modular Avatar OSC bridge
 ```
 
@@ -426,7 +439,7 @@ Issue／Pull Request には次を含めてください。
 - Spout sender 名、OSC 設定。
 - 完全なエラーと再現手順。
 
-パスワード、Cookie、個人 log、機密写真をアップロードしないでください。コード変更後は 226 件のテスト、headless self-test、実際の Windows GUI smoke test を実行してください。
+パスワード、Cookie、個人 log、機密写真をアップロードしないでください。コード変更後は 254 件のテスト、headless self-test、実際の Windows GUI smoke test を実行してください。
 
 ## AI Assistance
 
@@ -446,7 +459,7 @@ Issue／Pull Request には次を含めてください。
 - 重複、過剰な複雑化、一貫性のない実装。
 - happy path だけのテスト。
 
-貢献者は code review、226 件のテスト、実際の VRChat／PrismStudio 環境、人の写真確認で品質を判断し、AI 生成やテスト成功だけを完全な保証にしないでください。
+貢献者は code review、254 件のテスト、実際の VRChat／PrismStudio 環境、人の写真確認で品質を判断し、AI 生成やテスト成功だけを完全な保証にしないでください。
 
 ## License
 

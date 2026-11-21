@@ -1,7 +1,7 @@
 VSVersionInfo(
   ffi=FixedFileInfo(
-    filevers=(2, 5, 0, 0),
-    prodvers=(2, 5, 0, 0),
+    filevers=(2, 6, 0, 0),
+    prodvers=(2, 6, 0, 0),
     mask=0x3f,
     flags=0x0,
     OS=0x40004,
@@ -16,11 +16,11 @@ VSVersionInfo(
         [
           StringStruct(u'CompanyName', u'VRChat Prism Studio Controller'),
           StringStruct(u'FileDescription', u'VRChat Prism Studio Controller'),
-          StringStruct(u'FileVersion', u'2.5.0'),
+          StringStruct(u'FileVersion', u'2.6.0'),
           StringStruct(u'InternalName', u'VRChatPrismStudioController'),
           StringStruct(u'OriginalFilename', u'VRChatPrismStudioController.exe'),
           StringStruct(u'ProductName', u'VRChat Prism Studio Controller'),
-          StringStruct(u'ProductVersion', u'2.5.0')
+          StringStruct(u'ProductVersion', u'2.6.0')
         ]
       )
     ]),

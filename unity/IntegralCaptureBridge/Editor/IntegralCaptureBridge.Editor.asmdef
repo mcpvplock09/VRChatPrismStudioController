@@ -2,7 +2,9 @@
   "name": "PSC.IntegralCaptureBridge.Editor",
   "rootNamespace": "PSC.IntegralCaptureBridge",
   "references": [
-    "nadena.dev.ndmf"
+    "nadena.dev.ndmf",
+    "nadena.dev.modular-avatar.core",
+    "PSC.IntegralCaptureBridge.Runtime"
   ],
   "includePlatforms": [
     "Editor"

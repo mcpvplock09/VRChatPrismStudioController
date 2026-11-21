@@ -13,7 +13,7 @@
 
 <p align="center">
   <img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D4">
-  <img alt="Version" src="https://img.shields.io/badge/version-2.5.0-blue">
+  <img alt="Version" src="https://img.shields.io/badge/version-2.6.0-blue">
   <img alt="License" src="https://img.shields.io/badge/license-MPL--2.0-green">
 </p>
 
@@ -96,12 +96,17 @@ PrismStudio／第三方相机或 VRChat Native Streaming 必须发布可被 Spou
 ### Integral 取景器＋拍摄结果
 
 > [!WARNING]
-> `IntegralCaptureBridge-1.0.0` 尚未在 Unity Editor 或 VRChat 中进行实机测试。目前仅验证包结构、metadata、Editor-only 设置与自动测试；不保证特定 Unity、NDMF、Modular Avatar 或 Integral 版本组合可用。使用前请先备份 Unity 项目。
+> `IntegralCaptureBridge-1.1.0` 已在 Unity 2022.3、NDMF 1.14.1、Modular Avatar 1.17.1 的 synthetic NDMF build 与 `.unitypackage` 导入流程验证通过，尚未在 VRChat 中实机验证 HUD 位置与 `VRCSender1` 结果。使用前请先备份 Unity 项目。
 
-1. 先通过 VPM 安装 NDMF 与 Modular Avatar。使用 PrismStudio 1.17 UniversalPatcher patch Integral 后，通过 `Assets → Import Package → Custom Package` 导入 `IntegralCaptureBridge-1.0.0.unitypackage`，再上传 Avatar。该包只通过 NDMF 调整现有 Integral Preview Display，不添加运行期组件；`.unitypackage` 不包含 VPM 依赖。
-2. VRChat 使用窗口化或无边框模式。先在游戏内打开官方相机 Stream Camera，并确认 `VRCSender1` 可用。
-3. PSC 选择 Integral，启用“取景器＋拍摄结果”。实时取景器作为主画面，拍摄结果显示在右上小窗；点击小窗或按“交换”可切换。
-4. 如果 FOV、窗口比例或 Avatar 配置改变，使用“校准取景器”重新框选 PrismStudio Integral Preview HUD，裁切值会保存。
+1. 在 ALCOM／VCC 的 User Packages 加入解压后的 `IntegralCaptureBridge-1.1.0.zip`；如果 PSC VPM repository 已发布，也可以直接从 repository 安装。缺少时依赖解析会安装 NDMF `1.14.1+` 与 Modular Avatar `1.17.1+`。手动安装可导入 `IntegralCaptureBridge-1.1.0.unitypackage`，但外部依赖仍需通过 VPM 安装。
+2. 使用 PrismStudio 1.17 UniversalPatcher patch Integral。
+3. 将 `PSC Integral Capture Bridge.prefab` 拖到 Avatar，保持 **Install bridge** 开启；需要不同 HUD 大小或位置时调整 prefab 内的 `Display Anchor`。
+4. 使用 NDMF 正常构建并上传 Avatar。Bridge prefab、marker 与 MA Bone Proxy 不会保留在构建结果中；移除 prefab 或取消 **Install bridge** 即可停用。
+5. VRChat 使用窗口化或无边框模式。先在游戏内打开官方相机 Stream Camera，并确认 `VRCSender1` 可用。
+6. PSC 选择 Integral，启用“取景器＋拍摄结果”。实时取景器作为主画面，拍摄结果显示在右上小窗；点击小窗或按“交换”可切换。
+7. 如果 FOV、窗口比例或 Avatar 配置改变，使用“校准取景器”重新框选 PrismStudio Integral Preview HUD，裁切值会保存。
+
+从 1.0.0 升级时，请移除旧的独立 editor script／重复安装，导入 1.1.0 后再加入 packaged prefab。1.1.0 采用严格 prefab-only：没有 enabled prefab 时不会自动修改 Avatar。
 
 取景器优先使用 Windows Graphics Capture；如果系统捕获服务不可用或初始化失败，会自动回退到 Win32 `PrintWindow`／`BitBlt`。拍摄结果来自 VRChat 官方相机 Spout。PSC 启动结果串流时会关闭官方相机 UI mask，避免 UI layer 的取景器污染结果。
 
@@ -141,7 +146,7 @@ Bridge 会新增六个仅本机、不同步网络的标准化 float：Azimuth `-
 ### 安装包：推荐给普通用户
 
 1. 前往 [GitHub Releases](https://github.com/mcpvplock09/VRChatPrismStudioController/releases)。
-2. 下载 `VRChatPrismStudioController-2.5.0-Setup.exe`。
+2. 下载 `VRChatPrismStudioController-2.6.0-Setup.exe`。
 3. 运行安装程序。
 4. 按需勾选桌面快捷方式，完成安装。
 
@@ -159,7 +164,7 @@ Bridge 会新增六个仅本机、不同步网络的标准化 float：Azimuth `-
 
 ### Portable ZIP
 
-1. 下载 `VRChatPrismStudioController-portable-2.5.0.zip`。
+1. 下载 `VRChatPrismStudioController-portable-2.6.0.zip`。
 2. **完整解压**到本机文件夹。
 3. 运行 `VRChatPrismStudioController.exe`。
 
@@ -197,11 +202,11 @@ python start.py
 
 ## 版本与依赖
 
-最后人工验证日期：**2026-11-19**。
+最后人工验证日期：**2026-11-22**。
 
 | 项目 | 版本 | 用途 |
 | --- | --- | --- |
-| PSC | `2.5.0` | 本项目版本 |
+| PSC | `2.6.0` | 本项目版本 |
 | Windows | 10 Pro 24H2 build `26100.4770`、AMD64 | 实测系统 |
 | VRChat | Steam 最新正式版 | 自动更新，不固定 build |
 | PrismStudio | 官方最新正式版 | 不固定版本，请阅读官方 release notes |
@@ -215,6 +220,13 @@ python start.py
 | Inno Setup | `6.7.3` | Windows installer build |
 
 ## 版本更新记录
+
+### 2.6.0 — 2026-11-22
+
+- 新增 ShadowField OSC v1.0.0，直接控制 ShadowField 1.2.2 的方向偏移、阴影、AO、曝光、泛光、体积效果、网点、显示模式与完整收藏，不需要额外 Unity bridge。
+- Integral Capture Bridge 升级至 v1.1.0，改为可移除的 Modular Avatar prefab＋MA Bone Proxy；NDMF build 后不保留 bridge prefab、marker 或 runtime component。
+- Integral bridge 已在 Unity 2022.3、NDMF 1.14.1、Modular Avatar 1.17.1 完成 synthetic build 与 `.unitypackage` import 验证；VRChat 实机的 HUD 位置与 `VRCSender1` 隔离仍待验证。
+- 加入 Integral bridge 的 Unity compile／package import 验证脚本与干净 package 构建；自动测试扩展至 254 项。
 
 ### 2.5.0 — 2026-11-19
 
@@ -303,13 +315,14 @@ python start.py
 - “监看／VRChat”是右下角的独立工作区，可拖曳分隔线调整宽度。
 - 右侧控制区优先上下排列；垂直空间不足时，监看与 VRChat 控制卡会自动并排。
 - 窗口顶部工具栏可直接切换界面语言与主题。
-- “插件类”使用单排可滚动插件列表；目前内置 DecoVision v1.3.5b、UMHL LightingEnhancer v1.3.0、LLC Shader Controller v2.0.1 与 Ochikage OSC v1.0.2。
+- “插件类”使用单排可滚动插件列表；目前内置 DecoVision v1.3.5b、UMHL LightingEnhancer v1.3.0、LLC Shader Controller v2.0.1、Ochikage OSC v1.0.2 与 ShadowField OSC v1.0.0。
 - DecoVision 提供滤镜控制与收藏库；收藏可保存、命名、应用、搜索、排序、导入与导出。
 - DecoVision 直接使用 Avatar 已生成的 OSC 参数，不需要安装任何 Unity 组件。
 - UMHL LightingEnhancer v1.3.0 改用光源／轮廓光／预设三页与 LLC 式固定天穹，太阳光束整合到光源页，20 项 OSC 控制保持不变。
 - LLC Shader Controller 依据 LLC 2.12.2 静态目录控制已生成的光源、Kelvin 色温、方向与 Shader 进阶功能；优先使用展开地址，缺少逐项地址时改用压缩 Index／Value，并在 Avatar 变更时复用能力缓存。
 - Ochikage OSC 控制 Ochikage 1.3.x 的启用、模糊、RGBA、Local、Solid 与右手定方向；可选 `OchikageOscBridge-1.0.0.unitypackage` 增加方位角、仰角、XYZ 取景与尺寸。安装与使用条件见上方“Ochikage OSC Unity Bridge”。
 - 未安装 Ochikage 桥接时仍可使用原生 OSC 控制；导入桥接后把 `PSC Ochikage OSC Bridge.prefab` 放到 Avatar 下并保留 `Install bridge`，取消勾选或移除则不安装。不会改写或打包 Ochikage 原始资产。
+- ShadowField OSC 使用 ShadowField 1.2.2 已公开的 `ShF_*` 参数；内置风格预设保留同步／本机／相机模式，收藏则保存完整支持状态。
 - UMHL、LLC 与 Ochikage 的方向天穹使用固定左侧预览；UMHL 与 LLC 的水平控制以 0–100% 循环，窄版则自动改为上下排列。
 - 设置会在允许范围内保存并在下次启动时恢复。
 
@@ -378,7 +391,7 @@ python start.py --config-migration-test
 python start.py --smoke-test-seconds 5
 ```
 
-当前版本使用 226 项自动测试验证相机换算、OSC、Config、插件、收藏、世界 log、EXIF／XMP、预览与 UI 交互。
+当前版本使用 254 项自动测试验证相机换算、OSC、Config、插件、收藏、世界 log、EXIF／XMP、预览与 UI 交互。
 
 构建 release：
 
@@ -406,11 +419,11 @@ core/world/                本机 VRChat 进程与世界 log
 core/config/               Config v5、原子写入与旧版迁移
 core/startup/              后台工作与服务状态
 ui/                        Tk 界面、主题与字体
-plugins/                   可自动发现的内置插件（DecoVision、UMHL、LLC Shader 与 Ochikage）
+plugins/                   可自动发现的内置插件（DecoVision、UMHL、LLC Shader、Ochikage 与 ShadowField）
 lang/                      四语言字符串
 installer/                 Inno Setup 与安装语言文件
 tests/                     自动测试
-unity/IntegralCaptureBridge  Integral Preview HUD 的 editor-only NDMF 包
+unity/IntegralCaptureBridge  Integral Preview HUD 的 MA prefab＋NDMF build 包
 unity/OchikageOscBridge     Ochikage 的可选 NDMF／Modular Avatar OSC bridge
 ```
 
@@ -433,7 +446,7 @@ unity/OchikageOscBridge     Ochikage 的可选 NDMF／Modular Avatar OSC bridge
 - Spout sender 名称与 OSC 设置。
 - 完整错误信息与重现步骤。
 
-请勿上传账号密码、Cookie、私人 log 或含敏感信息的照片。修改代码后请运行 226 项测试、headless self-test 与真实 Windows GUI smoke test。
+请勿上传账号密码、Cookie、私人 log 或含敏感信息的照片。修改代码后请运行 254 项测试、headless self-test 与真实 Windows GUI smoke test。
 
 ## AI Assistance
 
@@ -453,7 +466,7 @@ unity/OchikageOscBridge     Ochikage 的可选 NDMF／Modular Avatar OSC bridge
 - 重复、过度复杂或不一致的实现。
 - 测试只覆盖 happy path，忽略真实第三方环境。
 
-后续贡献者应通过 code review、226 项测试、真实 VRChat／PrismStudio 环境测试与人工照片检查判断质量，不应把 AI 生成或测试通过视为完整保证。
+后续贡献者应通过 code review、254 项测试、真实 VRChat／PrismStudio 环境测试与人工照片检查判断质量，不应把 AI 生成或测试通过视为完整保证。
 
 ## License
 

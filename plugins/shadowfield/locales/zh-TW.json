@@ -1,0 +1,124 @@
+{
+  "title": "ShadowField OSC",
+  "redetect": "重新偵測",
+  "apply_defaults": "套用預設值",
+  "tab": {
+    "shadow": "落影",
+    "effects": "效果",
+    "presets": "預設"
+  },
+  "preview": {
+    "direction": "方向"
+  },
+  "shadow": {
+    "heading": "ShadowField 工作台",
+    "modes": "顯示與模式",
+    "direction": "方向偏移",
+    "shadow": "落影與光場",
+    "ambient": "環境與曝光",
+    "local": "本機專用控制",
+    "local_hint": "ShadowField 的方向偏移與 PB 尺寸屬本機參數；其他顯示行為取決於 Prefab 變體與原始同步參數。"
+  },
+  "effects": {
+    "heading": "ShadowField 效果",
+    "bloom": "光暈",
+    "volume": "體積落影與霧",
+    "composition": "暗角、黑邊與網點"
+  },
+  "dome": {
+    "zenith": "+89° 天頂",
+    "horizon": "地平線 0°",
+    "readout": "偏航 {yaw}° · 俯仰 {pitch}°"
+  },
+  "status": {
+    "missing": "此 Avatar 尚未偵測到 ShadowField 1.2.2。",
+    "install": "請匯入 ShadowField122.unitypackage，將 Prefab 加到 Avatar 後上傳，再按重新偵測。",
+    "partial": "已偵測到 ShadowField；有 {count} 個可選控制無法使用。",
+    "partial_hint": "目前 Prefab 的可選參數版本不同或不完整。",
+    "ready": "ShadowField 1.2.2 OSC 參數已就緒。",
+    "ready_hint": "此插件偵測到的所有控制均可使用。",
+    "dome_unavailable": "ShadowField 無法使用"
+  },
+  "presets": {
+    "builtin": "內建風格",
+    "applied": "已套用預設；略過 {skipped} 個不支援值。"
+  },
+  "preset": {
+    "official": "官方預設",
+    "soft": "柔影",
+    "crisp": "銳利",
+    "overhead": "頂光",
+    "cinematic": "電影感",
+    "volumetric": "體積霧",
+    "hatching": "網點",
+    "clean": "乾淨"
+  },
+  "maintenance": {
+    "title": "ShadowField 維護",
+    "reset_confirm": "要觸發 ShadowField 原生的參數重設嗎？",
+    "clear_confirm": "要觸發 ShadowField 原生的參數清除嗎？"
+  },
+  "favorites": {
+    "search": "搜尋",
+    "save": "保存目前",
+    "import": "匯入",
+    "export": "匯出",
+    "apply": "套用",
+    "rename": "重新命名",
+    "duplicate": "複製",
+    "delete": "刪除",
+    "name": "名稱",
+    "last_used": "最近使用",
+    "never": "尚未使用",
+    "hint": "收藏會保存支援範圍內的完整 ShadowField 狀態，包括顯示模式。",
+    "title": "ShadowField 預設庫",
+    "nothing_to_save": "請先偵測到 ShadowField，再保存收藏。",
+    "enter_name": "收藏名稱",
+    "error": "收藏操作失敗",
+    "saved": "已保存「{name}」",
+    "applied": "已套用「{name}」（略過 {skipped} 個不支援值）",
+    "delete_confirm": "要刪除「{name}」嗎？",
+    "imported": "已匯入 {count} 組收藏",
+    "import_too_large": "收藏檔太大，無法匯入。",
+    "exported": "收藏已匯出",
+    "json": "JSON",
+    "all_files": "所有檔案",
+    "defaults_applied": "已送出 ShadowField 官方預設值。"
+  },
+  "parameter": {
+    "ShF_EnableSync": "同步顯示",
+    "ShF_EnableLocal": "本機顯示",
+    "ShF_LocalOnly": "僅本機模式",
+    "ShF_Controller": "顯示控制器",
+    "ShF_CamOnly": "僅相機",
+    "ShF_ForGimmickCamera": "供 Gimmick 相機使用",
+    "ShF_WorldFix": "固定於世界",
+    "ShF_OffsetYaw": "偏航偏移",
+    "ShF_OffsetPitch": "俯仰偏移",
+    "ShF_Shadow": "落影強度",
+    "ShF_ShadowBlur": "落影模糊",
+    "ShF_Shade": "暗部",
+    "ShF_LightSize": "光場尺寸",
+    "ShF_AreaRadius": "區域半徑",
+    "ShF_EditAreaRadius": "編輯區域半徑",
+    "ShF_PBSize_Stretch": "PB 尺寸拉伸",
+    "ShF_PBSize_Squish": "PB 尺寸壓縮",
+    "ShF_AOIntensity": "AO 強度",
+    "ShF_AORange": "AO 範圍",
+    "ShF_Exposure": "曝光",
+    "ShF_Brightness": "亮度",
+    "ShF_Saturation": "飽和度",
+    "ShF_BloomIntensity": "光暈強度",
+    "ShF_BloomRange": "光暈範圍",
+    "ShF_BloomRed": "紅色光暈",
+    "ShF_BloomRand": "光暈隨機化",
+    "ShF_VolumeShadow": "體積落影",
+    "ShF_VolumeFogIntensity": "體積霧強度",
+    "ShF_Vignette": "暗角",
+    "ShF_LetterBox": "黑邊",
+    "ShF_Hatching": "網點",
+    "ShF_HatchingAngle": "網點角度",
+    "ShF_ParamReset": "重設參數",
+    "ShF_ParamClear": "清除參數"
+  }
+}

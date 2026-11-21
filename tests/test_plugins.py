@@ -167,6 +167,7 @@ class PluginManifestTests(unittest.TestCase):
                 "umhl_lighting_enhancer",
                 "llc_shader_controller",
                 "ochikage",
+                "shadowfield",
             ],
         )
         self.assertEqual(registry.errors, ())

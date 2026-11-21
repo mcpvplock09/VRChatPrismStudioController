@@ -1,0 +1,124 @@
+{
+  "title": "ShadowField OSC",
+  "redetect": "再検出",
+  "apply_defaults": "既定値に戻す",
+  "tab": {
+    "shadow": "シャドウ",
+    "effects": "エフェクト",
+    "presets": "プリセット"
+  },
+  "preview": {
+    "direction": "方向"
+  },
+  "shadow": {
+    "heading": "ShadowField ワークベンチ",
+    "modes": "表示とモード",
+    "direction": "方向オフセット",
+    "shadow": "影とライトフィールド",
+    "ambient": "環境光と露出",
+    "local": "ローカル専用コントロール",
+    "local_hint": "ShadowField では方向オフセットと PB サイズがローカル専用です。その他の表示は Prefab variant と元の同期パラメーターに依存します。"
+  },
+  "effects": {
+    "heading": "ShadowField エフェクト",
+    "bloom": "ブルーム",
+    "volume": "ボリュームシャドウとフォグ",
+    "composition": "ビネット、レターボックス、ハッチング"
+  },
+  "dome": {
+    "zenith": "+89° 天頂",
+    "horizon": "地平線 0°",
+    "readout": "ヨー {yaw}° · ピッチ {pitch}°"
+  },
+  "status": {
+    "missing": "この Avatar では ShadowField 1.2.2 を検出できません。",
+    "install": "ShadowField122.unitypackage を導入し、Prefab を Avatar に追加してアップロード後に再検出してください。",
+    "partial": "ShadowField を検出しました。任意コントロール {count} 個が利用できません。",
+    "partial_hint": "導入された Prefab の任意パラメーター構成が異なるか不完全です。",
+    "ready": "ShadowField 1.2.2 の OSC パラメーターを検出しました。",
+    "ready_hint": "このプラグインが検出したすべてのコントロールを利用できます。",
+    "dome_unavailable": "ShadowField 未検出"
+  },
+  "presets": {
+    "builtin": "内蔵ルック",
+    "applied": "プリセットを適用しました。未対応値 {skipped} 個をスキップしました。"
+  },
+  "preset": {
+    "official": "公式デフォルト",
+    "soft": "ソフトシャドウ",
+    "crisp": "シャープシャドウ",
+    "overhead": "天頂光",
+    "cinematic": "シネマ",
+    "volumetric": "ボリュメトリック",
+    "hatching": "ハッチング",
+    "clean": "クリーン"
+  },
+  "maintenance": {
+    "title": "ShadowField メンテナンス",
+    "reset_confirm": "ShadowField 本来のパラメーターリセットを実行しますか？",
+    "clear_confirm": "ShadowField 本来のパラメータークリアを実行しますか？"
+  },
+  "favorites": {
+    "search": "検索",
+    "save": "現在値を保存",
+    "import": "インポート",
+    "export": "エクスポート",
+    "apply": "適用",
+    "rename": "名前変更",
+    "duplicate": "複製",
+    "delete": "削除",
+    "name": "名前",
+    "last_used": "最終使用",
+    "never": "未使用",
+    "hint": "お気に入りは表示モードを含む、対応中の ShadowField 状態全体を保存します。",
+    "title": "ShadowField プリセット",
+    "nothing_to_save": "お気に入りを保存する前に ShadowField を検出してください。",
+    "enter_name": "お気に入り名",
+    "error": "お気に入りの操作に失敗しました",
+    "saved": "「{name}」を保存しました",
+    "applied": "「{name}」を適用しました（未対応値 {skipped} 個をスキップ）",
+    "delete_confirm": "「{name}」を削除しますか？",
+    "imported": "{count} 件のお気に入りをインポートしました",
+    "import_too_large": "お気に入りファイルが大きすぎます。",
+    "exported": "お気に入りをエクスポートしました",
+    "json": "JSON",
+    "all_files": "すべてのファイル",
+    "defaults_applied": "ShadowField 公式デフォルトを送信しました。"
+  },
+  "parameter": {
+    "ShF_EnableSync": "同期表示を有効化",
+    "ShF_EnableLocal": "ローカル表示を有効化",
+    "ShF_LocalOnly": "ローカル専用モード",
+    "ShF_Controller": "コントローラー表示",
+    "ShF_CamOnly": "カメラのみ",
+    "ShF_ForGimmickCamera": "ギミックカメラ向け",
+    "ShF_WorldFix": "ワールド固定",
+    "ShF_OffsetYaw": "ヨーオフセット",
+    "ShF_OffsetPitch": "ピッチオフセット",
+    "ShF_Shadow": "影の強さ",
+    "ShF_ShadowBlur": "影のぼかし",
+    "ShF_Shade": "シェード",
+    "ShF_LightSize": "ライトサイズ",
+    "ShF_AreaRadius": "エリア半径",
+    "ShF_EditAreaRadius": "エリア半径を編集",
+    "ShF_PBSize_Stretch": "PB サイズ伸長",
+    "ShF_PBSize_Squish": "PB サイズ圧縮",
+    "ShF_AOIntensity": "AO 強度",
+    "ShF_AORange": "AO 範囲",
+    "ShF_Exposure": "露出",
+    "ShF_Brightness": "明るさ",
+    "ShF_Saturation": "彩度",
+    "ShF_BloomIntensity": "ブルーム強度",
+    "ShF_BloomRange": "ブルーム範囲",
+    "ShF_BloomRed": "赤ブルーム",
+    "ShF_BloomRand": "ブルームランダム",
+    "ShF_VolumeShadow": "ボリュームシャドウ",
+    "ShF_VolumeFogIntensity": "ボリュームフォグ強度",
+    "ShF_Vignette": "ビネット",
+    "ShF_LetterBox": "レターボックス",
+    "ShF_Hatching": "ハッチング",
+    "ShF_HatchingAngle": "ハッチング角度",
+    "ShF_ParamReset": "パラメーターをリセット",
+    "ShF_ParamClear": "パラメーターをクリア"
+  }
+}

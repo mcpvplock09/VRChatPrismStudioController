@@ -13,7 +13,7 @@
 
 <p align="center">
   <img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D4">
-  <img alt="Version" src="https://img.shields.io/badge/version-2.5.0-blue">
+  <img alt="Version" src="https://img.shields.io/badge/version-2.6.0-blue">
   <img alt="License" src="https://img.shields.io/badge/license-MPL--2.0-green">
 </p>
 
@@ -96,12 +96,17 @@ For the VRChat Native camera, click `Enable VRChat Spout stream` in PSC to send 
 ### Integral Viewfinder + Captured Result
 
 > [!WARNING]
-> `IntegralCaptureBridge-1.0.0` has not been tested in the Unity Editor or VRChat. Only the package structure, metadata, editor-only configuration, and automated tests have been verified. Compatibility with specific Unity, NDMF, Modular Avatar, or Integral versions is not guaranteed. Back up the Unity project before use.
+> `IntegralCaptureBridge-1.1.0` passes a Unity 2022.3 synthetic NDMF build with NDMF 1.14.1 and Modular Avatar 1.17.1, including `.unitypackage` import. It has not been tested in VRChat itself for final HUD placement and `VRCSender1` isolation. Back up the Unity project before use.
 
-1. Install NDMF and Modular Avatar through VPM. Patch Integral with PrismStudio 1.17 UniversalPatcher, import `IntegralCaptureBridge-1.0.0.unitypackage` through `Assets → Import Package → Custom Package`, and upload the Avatar. The NDMF-only package adjusts the existing Integral Preview Display and adds no runtime component; VPM dependencies are not bundled.
-2. Run VRChat windowed or borderless. Open the official camera in Stream Camera mode and confirm `VRCSender1` is available.
-3. Select Integral in PSC and enable "Viewfinder + result". The live viewfinder is the main view and the captured result is a top-right inset; click the inset or use "Swap".
-4. If FOV, aspect ratio, or Avatar layout changes, use "Calibrate viewfinder" to frame the PrismStudio Integral Preview HUD again. The normalized crop is persisted.
+1. Add the extracted `IntegralCaptureBridge-1.1.0.zip` under ALCOM/VCC User Packages; if the PSC VPM repository is published, it can also be installed directly from that repository. Dependency resolution installs NDMF `1.14.1+` and Modular Avatar `1.17.1+` when missing. Manual installation can import `IntegralCaptureBridge-1.1.0.unitypackage`, but external dependencies still need VPM.
+2. Patch Integral with PrismStudio 1.17 UniversalPatcher.
+3. Drag `PSC Integral Capture Bridge.prefab` onto the Avatar and keep **Install bridge** enabled. Adjust the prefab's `Display Anchor` when a different HUD position or size is required.
+4. Build the Avatar normally with NDMF and upload it. The bridge prefab, marker, and MA Bone Proxy are removed from the build; remove the prefab or disable **Install bridge** to opt out.
+5. Run VRChat windowed or borderless. Open the official camera in Stream Camera mode and confirm `VRCSender1` is available.
+6. Select Integral in PSC and enable "Viewfinder + result". The live viewfinder is the main view and the captured result is a top-right inset; click the inset or use "Swap".
+7. If FOV, aspect ratio, or Avatar layout changes, use "Calibrate viewfinder" to frame the PrismStudio Integral Preview HUD again. The normalized crop is persisted.
+
+When upgrading from 1.0.0, remove the old standalone editor script or duplicate installation, import 1.1.0, and add the packaged prefab. Version 1.1.0 is strictly prefab-only: no enabled prefab means no automatic Avatar modification.
 
 The viewfinder uses Windows Graphics Capture when available and falls back to Win32 `PrintWindow`/`BitBlt` if the capture service is unavailable or fails to initialize. The result comes from VRChat's official-camera Spout output. PSC disables the user-camera UI mask before enabling its result stream so the UI-layer viewfinder does not contaminate the captured result.
 
@@ -141,7 +146,7 @@ While the bridge is installed, PSC hides Ochikage's native right-hand direction 
 ### Installer: Recommended for Most Users
 
 1. Open [GitHub Releases](https://github.com/mcpvplock09/VRChatPrismStudioController/releases).
-2. Download `VRChatPrismStudioController-2.5.0-Setup.exe`.
+2. Download `VRChatPrismStudioController-2.6.0-Setup.exe`.
 3. Run the installer.
 4. Select a desktop shortcut if desired and finish installation.
 
@@ -156,7 +161,7 @@ While the bridge is installed, PSC hides Ochikage's native right-hand direction 
 
 ### Portable ZIP
 
-1. Download `VRChatPrismStudioController-portable-2.5.0.zip`.
+1. Download `VRChatPrismStudioController-portable-2.6.0.zip`.
 2. **Extract it completely** to a local folder.
 3. Run `VRChatPrismStudioController.exe`.
 
@@ -194,11 +199,11 @@ You can also double-click `start.bat`. The old `python vrc_psc.py` entry point h
 
 ## Versions and Dependencies
 
-Last manual verification: **2026-11-19**.
+Last manual verification: **2026-11-22**.
 
 | Component | Version | Purpose |
 | --- | --- | --- |
-| PSC | `2.5.0` | Project version |
+| PSC | `2.6.0` | Project version |
 | Windows | 10 Pro 24H2 build `26100.4770`, AMD64 | Verified OS |
 | VRChat | Latest stable Steam release | Auto-updating; no fixed build |
 | PrismStudio | Latest official stable release | Not pinned; check official release notes |
@@ -212,6 +217,13 @@ Last manual verification: **2026-11-19**.
 | Inno Setup | `6.7.3` | Windows installer build |
 
 ## Version History
+
+### 2.6.0 — 2026-11-22
+
+- Added ShadowField OSC v1.0.0 with direct control of ShadowField 1.2.2 direction offsets, shadow, AO, exposure, bloom, volume effects, hatching, visibility modes, and favorites. No additional Unity bridge is required.
+- Upgraded Integral Capture Bridge to v1.1.0 with a removable Modular Avatar prefab and MA Bone Proxy; the NDMF build leaves no bridge prefab, marker, or runtime component behind.
+- Verified the Integral bridge with a Unity 2022.3, NDMF 1.14.1, and Modular Avatar 1.17.1 synthetic build and `.unitypackage` import; final in-game HUD placement and `VRCSender1` isolation remain unverified.
+- Added Integral bridge Unity compile/package-import verification scripts and clean package builds; automated coverage is now 254 tests.
 
 ### 2.5.0 — 2026-11-19
 
@@ -300,13 +312,14 @@ Releasing RMB stops keyboard control and focal-length wheel input.
 - Monitor / VRChat is a separate bottom-right panel whose width can be resized.
 - The bottom-right cards prefer a vertical layout and switch side by side when vertical space is limited.
 - The global toolbar switches the interface language and theme.
-- Plugins uses one scrollable plugin row. DecoVision v1.3.5b exposes 65 OSC controls, UMHL LightingEnhancer v1.3.0 adds 20 more, LLC Shader Controller v2.0.1 adds uncompressed direct LLC controls, and Ochikage OSC v1.0.2 adds native shadow controls with an optional bridge.
+- Plugins uses one scrollable plugin row. DecoVision v1.3.5b exposes 65 OSC controls, UMHL LightingEnhancer v1.3.0 adds 20 more, LLC Shader Controller v2.0.1 adds uncompressed direct LLC controls, Ochikage OSC v1.0.2 adds native shadow controls with an optional bridge, and ShadowField OSC v1.0.0 adds a pure-OSC ShadowField workbench.
 - DecoVision includes filter controls and a favorites library with save, rename, apply, search, reorder, import, and export.
 - DecoVision uses the Avatar's generated OSC parameters directly and requires no Unity component.
 - UMHL LightingEnhancer now uses LLC-style Light, Backlight, and Presets tabs with a fixed dome; Sunshine Flare is grouped into the Light page while all 20 OSC controls remain available.
 - LLC Shader Controller uses an LLC 2.12.2 static catalog to drive generated light, Kelvin temperature, direction, and advanced shader controls. It prefers expanded addresses, falls back to compressed Index/Value when needed, and reuses per-Avatar capability profiles until redetection is requested.
 - Ochikage OSC controls Ochikage 1.3.x Enable, Blur, RGBA, Local, Solid, and native right-hand direction capture. The optional `OchikageOscBridge-1.0.0.unitypackage` adds azimuth, elevation, XYZ framing, and orthographic scale; see "Ochikage OSC Unity Bridge" above for setup and use cases.
 - Native Ochikage controls work without the bridge. To opt in, import the bridge, add `PSC Ochikage OSC Bridge.prefab` under the Avatar, and keep **Install bridge** enabled. Uncheck it or remove the prefab to opt out. Vendor Ochikage assets are never rewritten or bundled.
+- ShadowField OSC uses the `ShF_*` parameters already exposed by ShadowField 1.2.2. Built-in looks preserve sync, local-only, camera, and world-fix modes, while favorites store the complete supported state.
 - UMHL, LLC, and Ochikage use a fixed left-side direction preview. The UMHL and LLC horizontal controls wrap 0–100%, and all three automatically stack the preview above the details in narrow layouts.
 - Valid sizes are saved and restored on the next launch.
 
@@ -373,7 +386,7 @@ python start.py --config-migration-test
 python start.py --smoke-test-seconds 5
 ```
 
-The current release uses 226 automated tests covering camera conversion, OSC, config, plugins, favorites, world logs, EXIF/XMP, preview rendering, and UI interactions.
+The current release uses 254 automated tests covering camera conversion, OSC, config, plugins, favorites, world logs, EXIF/XMP, preview rendering, and UI interactions.
 
 Build a release:
 
@@ -401,11 +414,11 @@ core/world/                Local VRChat process and world log tracking
 core/config/               Config v5, atomic writes, legacy migration
 core/startup/              Background tasks and service state
 ui/                        Tk UI, themes, and fonts
-plugins/                   Auto-discovered built-in plugins (DecoVision, UMHL, LLC Shader, and Ochikage)
+plugins/                   Auto-discovered built-in plugins (DecoVision, UMHL, LLC Shader, Ochikage, and ShadowField)
 lang/                      Four-language strings
 installer/                 Inno Setup and installer translations
 tests/                     Automated tests
-unity/IntegralCaptureBridge  Editor-only NDMF bridge for the Integral Preview HUD
+unity/IntegralCaptureBridge  MA prefab and NDMF build bridge for the Integral Preview HUD
 unity/OchikageOscBridge     Optional NDMF/Modular Avatar OSC bridge for Ochikage
 ```
 
@@ -428,7 +441,7 @@ When submitting an Issue or Pull Request, include:
 - Spout sender name and OSC settings.
 - Full error text and reproduction steps.
 
-Do not upload passwords, cookies, private logs, or sensitive photos. After changing code, run all 226 tests, the headless self-test, and a real Windows GUI smoke test.
+Do not upload passwords, cookies, private logs, or sensitive photos. After changing code, run all 254 tests, the headless self-test, and a real Windows GUI smoke test.
 
 ## AI Assistance
 
@@ -448,7 +461,7 @@ Manual testing is not a guarantee that the program is error-free. AI-assisted co
 - Duplicated, overcomplicated, or inconsistent implementations.
 - Tests covering only the happy path.
 
-Contributors should judge quality through code review, the 226 tests, real VRChat/PrismStudio testing, and manual photo inspection rather than treating AI generation or passing tests as a complete guarantee.
+Contributors should judge quality through code review, the 254 tests, real VRChat/PrismStudio testing, and manual photo inspection rather than treating AI generation or passing tests as a complete guarantee.
 
 ## License
 

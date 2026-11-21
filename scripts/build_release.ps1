@@ -81,7 +81,7 @@ if ($SmokeProcess.ExitCode -ne 0) {
     throw "Packaged EXE release smoke failed."
 }
 
-$PortableZip = Join-Path $Root "dist\VRChatPrismStudioController-portable-2.5.0.zip"
+$PortableZip = Join-Path $Root "dist\VRChatPrismStudioController-portable-2.6.0.zip"
 if (Test-Path -LiteralPath $PortableZip) {
     Remove-Item -LiteralPath $PortableZip -Force
 }
@@ -121,13 +121,13 @@ try {
 }
 
 Write-Host "[6/7] Packaging Unity bridge packages"
-$BridgeZip = Join-Path $Root "dist\IntegralCaptureBridge-1.0.0.zip"
+$BridgeZip = Join-Path $Root "dist\IntegralCaptureBridge-1.1.0.zip"
 if (Test-Path -LiteralPath $BridgeZip) {
     Remove-Item -LiteralPath $BridgeZip -Force
 }
 $BridgeSource = Join-Path $Root "unity\IntegralCaptureBridge\*"
 Compress-Archive -Path $BridgeSource -DestinationPath $BridgeZip -CompressionLevel Optimal
-$BridgePackage = Join-Path $Root "dist\IntegralCaptureBridge-1.0.0.unitypackage"
+$BridgePackage = Join-Path $Root "dist\IntegralCaptureBridge-1.1.0.unitypackage"
 & (Join-Path $Root "scripts\build_unitypackage.ps1") -OutputPath $BridgePackage
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $BridgePackage)) {
     throw "Unity package build failed."
@@ -159,7 +159,7 @@ Write-Host "[7/7] Building per-user installer"
 & (Join-Path $PSScriptRoot "build_installer.ps1") -Root $Root
 if ($LASTEXITCODE -ne 0) { throw "Inno Setup build failed." }
 
-$Installer = Join-Path $Root "dist\installer\VRChatPrismStudioController-2.5.0-Setup.exe"
+$Installer = Join-Path $Root "dist\installer\VRChatPrismStudioController-2.6.0-Setup.exe"
 $Checksums = Join-Path $Root "dist\SHA256SUMS.txt"
 $Artifacts = @(
     $PortableZip

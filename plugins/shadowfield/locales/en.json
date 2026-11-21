@@ -1,0 +1,124 @@
+{
+  "title": "ShadowField OSC",
+  "redetect": "Redetect",
+  "apply_defaults": "Apply defaults",
+  "tab": {
+    "shadow": "Shadow",
+    "effects": "Effects",
+    "presets": "Presets"
+  },
+  "preview": {
+    "direction": "Direction"
+  },
+  "shadow": {
+    "heading": "ShadowField workbench",
+    "modes": "Visibility and modes",
+    "direction": "Direction offset",
+    "shadow": "Shadow and light field",
+    "ambient": "Ambient and exposure",
+    "local": "Local pitch-black controls",
+    "local_hint": "Direction offsets and PB size are local-only in ShadowField. Other visibility depends on the prefab variant and the original synced parameters."
+  },
+  "effects": {
+    "heading": "ShadowField effects",
+    "bloom": "Bloom",
+    "volume": "Volume shadow and fog",
+    "composition": "Vignette, letterbox, and hatching"
+  },
+  "dome": {
+    "zenith": "+89° overhead",
+    "horizon": "Horizon 0°",
+    "readout": "Yaw {yaw}° · Pitch {pitch}°"
+  },
+  "status": {
+    "missing": "ShadowField 1.2.2 was not detected on this Avatar.",
+    "install": "Import ShadowField122.unitypackage, add its prefab to the Avatar, upload, then redetect.",
+    "partial": "ShadowField detected; {count} optional controls are unavailable.",
+    "partial_hint": "The installed prefab has a different or incomplete optional parameter set.",
+    "ready": "ShadowField 1.2.2 OSC parameters are ready.",
+    "ready_hint": "All controls detected by this plugin are available.",
+    "dome_unavailable": "ShadowField unavailable"
+  },
+  "presets": {
+    "builtin": "Built-in looks",
+    "applied": "Preset applied; {skipped} unsupported values were skipped."
+  },
+  "preset": {
+    "official": "Official default",
+    "soft": "Soft shadow",
+    "crisp": "Crisp shadow",
+    "overhead": "Overhead",
+    "cinematic": "Cinematic",
+    "volumetric": "Volumetric",
+    "hatching": "Hatching",
+    "clean": "Clean"
+  },
+  "maintenance": {
+    "title": "ShadowField maintenance",
+    "reset_confirm": "Trigger ShadowField's own parameter reset?",
+    "clear_confirm": "Trigger ShadowField's own parameter clear?"
+  },
+  "favorites": {
+    "search": "Search",
+    "save": "Save current",
+    "import": "Import",
+    "export": "Export",
+    "apply": "Apply",
+    "rename": "Rename",
+    "duplicate": "Duplicate",
+    "delete": "Delete",
+    "name": "Name",
+    "last_used": "Last used",
+    "never": "Never",
+    "hint": "Favorites store the complete supported ShadowField state, including visibility modes.",
+    "title": "ShadowField presets",
+    "nothing_to_save": "Detect ShadowField before saving a favorite.",
+    "enter_name": "Favorite name",
+    "error": "Favorite operation failed",
+    "saved": "Saved \"{name}\"",
+    "applied": "Applied \"{name}\" ({skipped} unsupported values skipped)",
+    "delete_confirm": "Delete \"{name}\"?",
+    "imported": "Imported {count} favorites",
+    "import_too_large": "The favorites file is too large.",
+    "exported": "Favorites exported",
+    "json": "JSON",
+    "all_files": "All files",
+    "defaults_applied": "Official ShadowField defaults sent."
+  },
+  "parameter": {
+    "ShF_EnableSync": "Enable sync visibility",
+    "ShF_EnableLocal": "Enable local visibility",
+    "ShF_LocalOnly": "Local-only mode",
+    "ShF_Controller": "Show controller gimmick",
+    "ShF_CamOnly": "Camera only",
+    "ShF_ForGimmickCamera": "For gimmick camera",
+    "ShF_WorldFix": "World fixed",
+    "ShF_OffsetYaw": "Yaw offset",
+    "ShF_OffsetPitch": "Pitch offset",
+    "ShF_Shadow": "Shadow strength",
+    "ShF_ShadowBlur": "Shadow blur",
+    "ShF_Shade": "Shade",
+    "ShF_LightSize": "Light size",
+    "ShF_AreaRadius": "Area radius",
+    "ShF_EditAreaRadius": "Edit area radius",
+    "ShF_PBSize_Stretch": "PB size stretch",
+    "ShF_PBSize_Squish": "PB size squish",
+    "ShF_AOIntensity": "AO intensity",
+    "ShF_AORange": "AO range",
+    "ShF_Exposure": "Exposure",
+    "ShF_Brightness": "Brightness",
+    "ShF_Saturation": "Saturation",
+    "ShF_BloomIntensity": "Bloom intensity",
+    "ShF_BloomRange": "Bloom range",
+    "ShF_BloomRed": "Red bloom",
+    "ShF_BloomRand": "Bloom randomization",
+    "ShF_VolumeShadow": "Volume shadow",
+    "ShF_VolumeFogIntensity": "Volume fog intensity",
+    "ShF_Vignette": "Vignette",
+    "ShF_LetterBox": "Letterbox",
+    "ShF_Hatching": "Hatching",
+    "ShF_HatchingAngle": "Hatching angle",
+    "ShF_ParamReset": "Reset parameters",
+    "ShF_ParamClear": "Clear parameters"
+  }
+}
