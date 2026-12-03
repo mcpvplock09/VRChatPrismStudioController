@@ -13,7 +13,7 @@
 
 <p align="center">
   <img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D4">
-  <img alt="Version" src="https://img.shields.io/badge/version-2.7.0-blue">
+  <img alt="Version" src="https://img.shields.io/badge/version-2.7.1-blue">
   <img alt="License" src="https://img.shields.io/badge/license-MPL--2.0-green">
 </p>
 
@@ -151,7 +151,7 @@ Bridge 會新增六個本機專用、非網路同步的 normalized float：
 ### 安裝檔：推薦給一般使用者
 
 1. 前往 [GitHub Releases](https://github.com/mcpvplock09/VRChatPrismStudioController/releases)。
-2. 下載 `VRChatPrismStudioController-2.7.0-Setup.exe`。
+2. 下載 `VRChatPrismStudioController-2.7.1-Setup.exe`。
 3. 執行安裝程式。
 4. 依需要勾選桌面捷徑，按完成。
 
@@ -169,7 +169,7 @@ Bridge 會新增六個本機專用、非網路同步的 normalized float：
 
 ### Portable ZIP
 
-1. 下載 `VRChatPrismStudioController-portable-2.7.0.zip`。
+1. 下載 `VRChatPrismStudioController-portable-2.7.1.zip`。
 2. **完整解壓縮**到本機資料夾。
 3. 執行資料夾內的 `VRChatPrismStudioController.exe`。
 
@@ -211,7 +211,7 @@ python start.py
 
 | 項目 | 版本 | 用途 |
 | --- | --- | --- |
-| PSC | `2.7.0` | 本專案版本 |
+| PSC | `2.7.1` | 本專案版本 |
 | Windows | 10 Pro 24H2 build `26100.4770`、AMD64 | 實測作業系統 |
 | VRChat | Steam 最新正式版 | VRChat 會自動更新，不固定 build |
 | PrismStudio | 官方最新正式版 | 不固定版本，請閱讀官方 release notes |
@@ -225,6 +225,11 @@ python start.py
 | Inno Setup | `6.7.3` | Windows installer build |
 
 ## 版本更新紀錄
+
+### 2.7.1 — 2026-12-03
+
+- 修正 Portable ZIP 在 packaged EXE smoke 後可能包含 `plugin-data/`、`config.json` 或 `vrcpsc.log` 的封裝順序問題。
+- Release 封裝現在會再次移除 runtime 使用者資料，避免插件狀態或 Avatar ID 進入公開下載檔。
 
 ### 2.7.0 — 2026-12-03
 

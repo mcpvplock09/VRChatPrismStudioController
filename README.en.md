@@ -13,7 +13,7 @@
 
 <p align="center">
   <img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D4">
-  <img alt="Version" src="https://img.shields.io/badge/version-2.7.0-blue">
+  <img alt="Version" src="https://img.shields.io/badge/version-2.7.1-blue">
   <img alt="License" src="https://img.shields.io/badge/license-MPL--2.0-green">
 </p>
 
@@ -146,7 +146,7 @@ While the bridge is installed, PSC hides Ochikage's native right-hand direction 
 ### Installer: Recommended for Most Users
 
 1. Open [GitHub Releases](https://github.com/mcpvplock09/VRChatPrismStudioController/releases).
-2. Download `VRChatPrismStudioController-2.7.0-Setup.exe`.
+2. Download `VRChatPrismStudioController-2.7.1-Setup.exe`.
 3. Run the installer.
 4. Select a desktop shortcut if desired and finish installation.
 
@@ -161,7 +161,7 @@ While the bridge is installed, PSC hides Ochikage's native right-hand direction 
 
 ### Portable ZIP
 
-1. Download `VRChatPrismStudioController-portable-2.7.0.zip`.
+1. Download `VRChatPrismStudioController-portable-2.7.1.zip`.
 2. **Extract it completely** to a local folder.
 3. Run `VRChatPrismStudioController.exe`.
 
@@ -203,7 +203,7 @@ Last manual verification: **2026-12-03**.
 
 | Component | Version | Purpose |
 | --- | --- | --- |
-| PSC | `2.7.0` | Project version |
+| PSC | `2.7.1` | Project version |
 | Windows | 10 Pro 24H2 build `26100.4770`, AMD64 | Verified OS |
 | VRChat | Latest stable Steam release | Auto-updating; no fixed build |
 | PrismStudio | Latest official stable release | Not pinned; check official release notes |
@@ -217,6 +217,11 @@ Last manual verification: **2026-12-03**.
 | Inno Setup | `6.7.3` | Windows installer build |
 
 ## Version History
+
+### 2.7.1 — 2026-12-03
+
+- Fixed Portable ZIP packaging order so the packaged EXE smoke cannot leave `plugin-data/`, `config.json`, or `vrcpsc.log` inside the public archive.
+- Release packaging now removes runtime user data again immediately before creating the download.
 
 ### 2.7.0 — 2026-12-03
 

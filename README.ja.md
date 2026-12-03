@@ -13,7 +13,7 @@
 
 <p align="center">
   <img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D4">
-  <img alt="Version" src="https://img.shields.io/badge/version-2.7.0-blue">
+  <img alt="Version" src="https://img.shields.io/badge/version-2.7.1-blue">
   <img alt="License" src="https://img.shields.io/badge/license-MPL--2.0-green">
 </p>
 
@@ -146,7 +146,7 @@ Bridge 導入中は PSC の Ochikage ネイティブ右手方向 button が非�
 ### インストーラー：一般ユーザー向け
 
 1. [GitHub Releases](https://github.com/mcpvplock09/VRChatPrismStudioController/releases) を開く。
-2. `VRChatPrismStudioController-2.7.0-Setup.exe` をダウンロードする。
+2. `VRChatPrismStudioController-2.7.1-Setup.exe` をダウンロードする。
 3. インストーラーを実行する。
 4. 必要ならデスクトップショートカットを選び、インストールを完了する。
 
@@ -161,7 +161,7 @@ Bridge 導入中は PSC の Ochikage ネイティブ右手方向 button が非�
 
 ### Portable ZIP
 
-1. `VRChatPrismStudioController-portable-2.7.0.zip` をダウンロードする。
+1. `VRChatPrismStudioController-portable-2.7.1.zip` をダウンロードする。
 2. ローカルフォルダーへ**完全に展開**する。
 3. 中の `VRChatPrismStudioController.exe` を実行する。
 
@@ -203,7 +203,7 @@ python start.py
 
 | 項目 | バージョン | 用途 |
 | --- | --- | --- |
-| PSC | `2.7.0` | 本プロジェクト |
+| PSC | `2.7.1` | 本プロジェクト |
 | Windows | 10 Pro 24H2 build `26100.4770`、AMD64 | 検証環境 |
 | VRChat | Steam 最新正式版 | 自動更新のため build 固定なし |
 | PrismStudio | 公式最新正式版 | 固定せず公式 release notes を確認 |
@@ -217,6 +217,11 @@ python start.py
 | Inno Setup | `6.7.3` | Windows installer build |
 
 ## バージョン履歴
+
+### 2.7.1 — 2026-12-03
+
+- packaged EXE smoke 後に `plugin-data/`、`config.json`、`vrcpsc.log` が Portable ZIP へ残る packaging 順序を修正しました。
+- 公開 archive 作成直前に runtime のユーザーデータを再度削除します。
 
 ### 2.7.0 — 2026-12-03
 
