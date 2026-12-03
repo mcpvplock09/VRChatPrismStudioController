@@ -1,5 +1,5 @@
 #define AppName "VRChat Prism Studio Controller"
-#define AppVersion "2.6.0"
+#define AppVersion "2.7.0"
 #define AppPublisher "VRChat Prism Studio Controller"
 #define AppExeName "VRChatPrismStudioController.exe"
 

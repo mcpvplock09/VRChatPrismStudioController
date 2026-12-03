@@ -13,7 +13,7 @@
 
 <p align="center">
   <img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D4">
-  <img alt="Version" src="https://img.shields.io/badge/version-2.6.0-blue">
+  <img alt="Version" src="https://img.shields.io/badge/version-2.7.0-blue">
   <img alt="License" src="https://img.shields.io/badge/license-MPL--2.0-green">
 </p>
 
@@ -146,7 +146,7 @@ While the bridge is installed, PSC hides Ochikage's native right-hand direction 
 ### Installer: Recommended for Most Users
 
 1. Open [GitHub Releases](https://github.com/mcpvplock09/VRChatPrismStudioController/releases).
-2. Download `VRChatPrismStudioController-2.6.0-Setup.exe`.
+2. Download `VRChatPrismStudioController-2.7.0-Setup.exe`.
 3. Run the installer.
 4. Select a desktop shortcut if desired and finish installation.
 
@@ -161,7 +161,7 @@ While the bridge is installed, PSC hides Ochikage's native right-hand direction 
 
 ### Portable ZIP
 
-1. Download `VRChatPrismStudioController-portable-2.6.0.zip`.
+1. Download `VRChatPrismStudioController-portable-2.7.0.zip`.
 2. **Extract it completely** to a local folder.
 3. Run `VRChatPrismStudioController.exe`.
 
@@ -199,11 +199,11 @@ You can also double-click `start.bat`. The old `python vrc_psc.py` entry point h
 
 ## Versions and Dependencies
 
-Last manual verification: **2026-11-22**.
+Last manual verification: **2026-12-03**.
 
 | Component | Version | Purpose |
 | --- | --- | --- |
-| PSC | `2.6.0` | Project version |
+| PSC | `2.7.0` | Project version |
 | Windows | 10 Pro 24H2 build `26100.4770`, AMD64 | Verified OS |
 | VRChat | Latest stable Steam release | Auto-updating; no fixed build |
 | PrismStudio | Latest official stable release | Not pinned; check official release notes |
@@ -217,6 +217,14 @@ Last manual verification: **2026-11-22**.
 | Inno Setup | `6.7.3` | Windows installer build |
 
 ## Version History
+
+### 2.7.0 — 2026-12-03
+
+- Added 4K/8K menu capture for VirtualLens2; PSC switches resolution, waits 750 ms, then triggers the VRChat official-camera capture.
+- High-resolution capture restores 1080p after the photo arrives, after the 15-second timeout, on cancellation, or when the application closes.
+- The high-resolution menu appears only for the VirtualLens2 profile and remembers the preferred 4K/8K choice.
+- Fixed the photo watcher missing new files inside an existing dated subfolder because its root-directory mtime cache never changed.
+- Expanded automated coverage to 261 tests for the high-resolution sequence, timers, cancellation, camera restrictions, and nested-folder photo detection.
 
 ### 2.6.0 — 2026-11-22
 
@@ -298,6 +306,17 @@ To avoid moving the camera while typing or operating normal UI, **camera keyboar
 | Left click on preview | Set focus in Point AF or Manual Focus |
 
 Releasing RMB stops keyboard control and focal-length wheel input.
+
+### VirtualLens2 High-Resolution Capture
+
+The VirtualLens2 profile exposes a 4K/8K capture menu. After selecting a resolution, PSC:
+
+1. Temporarily switches the VirtualLens2 resolution.
+2. Waits 750 ms for the new resolution to settle.
+3. Triggers VRChat's official-camera capture.
+4. Waits for the new photo and restores 1080p on success, after 15 seconds, on cancellation, or when the application closes.
+
+Normal and high-resolution capture controls are disabled while the sequence is active. Other camera profiles do not show this menu.
 
 ### Focus Box
 
@@ -386,7 +405,7 @@ python start.py --config-migration-test
 python start.py --smoke-test-seconds 5
 ```
 
-The current release uses 254 automated tests covering camera conversion, OSC, config, plugins, favorites, world logs, EXIF/XMP, preview rendering, and UI interactions.
+The current release uses 261 automated tests covering camera conversion, OSC, config, plugins, favorites, world logs, EXIF/XMP, preview rendering, and UI interactions.
 
 Build a release:
 
@@ -441,7 +460,7 @@ When submitting an Issue or Pull Request, include:
 - Spout sender name and OSC settings.
 - Full error text and reproduction steps.
 
-Do not upload passwords, cookies, private logs, or sensitive photos. After changing code, run all 254 tests, the headless self-test, and a real Windows GUI smoke test.
+Do not upload passwords, cookies, private logs, or sensitive photos. After changing code, run all 261 tests, the headless self-test, and a real Windows GUI smoke test.
 
 ## AI Assistance
 
@@ -461,7 +480,7 @@ Manual testing is not a guarantee that the program is error-free. AI-assisted co
 - Duplicated, overcomplicated, or inconsistent implementations.
 - Tests covering only the happy path.
 
-Contributors should judge quality through code review, the 254 tests, real VRChat/PrismStudio testing, and manual photo inspection rather than treating AI generation or passing tests as a complete guarantee.
+Contributors should judge quality through code review, the 261 tests, real VRChat/PrismStudio testing, and manual photo inspection rather than treating AI generation or passing tests as a complete guarantee.
 
 ## License
 

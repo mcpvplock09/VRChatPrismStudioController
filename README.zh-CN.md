@@ -13,7 +13,7 @@
 
 <p align="center">
   <img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D4">
-  <img alt="Version" src="https://img.shields.io/badge/version-2.6.0-blue">
+  <img alt="Version" src="https://img.shields.io/badge/version-2.7.0-blue">
   <img alt="License" src="https://img.shields.io/badge/license-MPL--2.0-green">
 </p>
 
@@ -146,7 +146,7 @@ Bridge 会新增六个仅本机、不同步网络的标准化 float：Azimuth `-
 ### 安装包：推荐给普通用户
 
 1. 前往 [GitHub Releases](https://github.com/mcpvplock09/VRChatPrismStudioController/releases)。
-2. 下载 `VRChatPrismStudioController-2.6.0-Setup.exe`。
+2. 下载 `VRChatPrismStudioController-2.7.0-Setup.exe`。
 3. 运行安装程序。
 4. 按需勾选桌面快捷方式，完成安装。
 
@@ -164,7 +164,7 @@ Bridge 会新增六个仅本机、不同步网络的标准化 float：Azimuth `-
 
 ### Portable ZIP
 
-1. 下载 `VRChatPrismStudioController-portable-2.6.0.zip`。
+1. 下载 `VRChatPrismStudioController-portable-2.7.0.zip`。
 2. **完整解压**到本机文件夹。
 3. 运行 `VRChatPrismStudioController.exe`。
 
@@ -202,11 +202,11 @@ python start.py
 
 ## 版本与依赖
 
-最后人工验证日期：**2026-11-22**。
+最后人工验证日期：**2026-12-03**。
 
 | 项目 | 版本 | 用途 |
 | --- | --- | --- |
-| PSC | `2.6.0` | 本项目版本 |
+| PSC | `2.7.0` | 本项目版本 |
 | Windows | 10 Pro 24H2 build `26100.4770`、AMD64 | 实测系统 |
 | VRChat | Steam 最新正式版 | 自动更新，不固定 build |
 | PrismStudio | 官方最新正式版 | 不固定版本，请阅读官方 release notes |
@@ -220,6 +220,14 @@ python start.py
 | Inno Setup | `6.7.3` | Windows installer build |
 
 ## 版本更新记录
+
+### 2.7.0 — 2026-12-03
+
+- VirtualLens2 新增 4K／8K 高分辨率拍摄菜单；切换分辨率后等待 750 ms，再触发 VRChat 官方相机拍摄。
+- 高分辨率拍摄在成功收到照片、15 秒超时、取消或关闭程序时自动恢复 1080p。
+- 高分辨率菜单仅对 VirtualLens2 profile 显示，并记住上次选择的 4K／8K 偏好。
+- 修正照片 watcher 只依赖根目录 mtime 缓存，导致已有月份子文件夹内新照片无法被发现的问题。
+- 自动测试扩展至 261 项，覆盖高分辨率流程、计时器、取消、相机限制与子文件夹照片检测。
 
 ### 2.6.0 — 2026-11-22
 
@@ -301,6 +309,17 @@ python start.py
 | 左键点击预览 | 在 Point AF／Manual Focus 设置焦点 |
 
 松开右键后，键盘与焦距滚轮控制会停止。
+
+### VirtualLens2 高分辨率拍摄
+
+VirtualLens2 profile 会显示 4K／8K 拍摄菜单。选择后，PSC 会：
+
+1. 临时切换 VirtualLens2 分辨率。
+2. 等待 750 ms，让新分辨率完成应用。
+3. 触发 VRChat 官方相机拍摄。
+4. 等待新照片，并在成功、15 秒超时、取消或关闭程序时恢复 1080p。
+
+拍摄期间普通与高分辨率拍摄按钮会暂时禁用。其他相机 profile 不显示此菜单。
 
 ### 对焦框
 
@@ -391,7 +410,7 @@ python start.py --config-migration-test
 python start.py --smoke-test-seconds 5
 ```
 
-当前版本使用 254 项自动测试验证相机换算、OSC、Config、插件、收藏、世界 log、EXIF／XMP、预览与 UI 交互。
+当前版本使用 261 项自动测试验证相机换算、OSC、Config、插件、收藏、世界 log、EXIF／XMP、预览与 UI 交互。
 
 构建 release：
 
@@ -446,7 +465,7 @@ unity/OchikageOscBridge     Ochikage 的可选 NDMF／Modular Avatar OSC bridge
 - Spout sender 名称与 OSC 设置。
 - 完整错误信息与重现步骤。
 
-请勿上传账号密码、Cookie、私人 log 或含敏感信息的照片。修改代码后请运行 254 项测试、headless self-test 与真实 Windows GUI smoke test。
+请勿上传账号密码、Cookie、私人 log 或含敏感信息的照片。修改代码后请运行 261 项测试、headless self-test 与真实 Windows GUI smoke test。
 
 ## AI Assistance
 
@@ -466,7 +485,7 @@ unity/OchikageOscBridge     Ochikage 的可选 NDMF／Modular Avatar OSC bridge
 - 重复、过度复杂或不一致的实现。
 - 测试只覆盖 happy path，忽略真实第三方环境。
 
-后续贡献者应通过 code review、254 项测试、真实 VRChat／PrismStudio 环境测试与人工照片检查判断质量，不应把 AI 生成或测试通过视为完整保证。
+后续贡献者应通过 code review、261 项测试、真实 VRChat／PrismStudio 环境测试与人工照片检查判断质量，不应把 AI 生成或测试通过视为完整保证。
 
 ## License
 

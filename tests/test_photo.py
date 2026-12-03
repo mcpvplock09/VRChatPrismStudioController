@@ -11,6 +11,7 @@ from PIL import Image
 
 from core.photo.exif_writer import PhotoMetadataWriter
 from core.photo.metadata import PhotoCaptureMetadata
+from core.photo.watcher import VRChatPhotoWatcher
 
 
 def image_bytes(image: Image.Image) -> bytes:
@@ -119,6 +120,36 @@ class PhotoMetadataTests(unittest.TestCase):
                 first.count(b"http://ns.adobe.com/xap/1.0/"),
                 second.count(b"http://ns.adobe.com/xap/1.0/"),
             )
+
+    def test_watcher_finds_new_photo_inside_existing_month_directory(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            photo_root = Path(temp_dir) / "VRChat"
+            month_dir = photo_root / "2026-11"
+            month_dir.mkdir(parents=True)
+            first = month_dir / "first.png"
+            Image.new("RGB", (16, 16), (20, 30, 40)).save(
+                first,
+                format="PNG",
+            )
+
+            watcher = VRChatPhotoWatcher(photo_root)
+            watcher.initialize_baseline()
+            root_mtime_ns = photo_root.stat().st_mtime_ns
+            second = month_dir / "second.png"
+            Image.new("RGB", (16, 16), (50, 60, 70)).save(
+                second,
+                format="PNG",
+            )
+            # Reproduce the stale cache condition: adding a file inside the
+            # month folder does not require the photo root mtime to change.
+            os.utime(photo_root, ns=(root_mtime_ns, root_mtime_ns))
+
+            tagged = watcher.scan_once()
+
+            self.assertEqual([path for path, _metadata in tagged], [second])
+            result = PhotoMetadataWriter.read_metadata(second)
+            self.assertEqual(result["model"], "VRCLens")
+            self.assertIn("vrc_metadata", result)
 
 
 if __name__ == "__main__":

@@ -15,6 +15,7 @@ from core.preview.types import GuideLineType
 
 
 CONFIG_SCHEMA_VERSION = 5
+HIGHRES_CAPTURE_RESOLUTIONS = ("4k", "8k")
 LANGUAGES = ("auto", "en", "zh-TW", "zh-CN", "ja")
 THEME_VALUES = ("auto", "dark", "light")
 WORKSPACE_TABS = ("camera", "plugins")
@@ -160,11 +161,18 @@ class CameraConfig:
     profile: str = ClientCameraType.VRCLENS.value
     lens: LensConfig = field(default_factory=LensConfig)
     adapters: dict[str, dict[str, Any]] = field(default_factory=dict)
+    highres_capture_resolution: str = "8k"
 
     @classmethod
     def from_dict(cls, raw: Mapping[str, Any]) -> "CameraConfig":
         profile_value = _str(raw.get("profile"), ClientCameraType.VRCLENS.value)
         profile = CLIENT_CAMERA_TYPE_ALIASES.get(profile_value, ClientCameraType.VRCLENS)
+        highres_resolution = _str(
+            raw.get("highres_capture_resolution"),
+            "8k",
+        ).lower()
+        if highres_resolution not in HIGHRES_CAPTURE_RESOLUTIONS:
+            highres_resolution = "8k"
         adapters_raw = _mapping(raw.get("adapters"))
         adapters: dict[str, dict[str, Any]] = {}
         for key, value in adapters_raw.items():
@@ -174,6 +182,7 @@ class CameraConfig:
             profile=profile.value,
             lens=LensConfig.from_dict(_mapping(raw.get("lens"))),
             adapters=adapters,
+            highres_capture_resolution=highres_resolution,
         )
 
 

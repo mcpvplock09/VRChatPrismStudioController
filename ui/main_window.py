@@ -149,6 +149,7 @@ class DesktopApplication(
             hotkey_config=hotkeys,
             adapter_settings=config.camera.adapters,
         )
+        self._init_highres_capture_state()
         self.world_tracker = VRChatLogWorldTracker(
             config.paths.vrchat_log_dir or None,
             poll_interval_sec=1.0,
@@ -933,7 +934,14 @@ class DesktopApplication(
                     )
                 )
             elif event == "photo_tagged":
-                self.status_var.set(self.tr("metadata.write_success", name=value))
+                path = value if isinstance(value, Path) else Path(str(value))
+                if not self._on_highres_photo_ready(path):
+                    self.status_var.set(
+                        self.tr(
+                            "metadata.write_success",
+                            name=path.name,
+                        )
+                    )
             elif event in ("plugin_osc", "plugin_avatar_change"):
                 self.plugin_workspace.drain_event(event, value)
 
@@ -1004,6 +1012,7 @@ class DesktopApplication(
             (value for value in ClientCameraType if value.display_name == display),
             ClientCameraType.VRCLENS,
         )
+        self._cancel_highres_capture(announce=False)
         try:
             self.camera.set_camera_type(profile, send_now=True)
         except Exception as exc:
@@ -1018,6 +1027,7 @@ class DesktopApplication(
             return
         self.config.camera.profile = profile.value
         self.adapter_settings_builder.refresh()
+        self._refresh_highres_capture_control()
         self._refresh_integral_controls()
         self._refresh_integral_status_texts()
         self.zoom_var.set(self.camera.state.zoom_radial)
@@ -1123,7 +1133,7 @@ class DesktopApplication(
 
     def _on_photo_tagged(self, path: Path, _metadata: PhotoCaptureMetadata) -> None:
         if not self.closing:
-            self._service_queue.put(("photo_tagged", path.name))
+            self._service_queue.put(("photo_tagged", path))
 
     def _on_metadata_change(self) -> None:
         keywords = [
@@ -1211,7 +1221,7 @@ class DesktopApplication(
             label.pack(padx=18, pady=(18, 8))
         ttk.Label(
             dialog,
-            text=self.tr("app.version", version="2.6.0"),
+            text=self.tr("app.version", version="2.7.0"),
             anchor="center",
         ).pack(padx=18, pady=(0, 18))
 
@@ -1234,6 +1244,7 @@ class DesktopApplication(
             values=[self.tr(f"theme.{value}") for value in ("auto", "dark", "light")]
         )
         self.adapter_settings_builder.refresh()
+        self._refresh_highres_capture_control()
         if hasattr(self, "plugin_workspace"):
             self.plugin_workspace.refresh_texts()
         self._refresh_integral_controls()
@@ -1346,6 +1357,7 @@ class DesktopApplication(
     def _on_close(self) -> None:
         if self.closing:
             return
+        self._cancel_highres_capture(announce=False)
         self._flush_save()
         self.closing = True
         self._preview_stop.set()

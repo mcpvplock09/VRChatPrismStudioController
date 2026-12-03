@@ -119,6 +119,31 @@ class ConfigTests(unittest.TestCase):
         restored = AppConfigV2.from_dict(config.to_dict())
         self.assertEqual(restored.camera.adapters, config.camera.adapters)
 
+    def test_highres_capture_resolution_round_trip_and_validation(self) -> None:
+        config = AppConfigV2.from_dict(
+            {
+                "camera": {
+                    "highres_capture_resolution": "4K",
+                }
+            }
+        )
+        self.assertEqual(config.camera.highres_capture_resolution, "4k")
+        restored = AppConfigV2.from_dict(config.to_dict())
+        self.assertEqual(restored.camera.highres_capture_resolution, "4k")
+
+        invalid = AppConfigV2.from_dict(
+            {
+                "camera": {
+                    "highres_capture_resolution": "1440p",
+                }
+            }
+        )
+        self.assertEqual(invalid.camera.highres_capture_resolution, "8k")
+        self.assertEqual(
+            AppConfigV2().camera.highres_capture_resolution,
+            "8k",
+        )
+
     def test_integral_capture_settings_round_trip_and_validate(self) -> None:
         config = AppConfigV2.from_dict(
             {

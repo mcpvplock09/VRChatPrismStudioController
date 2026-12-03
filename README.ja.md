@@ -13,7 +13,7 @@
 
 <p align="center">
   <img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D4">
-  <img alt="Version" src="https://img.shields.io/badge/version-2.6.0-blue">
+  <img alt="Version" src="https://img.shields.io/badge/version-2.7.0-blue">
   <img alt="License" src="https://img.shields.io/badge/license-MPL--2.0-green">
 </p>
 
@@ -146,7 +146,7 @@ Bridge 導入中は PSC の Ochikage ネイティブ右手方向 button が非�
 ### インストーラー：一般ユーザー向け
 
 1. [GitHub Releases](https://github.com/mcpvplock09/VRChatPrismStudioController/releases) を開く。
-2. `VRChatPrismStudioController-2.6.0-Setup.exe` をダウンロードする。
+2. `VRChatPrismStudioController-2.7.0-Setup.exe` をダウンロードする。
 3. インストーラーを実行する。
 4. 必要ならデスクトップショートカットを選び、インストールを完了する。
 
@@ -161,7 +161,7 @@ Bridge 導入中は PSC の Ochikage ネイティブ右手方向 button が非�
 
 ### Portable ZIP
 
-1. `VRChatPrismStudioController-portable-2.6.0.zip` をダウンロードする。
+1. `VRChatPrismStudioController-portable-2.7.0.zip` をダウンロードする。
 2. ローカルフォルダーへ**完全に展開**する。
 3. 中の `VRChatPrismStudioController.exe` を実行する。
 
@@ -199,11 +199,11 @@ python start.py
 
 ## バージョンと依存関係
 
-最終手動検証日：**2026-11-22**。
+最終手動検証日：**2026-12-03**。
 
 | 項目 | バージョン | 用途 |
 | --- | --- | --- |
-| PSC | `2.6.0` | 本プロジェクト |
+| PSC | `2.7.0` | 本プロジェクト |
 | Windows | 10 Pro 24H2 build `26100.4770`、AMD64 | 検証環境 |
 | VRChat | Steam 最新正式版 | 自動更新のため build 固定なし |
 | PrismStudio | 公式最新正式版 | 固定せず公式 release notes を確認 |
@@ -217,6 +217,14 @@ python start.py
 | Inno Setup | `6.7.3` | Windows installer build |
 
 ## バージョン履歴
+
+### 2.7.0 — 2026-12-03
+
+- VirtualLens2 に 4K／8K 高解像度撮影 menu を追加し、解像度切替後 750 ms 待って VRChat 公式カメラ撮影を実行します。
+- 新しい写真を検出した場合、15 秒 timeout、キャンセル、アプリ終了のいずれでも 1080p へ自動復帰します。
+- 高解像度 menu は VirtualLens2 profile のみ表示し、最後に選んだ 4K／8K 設定を保存します。
+- 既存の月別 folder 内に追加された写真を root mtime cache が検出できない問題を修正しました。
+- 高解像度 sequence、timer、cancel、camera restriction、nested folder photo detection を含む自動テストを 261 件に拡張しました。
 
 ### 2.6.0 — 2026-11-22
 
@@ -298,6 +306,17 @@ python start.py
 | プレビューを左クリック | Point AF／Manual Focus で焦点を設定 |
 
 RMB を離すと、キーボードと焦点距離ホイール操作は停止します。
+
+### VirtualLens2 高解像度撮影
+
+VirtualLens2 profile では 4K／8K 撮影 menu が表示されます。解像度を選ぶと PSC は次の順に処理します。
+
+1. VirtualLens2 の解像度を一時的に切り替える。
+2. 新しい解像度が反映されるまで 750 ms 待つ。
+3. VRChat 公式カメラの撮影を実行する。
+4. 新しい写真を待ち、成功、15 秒 timeout、cancel、アプリ終了のいずれかで 1080p に戻す。
+
+Sequence 中は通常撮影と高解像度撮影の button が無効になります。他の camera profile ではこの menu を表示しません。
 
 ### AF 枠
 
@@ -386,7 +405,7 @@ python start.py --config-migration-test
 python start.py --smoke-test-seconds 5
 ```
 
-現在のバージョンは 254 件の自動テストで、カメラ変換、OSC、Config、プラグイン、お気に入り、ワールド log、EXIF／XMP、プレビュー、UI 操作を検証しています。
+現在のバージョンは 261 件の自動テストで、カメラ変換、OSC、Config、プラグイン、お気に入り、ワールド log、EXIF／XMP、プレビュー、UI 操作を検証しています。
 
 ```powershell
 python -m pip install -r requirements-dev.txt
@@ -439,7 +458,7 @@ Issue／Pull Request には次を含めてください。
 - Spout sender 名、OSC 設定。
 - 完全なエラーと再現手順。
 
-パスワード、Cookie、個人 log、機密写真をアップロードしないでください。コード変更後は 254 件のテスト、headless self-test、実際の Windows GUI smoke test を実行してください。
+パスワード、Cookie、個人 log、機密写真をアップロードしないでください。コード変更後は 261 件のテスト、headless self-test、実際の Windows GUI smoke test を実行してください。
 
 ## AI Assistance
 
@@ -459,7 +478,7 @@ Issue／Pull Request には次を含めてください。
 - 重複、過剰な複雑化、一貫性のない実装。
 - happy path だけのテスト。
 
-貢献者は code review、254 件のテスト、実際の VRChat／PrismStudio 環境、人の写真確認で品質を判断し、AI 生成やテスト成功だけを完全な保証にしないでください。
+貢献者は code review、261 件のテスト、実際の VRChat／PrismStudio 環境、人の写真確認で品質を判断し、AI 生成やテスト成功だけを完全な保証にしないでください。
 
 ## License
 
