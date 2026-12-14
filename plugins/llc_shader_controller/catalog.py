@@ -87,6 +87,26 @@ class LLCShaderCapability:
     note: str = ""
 
 
+@dataclass(frozen=True, slots=True)
+class LLCColorGroup:
+    group_id: str
+    label_key: str
+    ui_group: str
+    rgb_keys: tuple[str, str, str]
+    intensity_key: str
+    alpha_key: str = ""
+
+    @property
+    def controlled_keys(self) -> frozenset[str]:
+        keys = {*self.rgb_keys, self.intensity_key}
+        if self.alpha_key:
+            keys.add(self.alpha_key)
+        return frozenset(keys)
+
+    def has_complete_rgb(self, supported: set[str]) -> bool:
+        return all(key in supported for key in self.rgb_keys)
+
+
 SHADER_CAPABILITIES = (
     LLCShaderCapability("general", "General", True),
     LLCShaderCapability("lilToon", "lilToon", True),
@@ -1074,6 +1094,66 @@ CATALOG_BY_ID = {spec.control_id: spec for spec in CATALOG}
 CONTROL_IDS = frozenset(CATALOG_BY_ID)
 DEFAULT_VALUES = {spec.control_id: spec.default for spec in CATALOG}
 
+COLOR_UI_GROUPS = (
+    LLCColorGroup(
+        "lil_backlight_color",
+        "plugins.llc_shader_controller.color_group.lil_backlight",
+        "backlight",
+        (
+            "backlight_color_r",
+            "backlight_color_g",
+            "backlight_color_b",
+        ),
+        "backlight_strength",
+    ),
+    LLCColorGroup(
+        "lil_rim_color",
+        "plugins.llc_shader_controller.color_group.lil_rimlight",
+        "backlight_advanced",
+        (
+            "rimlight_color_r",
+            "rimlight_color_g",
+            "rimlight_color_b",
+        ),
+        "rimlight_color_intensity",
+        "rimlight_color_a",
+    ),
+    LLCColorGroup(
+        "lil_distance_fade_rim_color",
+        "plugins.llc_shader_controller.color_group."
+        "lil_distance_fade_rimlight",
+        "backlight_advanced",
+        (
+            "distance_fade_rim_color_r",
+            "distance_fade_rim_color_g",
+            "distance_fade_rim_color_b",
+        ),
+        "distance_fade_rim_color_intensity",
+    ),
+    LLCColorGroup(
+        "poi_backlight_color",
+        "plugins.llc_shader_controller.color_group.poi_backlight",
+        "poiyomi_backlight",
+        (
+            "poi_backlight_color_r",
+            "poi_backlight_color_g",
+            "poi_backlight_color_b",
+        ),
+        "poi_backlight_strength",
+        "poi_backlight_color_a",
+    ),
+)
+
+COLOR_UI_GROUPS_BY_ID = {
+    group.group_id: group
+    for group in COLOR_UI_GROUPS
+}
+COLOR_GROUP_BY_CONTROL_ID = {
+    key: group.group_id
+    for group in COLOR_UI_GROUPS
+    for key in group.controlled_keys
+}
+
 
 def controls_for_section(section_id: str) -> tuple[LLCParameterSpec, ...]:
     return tuple(spec for spec in CATALOG if spec.section == section_id)
@@ -1083,8 +1163,29 @@ def controls_for_group(group_id: str) -> tuple[LLCParameterSpec, ...]:
     return tuple(spec for spec in CATALOG if spec.ui_group == group_id)
 
 
+def color_groups_for_ui_group(
+    ui_group: str,
+) -> tuple[LLCColorGroup, ...]:
+    return tuple(
+        group
+        for group in COLOR_UI_GROUPS
+        if group.ui_group == ui_group
+    )
+
+
 assert len(CATALOG) == len(CATALOG_BY_ID)
 assert len({spec.path for spec in CATALOG}) == len(CATALOG)
+assert len(COLOR_UI_GROUPS) == 4
+assert len(COLOR_UI_GROUPS_BY_ID) == len(COLOR_UI_GROUPS)
+assert all(
+    len(group.rgb_keys) == 3
+    and all(key in CATALOG_BY_ID for key in group.controlled_keys)
+    and all(
+        CATALOG_BY_ID[key].color_group == group.group_id
+        for key in group.rgb_keys
+    )
+    for group in COLOR_UI_GROUPS
+)
 assert len({shader.shader_id for shader in SHADER_CAPABILITIES}) == len(
     SHADER_CAPABILITIES
 )

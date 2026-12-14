@@ -262,6 +262,16 @@ def apply_obs_ttk_theme(
     )
     style.configure("TLabel", background=palette.bg_dock, foreground=palette.fg_primary)
     style.configure(
+        "Heading.TLabel",
+        background=palette.bg_dock,
+        foreground=palette.fg_primary,
+    )
+    style.configure(
+        "Accent.TLabel",
+        background=palette.bg_dock,
+        foreground=palette.accent_light,
+    )
+    style.configure(
         "Secondary.TLabel",
         background=palette.bg_dock,
         foreground=palette.fg_secondary,

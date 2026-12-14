@@ -311,6 +311,36 @@ class CameraController:
         with self._lock:
             return self.calibration.radial_to_exposure_ev(self.state.exposure_radial)
 
+    def snapshot_vl2_capture_baseline(self) -> Tuple[Any, float, float]:
+        """Read the VirtualLens2 resolution and exposure as one locked snapshot."""
+        with self._lock:
+            if self.camera_type != ClientCameraType.VIRTUALLENS2:
+                raise ValueError("VirtualLens2 is not the active camera")
+            resolution = self.camera_adapter.resolve_resolution(
+                self.state.adapter_values.get("resolution")
+            )
+            if resolution is None:
+                return None, 0.5, self.calibration.radial_to_exposure_ev(0.5)
+            radial = clamp01(float(self.state.exposure_radial))
+            return (
+                resolution,
+                radial,
+                self.calibration.radial_to_exposure_ev(radial),
+            )
+
+    def set_exposure_radial(
+        self,
+        exposure_radial: float,
+        send_now: bool = True,
+    ) -> float:
+        """Restore a raw OSC exposure value without an EV round trip."""
+        with self._lock:
+            self.state.exposure_radial = clamp01(float(exposure_radial))
+            radial = self.state.exposure_radial
+        if send_now:
+            self.send_camera_properties(immediate=True)
+        return radial
+
     def set_focal_length_mm(self, focal_mm: float, send_now: bool = True) -> float:
         with self._lock:
             self.state.zoom_radial = self.calibration.focal_mm_to_radial(focal_mm)

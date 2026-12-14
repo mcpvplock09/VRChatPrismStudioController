@@ -307,6 +307,13 @@ class LLCPlugin(PluginRuntime):
         else:
             self._queue_values({key: normalized}, record=False)
 
+    def set_group_values(
+        self,
+        values: Mapping[str, bool | float],
+    ) -> None:
+        """Queue a related set of Direct parameter updates atomically."""
+        self._queue_values(values)
+
     def set_direction(
         self,
         horizontal_value: float,

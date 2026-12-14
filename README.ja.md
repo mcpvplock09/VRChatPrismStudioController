@@ -13,7 +13,7 @@
 
 <p align="center">
   <img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D4">
-  <img alt="Version" src="https://img.shields.io/badge/version-2.7.1-blue">
+  <img alt="Version" src="https://img.shields.io/badge/version-2.8.0-blue">
   <img alt="License" src="https://img.shields.io/badge/license-MPL--2.0-green">
 </p>
 
@@ -146,7 +146,7 @@ Bridge 導入中は PSC の Ochikage ネイティブ右手方向 button が非�
 ### インストーラー：一般ユーザー向け
 
 1. [GitHub Releases](https://github.com/mcpvplock09/VRChatPrismStudioController/releases) を開く。
-2. `VRChatPrismStudioController-2.7.1-Setup.exe` をダウンロードする。
+2. `VRChatPrismStudioController-2.8.0-Setup.exe` をダウンロードする。
 3. インストーラーを実行する。
 4. 必要ならデスクトップショートカットを選び、インストールを完了する。
 
@@ -161,7 +161,7 @@ Bridge 導入中は PSC の Ochikage ネイティブ右手方向 button が非�
 
 ### Portable ZIP
 
-1. `VRChatPrismStudioController-portable-2.7.1.zip` をダウンロードする。
+1. `VRChatPrismStudioController-portable-2.8.0.zip` をダウンロードする。
 2. ローカルフォルダーへ**完全に展開**する。
 3. 中の `VRChatPrismStudioController.exe` を実行する。
 
@@ -199,11 +199,11 @@ python start.py
 
 ## バージョンと依存関係
 
-最終手動検証日：**2026-12-03**。
+最終手動検証日：**2026-12-15**。
 
 | 項目 | バージョン | 用途 |
 | --- | --- | --- |
-| PSC | `2.7.1` | 本プロジェクト |
+| PSC | `2.8.0` | 本プロジェクト |
 | Windows | 10 Pro 24H2 build `26100.4770`、AMD64 | 検証環境 |
 | VRChat | Steam 最新正式版 | 自動更新のため build 固定なし |
 | PrismStudio | 公式最新正式版 | 固定せず公式 release notes を確認 |
@@ -217,6 +217,14 @@ python start.py
 | Inno Setup | `6.7.3` | Windows installer build |
 
 ## バージョン履歴
+
+### 2.8.0 — 2026-12-15
+
+- VirtualLens2 高解像度撮影に露出 bracket を追加しました。Standard `-1/0/+1 EV`、High Contrast `-2/0/+2 EV`、5 枚 Fine、1/3-stop 単位で `-3..+3 EV` を選べる Custom に対応します。
+- 現在の露出を基準にし、完了、timeout、cancel、終了時に元の解像度と raw OSC 露出へ復帰します。各写真には計画露出と実際の画像 dimension を metadata として固定します。
+- Photo watcher は完全で decode 可能な画像を待ってから tagging し、誤ったサイズ、古いファイル、未完了ファイルを拒否します。
+- LLC Shader Controller を v2.1.0 に更新し、backlight と rimlight の color group に HSV field、HDR intensity、任意の opacity を追加しました。
+- 露出 bracket、raw baseline 復元、capture race、完全ファイル検査、LLC color group を含む自動テストを 276 件に拡張しました。
 
 ### 2.7.1 — 2026-12-03
 
@@ -323,6 +331,15 @@ VirtualLens2 profile では 4K／8K 撮影 menu が表示されます。解像�
 
 Sequence 中は通常撮影と高解像度撮影の button が無効になります。他の camera profile ではこの menu を表示しません。
 
+高解像度 panel では露出 bracket も利用できます。
+
+- Standard：`-1 / 0 / +1 EV`
+- High Contrast：`-2 / 0 / +2 EV`
+- Fine：`-2 / -1 / 0 / +1 / +2 EV`
+- Custom：1/3 EV 刻み、`-3..+3 EV` の範囲で異なる offset を 2 個以上
+
+Bracket は現在の zero-offset 露出を最初に撮影し、その後に残りの offset を撮影します。PSC は各写真に計画露出と実際の dimension を固定し、目標解像度に一致する完全な file だけを受け入れます。
+
 ### AF 枠
 
 - VirtualLens2 Point AF のフォーカス枠はクリック後も表示されます。
@@ -336,11 +353,11 @@ Sequence 中は通常撮影と高解像度撮影の button が無効になりま
 - 「モニター／VRChat」は右下の独立パネルで、分割線をドラッグして幅を変更できます。
 - 右下パネルは縦配置を優先し、高さが不足するとモニターと VRChat のカードを自動で横並びにします。
 - ウィンドウ上部のツールバーから表示言語とテーマを切り替えられます。
-- 「プラグイン」は 1 段のスクロール可能なプラグイン一覧です。DecoVision v1.3.5b、UMHL LightingEnhancer v1.3.0、LLC Shader Controller v2.0.1、Ochikage OSC v1.0.2、ShadowField OSC v1.0.0 を内蔵しています。
+- 「プラグイン」は 1 段のスクロール可能なプラグイン一覧です。DecoVision v1.3.5b、UMHL LightingEnhancer v1.3.0、LLC Shader Controller v2.1.0、Ochikage OSC v1.0.2、ShadowField OSC v1.0.0 を内蔵しています。
 - DecoVision にはフィルター設定とお気に入りがあり、保存、名前変更、適用、検索、並べ替え、インポート、エクスポートに対応します。
 - DecoVision は Avatar が生成する OSC パラメータを直接使用するため、Unity コンポーネントの追加は不要です。
 - UMHL LightingEnhancer は LLC 風の「光源／逆光／プリセット」3 タブと固定 dome を採用し、Sunshine Flare は光源ページに統合されています。20 個の OSC コントロールは維持されます。
-- LLC Shader Controller は LLC 2.12.2 の静的 catalog を使い、生成済みの光源、Kelvin 色温度、方向、Shader 詳細機能を制御します。展開アドレスを優先し、必要な場合は圧縮 Index／Value に切り替え、再検出を要求するまで Avatar ごとの capability profile を再利用します。
+- LLC Shader Controller v2.1.0 は LLC 2.12.2 の静的 catalog を使い、生成済みの光源、Kelvin 色温度、方向、Shader 詳細機能を制御します。Backlight と rimlight には HSV field、HDR intensity、任意の opacity があり、再検出を要求するまで Avatar ごとの capability profile を再利用します。
 - Ochikage OSC は Ochikage 1.3.x の有効化、ぼかし、RGBA、Local、Solid、右手方向取得を制御します。任意の `OchikageOscBridge-1.0.0.unitypackage` は方位角、仰角、XYZ フレーミング、正投影サイズを追加します。設定と使用条件は上記「Ochikage OSC Unity Bridge」を参照してください。
 - ブリッジなしでも Ochikage のネイティブ OSC 操作は使用できます。導入する場合はブリッジを読み込み、`PSC Ochikage OSC Bridge.prefab` を Avatar 下へ追加し、**Install bridge** を有効にします。チェックを外すか Prefab を削除すると導入されません。Ochikage 本体は改変・同梱しません。
 - ShadowField OSC は ShadowField 1.2.2 が公開する `ShF_*` parameter を使用します。内蔵 preset は sync／local-only／camera／world-fix mode を保持し、favorites は対応中の完全な状態を保存します。
@@ -410,7 +427,7 @@ python start.py --config-migration-test
 python start.py --smoke-test-seconds 5
 ```
 
-現在のバージョンは 261 件の自動テストで、カメラ変換、OSC、Config、プラグイン、お気に入り、ワールド log、EXIF／XMP、プレビュー、UI 操作を検証しています。
+現在のバージョンは 276 件の自動テストで、カメラ変換、OSC、Config、プラグイン、お気に入り、ワールド log、EXIF／XMP、プレビュー、UI 操作を検証しています。
 
 ```powershell
 python -m pip install -r requirements-dev.txt
@@ -463,7 +480,7 @@ Issue／Pull Request には次を含めてください。
 - Spout sender 名、OSC 設定。
 - 完全なエラーと再現手順。
 
-パスワード、Cookie、個人 log、機密写真をアップロードしないでください。コード変更後は 261 件のテスト、headless self-test、実際の Windows GUI smoke test を実行してください。
+パスワード、Cookie、個人 log、機密写真をアップロードしないでください。コード変更後は 276 件のテスト、headless self-test、実際の Windows GUI smoke test を実行してください。
 
 ## AI Assistance
 
@@ -483,7 +500,7 @@ Issue／Pull Request には次を含めてください。
 - 重複、過剰な複雑化、一貫性のない実装。
 - happy path だけのテスト。
 
-貢献者は code review、261 件のテスト、実際の VRChat／PrismStudio 環境、人の写真確認で品質を判断し、AI 生成やテスト成功だけを完全な保証にしないでください。
+貢献者は code review、276 件のテスト、実際の VRChat／PrismStudio 環境、人の写真確認で品質を判断し、AI 生成やテスト成功だけを完全な保証にしないでください。
 
 ## License
 

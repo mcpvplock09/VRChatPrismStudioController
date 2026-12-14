@@ -13,7 +13,7 @@
 
 <p align="center">
   <img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D4">
-  <img alt="Version" src="https://img.shields.io/badge/version-2.7.1-blue">
+  <img alt="Version" src="https://img.shields.io/badge/version-2.8.0-blue">
   <img alt="License" src="https://img.shields.io/badge/license-MPL--2.0-green">
 </p>
 
@@ -151,7 +151,7 @@ Bridge 會新增六個本機專用、非網路同步的 normalized float：
 ### 安裝檔：推薦給一般使用者
 
 1. 前往 [GitHub Releases](https://github.com/mcpvplock09/VRChatPrismStudioController/releases)。
-2. 下載 `VRChatPrismStudioController-2.7.1-Setup.exe`。
+2. 下載 `VRChatPrismStudioController-2.8.0-Setup.exe`。
 3. 執行安裝程式。
 4. 依需要勾選桌面捷徑，按完成。
 
@@ -169,7 +169,7 @@ Bridge 會新增六個本機專用、非網路同步的 normalized float：
 
 ### Portable ZIP
 
-1. 下載 `VRChatPrismStudioController-portable-2.7.1.zip`。
+1. 下載 `VRChatPrismStudioController-portable-2.8.0.zip`。
 2. **完整解壓縮**到本機資料夾。
 3. 執行資料夾內的 `VRChatPrismStudioController.exe`。
 
@@ -207,11 +207,11 @@ python start.py
 
 ## 版本與依賴
 
-最後人工驗證日期：**2026-12-03**。
+最後人工驗證日期：**2026-12-15**。
 
 | 項目 | 版本 | 用途 |
 | --- | --- | --- |
-| PSC | `2.7.1` | 本專案版本 |
+| PSC | `2.8.0` | 本專案版本 |
 | Windows | 10 Pro 24H2 build `26100.4770`、AMD64 | 實測作業系統 |
 | VRChat | Steam 最新正式版 | VRChat 會自動更新，不固定 build |
 | PrismStudio | 官方最新正式版 | 不固定版本，請閱讀官方 release notes |
@@ -225,6 +225,14 @@ python start.py
 | Inno Setup | `6.7.3` | Windows installer build |
 
 ## 版本更新紀錄
+
+### 2.8.0 — 2026-12-15
+
+- VirtualLens2 高解析度拍攝加入曝光包圍：標準 `-1/0/+1 EV`、高反差 `-2/0/+2 EV`、五張細緻包圍，以及每次 1/3 EV、範圍 `-3..+3 EV` 的自訂組合。
+- 包圍以目前曝光為基準，完成、逾時、取消或關閉程式時恢復原始分辨率與原始 OSC 曝光值；每個計畫中的曝光與實際影像尺寸會凍結到該張照片 metadata。
+- Photo watcher 會等待檔案完整且可解碼後才寫入 metadata，並忽略錯誤尺寸、過期檔案與尚未完成的照片。
+- LLC Shader Controller 更新至 v2.1.0，背光與邊緣光色彩群組新增 HSV 色板、HDR 強度與透明度控制。
+- 自動測試擴充至 276 項，涵蓋曝光包圍、baseline 還原、拍攝競態、完整檔案檢查與 LLC 色彩群組。
 
 ### 2.7.1 — 2026-12-03
 
@@ -331,6 +339,15 @@ VirtualLens2 profile 會顯示 4K／8K 拍攝選單。選擇後，PSC 會：
 
 拍攝進行中一般拍攝與高解析度按鈕會暫時停用。其他相機 profile 不顯示此選單。
 
+高解析度面板也提供曝光包圍：
+
+- 標準：`-1 / 0 / +1 EV`
+- 高反差：`-2 / 0 / +2 EV`
+- 細緻：`-2 / -1 / 0 / +1 / +2 EV`
+- 自訂：至少兩個不重複偏移，使用 1/3 EV 步進，範圍 `-3..+3 EV`
+
+包圍會先拍攝目前的零偏移曝光，再拍攝其餘偏移。PSC 會保留每張照片計畫中的曝光與實際尺寸，僅接受符合目標解析度且已完整寫入的檔案。
+
 ### 對焦框
 
 - VirtualLens2 的 Point AF 對焦框會在點擊後保持顯示。
@@ -344,11 +361,11 @@ VirtualLens2 profile 會顯示 4K／8K 拍攝選單。選擇後，PSC 會：
 - 「監看／VRChat」是右下角的獨立工作區，可拖曳分隔線調整寬度。
 - 右下控制區優先上下排列；垂直空間不足時，監看與 VRChat 控制卡會自動並排。
 - 視窗頂部工具列可直接切換介面語言與主題。
-- 「插件類」以單排可捲動插件列導覽；目前內建 DecoVision v1.3.5b、UMHL LightingEnhancer v1.3.0、LLC Shader Controller v2.0.1、Ochikage OSC v1.0.2 與 ShadowField OSC v1.0.0。
+- 「插件類」以單排可捲動插件列導覽；目前內建 DecoVision v1.3.5b、UMHL LightingEnhancer v1.3.0、LLC Shader Controller v2.1.0、Ochikage OSC v1.0.2 與 ShadowField OSC v1.0.0。
 - DecoVision 提供濾鏡控制與收藏庫；收藏可保存、命名、套用、搜尋、排序、匯入與匯出。
 - DecoVision 直接使用 Avatar 已產生的 OSC 參數，不需要安裝任何 Unity 組件。
 - UMHL LightingEnhancer 提供 Sunshine Flare、BackLight、太陽覆寫等 20 項 OSC 控制；v1.3.0 改採光源／輪廓光／預設三頁與 LLC 式固定天穹，太陽光束整合於光源頁。
-- LLC Shader Controller 依 LLC 2.12.2 靜態目錄控制已生成的光源、Kelvin 色溫、方向與 Shader 進階功能；優先使用展開位址，缺少逐項位址時改用壓縮 Index／Value，並在 Avatar 變更時重用能力快取。
+- LLC Shader Controller v2.1.0 依 LLC 2.12.2 靜態目錄控制已生成的光源、Kelvin 色溫、方向與 Shader 進階功能；背光與邊緣光提供 HSV 色板、HDR 強度與透明度，並在 Avatar 變更時重用能力快取。
 - Ochikage OSC 控制 Ochikage 1.3.x 的啟用、模糊、RGBA、Local、Solid 與右手定方向；可選的 `OchikageOscBridge-1.0.0.unitypackage` 增加方位角、仰角、XYZ 取景與尺度。完整安裝與使用時機見上方「Ochikage OSC Unity Bridge」。
 - 未安裝 Ochikage 橋接時，原生 OSC 控制仍可直接使用；匯入橋接後把 `PSC Ochikage OSC Bridge.prefab` 放到 Avatar 下並保留 `Install bridge`，取消勾選或移除則不安裝。來源 Ochikage 資產不會被改寫或打包。
 - ShadowField OSC 使用 ShadowField 1.2.2 已暴露的 `ShF_*` 參數，提供三頁式方向與效果工作台；內建風格預設保留同步／本機／相機模式，收藏則保存完整支援狀態。
@@ -420,7 +437,7 @@ python start.py --config-migration-test
 python start.py --smoke-test-seconds 5
 ```
 
-目前版本以 261 項自動測試驗證相機換算、OSC、Config、插件、收藏、世界 log、EXIF／XMP、預覽與 UI 互動。
+目前版本以 276 項自動測試驗證相機換算、OSC、Config、插件、收藏、世界 log、EXIF／XMP、預覽與 UI 互動。
 
 建置 release：
 
@@ -475,7 +492,7 @@ unity/OchikageOscBridge     Ochikage 的可選 NDMF／Modular Avatar OSC bridge
 - Spout sender 名稱與 OSC 設定。
 - 完整錯誤訊息與可重現步驟。
 
-請勿上傳帳號密碼、Cookie、私人 log 或含敏感資訊的照片。修改程式後請執行 261 項測試、headless self-test 與實際 Windows GUI smoke test。
+請勿上傳帳號密碼、Cookie、私人 log 或含敏感資訊的照片。修改程式後請執行 276 項測試、headless self-test 與實際 Windows GUI smoke test。
 
 ## AI Assistance
 
@@ -495,7 +512,7 @@ unity/OchikageOscBridge     Ochikage 的可選 NDMF／Modular Avatar OSC bridge
 - 重複、過度複雜或不一致的實作。
 - 測試只覆蓋 happy path，忽略真實第三方環境。
 
-後續貢獻者應以 code review、261 項測試、真實 VRChat／PrismStudio 環境測試與人工照片檢查判斷品質，不應把 AI 生成或測試通過視為完整保證。
+後續貢獻者應以 code review、276 項測試、真實 VRChat／PrismStudio 環境測試與人工照片檢查判斷品質，不應把 AI 生成或測試通過視為完整保證。
 
 ## License
 

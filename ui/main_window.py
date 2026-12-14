@@ -162,6 +162,11 @@ class DesktopApplication(
             copyright_text=config.metadata.copyright,
             keywords=config.metadata.keywords,
             on_photo_tagged=self._on_photo_tagged,
+            on_photo_created=self._on_photo_created,
+            capture_context_provider=(
+                self.highres_capture_session.photo_context_for_file
+            ),
+            poll_interval_sec=0.25,
         )
 
         self._configure_window()
@@ -933,9 +938,20 @@ class DesktopApplication(
                         ),
                     )
                 )
-            elif event == "photo_tagged":
+            elif event == "capture_file_created":
                 path = value if isinstance(value, Path) else Path(str(value))
-                if not self._on_highres_photo_ready(path):
+                self._on_highres_file_created(path)
+            elif event == "photo_tagged":
+                if isinstance(value, tuple) and len(value) == 2:
+                    path, metadata = value
+                    path = path if isinstance(path, Path) else Path(str(path))
+                else:
+                    path = value if isinstance(value, Path) else Path(str(value))
+                    metadata = None
+                if (
+                    not self.highres_capture_session.was_accepted(path)
+                    and not self._on_highres_photo_ready(path, metadata)
+                ):
                     self.status_var.set(
                         self.tr(
                             "metadata.write_success",
@@ -1007,6 +1023,9 @@ class DesktopApplication(
         self.status_var.set(self.tr("camera.reset_done"))
 
     def _on_camera_profile_change(self, _event: tk.Event | None = None) -> None:
+        if self.highres_capture_session.is_active:
+            self.camera_profile_var.set(self.camera.camera_type.display_name)
+            return
         display = self.camera_profile_var.get()
         profile = next(
             (value for value in ClientCameraType if value.display_name == display),
@@ -1131,9 +1150,13 @@ class DesktopApplication(
                 self.tr("vrchat.no_photos", path=self.photo_watcher.photo_dir)
             )
 
-    def _on_photo_tagged(self, path: Path, _metadata: PhotoCaptureMetadata) -> None:
+    def _on_photo_tagged(self, path: Path, metadata: PhotoCaptureMetadata) -> None:
         if not self.closing:
-            self._service_queue.put(("photo_tagged", path))
+            self._service_queue.put(("photo_tagged", (path, metadata)))
+
+    def _on_photo_created(self, path: Path) -> None:
+        if not self.closing:
+            self._service_queue.put(("capture_file_created", path))
 
     def _on_metadata_change(self) -> None:
         keywords = [
@@ -1193,6 +1216,10 @@ class DesktopApplication(
             pass
         for scroll in getattr(self, "_workspace_scrolls", ()):
             scroll.apply_palette(self.palette)
+        if hasattr(self, "bracket_exposure_panel"):
+            self.bracket_exposure_panel.apply_theme(self.palette)
+        if getattr(self, "highres_resolution_menu", None) is not None:
+            self.highres_resolution_menu.apply_theme(self.palette)
         if hasattr(self, "plugin_workspace"):
             self.plugin_workspace.apply_theme(self.palette)
         try:
@@ -1221,7 +1248,7 @@ class DesktopApplication(
             label.pack(padx=18, pady=(18, 8))
         ttk.Label(
             dialog,
-            text=self.tr("app.version", version="2.7.1"),
+            text=self.tr("app.version", version="2.8.0"),
             anchor="center",
         ).pack(padx=18, pady=(0, 18))
 
@@ -1245,6 +1272,10 @@ class DesktopApplication(
         )
         self.adapter_settings_builder.refresh()
         self._refresh_highres_capture_control()
+        if hasattr(self, "bracket_exposure_panel"):
+            self.bracket_exposure_panel.refresh()
+        if getattr(self, "highres_resolution_menu", None) is not None:
+            self.highres_resolution_menu.refresh()
         if hasattr(self, "plugin_workspace"):
             self.plugin_workspace.refresh_texts()
         self._refresh_integral_controls()
@@ -1358,6 +1389,9 @@ class DesktopApplication(
         if self.closing:
             return
         self._cancel_highres_capture(announce=False)
+        self.bracket_exposure_panel.destroy()
+        if self.highres_resolution_menu is not None:
+            self.highres_resolution_menu.destroy()
         self._flush_save()
         self.closing = True
         self._preview_stop.set()

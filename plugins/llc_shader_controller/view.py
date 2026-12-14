@@ -9,7 +9,12 @@ from core.plugins.api import PluginHost
 from plugins.llc_shader_controller.catalog import (
     CATALOG,
     CATALOG_BY_ID,
+    COLOR_GROUP_BY_CONTROL_ID,
+    COLOR_UI_GROUPS,
+    COLOR_UI_GROUPS_BY_ID,
+    LLCColorGroup,
     LLCParameterSpec,
+    color_groups_for_ui_group,
     controls_for_group,
 )
 from plugins.llc_shader_controller.dome import LLCDirectionDome
@@ -25,6 +30,7 @@ from plugins.llc_shader_controller.manifest import (
     value_to_display,
 )
 from plugins.llc_shader_controller.mapping import LLCConfigCapabilities
+from ui.color_picker import HSVColorPicker, hsv_to_rgb, rgb_to_hsv
 from ui.widgets import (
     AdaptivePreviewWorkspace,
     CyclicPositionScale,
@@ -114,6 +120,324 @@ class LLCAccordionSection(ttk.Frame):
             self.content.grid_remove()
 
 
+class LLCColorControl(ttk.Frame):
+    """Composite HSV, HDR intensity, and optional alpha control."""
+
+    def __init__(
+        self,
+        parent: tk.Misc,
+        group: LLCColorGroup,
+        *,
+        translate: Any,
+        on_change: Any,
+    ) -> None:
+        super().__init__(parent)
+        self.group = group
+        self.tr = translate
+        self.on_change = on_change
+        self._supported: set[str] = set()
+        self._values: dict[str, bool | float] = {}
+        self._syncing = False
+        self._palette: Any = None
+        self._slider_labels: list[tuple[ttk.Label, str]] = []
+        self.columnconfigure(0, weight=1)
+        self.title_label = ttk.Label(
+            self,
+            text=self.tr(group.label_key),
+            style="BentoTitle.TLabel",
+        )
+        self.title_label.grid(
+            row=0,
+            column=0,
+            sticky="w",
+            padx=3,
+            pady=(1, 2),
+        )
+        self.color_field = HSVColorPicker(
+            self,
+            on_change=self._on_hsv,
+            height=112,
+        )
+        self.color_field.grid(
+            row=1,
+            column=0,
+            sticky="ew",
+            padx=4,
+            pady=2,
+        )
+        self.readout_var = tk.StringVar()
+        self.readout_label = ttk.Label(
+            self,
+            textvariable=self.readout_var,
+            style="Secondary.TLabel",
+        )
+        self.readout_label.grid(
+            row=2,
+            column=0,
+            sticky="w",
+            padx=6,
+            pady=(0, 2),
+        )
+        self.saturation_var = tk.DoubleVar(value=100.0)
+        self.saturation_row, self.saturation_scale = self._build_slider(
+            row=3,
+            label_key="plugins.llc_shader_controller.color_picker.saturation",
+            variable=self.saturation_var,
+            from_=0.0,
+            to=100.0,
+            command=self._on_saturation,
+            value_var=None,
+        )
+        self.intensity_spec = CATALOG_BY_ID[group.intensity_key]
+        self.intensity_var = tk.DoubleVar(
+            value=float(self.intensity_spec.default)
+        )
+        self.intensity_value_var = tk.StringVar()
+        (
+            self.intensity_row,
+            self.intensity_scale,
+        ) = self._build_slider(
+            row=4,
+            label_key="plugins.llc_shader_controller.color_picker.hdr_strength",
+            variable=self.intensity_var,
+            from_=self.intensity_spec.raw_min,
+            to=self.intensity_spec.raw_max,
+            command=self._on_intensity,
+            value_var=self.intensity_value_var,
+        )
+        self.intensity_row.grid_remove()
+        self.alpha_row: ttk.Frame | None = None
+        self.alpha_scale: PositionScale | None = None
+        self.alpha_var = tk.DoubleVar(value=1.0)
+        self.alpha_value_var = tk.StringVar()
+        if group.alpha_key:
+            (
+                self.alpha_row,
+                self.alpha_scale,
+            ) = self._build_slider(
+                row=5,
+                label_key="plugins.llc_shader_controller.color_picker.alpha",
+                variable=self.alpha_var,
+                from_=0.0,
+                to=1.0,
+                command=self._on_alpha,
+                value_var=self.alpha_value_var,
+            )
+            self.alpha_row.grid_remove()
+        self._refresh_readouts()
+
+    def _build_slider(
+        self,
+        *,
+        row: int,
+        label_key: str,
+        variable: tk.DoubleVar,
+        from_: float,
+        to: float,
+        command: Any,
+        value_var: tk.StringVar | None,
+    ) -> tuple[ttk.Frame, PositionScale]:
+        frame = ttk.Frame(self)
+        frame.grid(
+            row=row,
+            column=0,
+            sticky="ew",
+            padx=3,
+            pady=1,
+        )
+        frame.columnconfigure(1, weight=1)
+        label = ttk.Label(
+            frame,
+            text=self.tr(label_key),
+            wraplength=110,
+            justify="left",
+        )
+        label.grid(row=0, column=0, sticky="w", padx=(2, 3))
+        self._slider_labels.append((label, label_key))
+        scale = PositionScale(
+            frame,
+            from_=from_,
+            to=to,
+            variable=variable,
+            command=command,
+        )
+        scale.grid(row=0, column=1, sticky="ew", padx=2)
+        if value_var is not None:
+            ttk.Label(
+                frame,
+                textvariable=value_var,
+                width=10,
+                anchor="e",
+                style="Secondary.TLabel",
+            ).grid(row=0, column=2, sticky="e", padx=(2, 3))
+        return frame, scale
+
+    def refresh_texts(self) -> None:
+        self.title_label.configure(text=self.tr(self.group.label_key))
+        for label, key in self._slider_labels:
+            if label.winfo_exists():
+                label.configure(text=self.tr(key))
+
+    def apply_palette(self, palette: Any) -> None:
+        self._palette = palette
+        self.color_field.apply_palette(palette)
+
+    def sync(
+        self,
+        values: Mapping[str, bool | float],
+        supported: set[str],
+    ) -> None:
+        self._supported = set(supported)
+        self._syncing = True
+        try:
+            for key in self.group.controlled_keys:
+                if key in values:
+                    self._values[key] = values[key]
+            red, green, blue = (
+                float(self._values.get(key, 0.0))
+                for key in self.group.rgb_keys
+            )
+            hue, saturation, value = rgb_to_hsv(red, green, blue)
+            previous_hue, previous_saturation, _ = self.color_field.hsv
+            if value <= 1e-6:
+                hue = previous_hue
+                saturation = previous_saturation
+            self.color_field.set_hsv(hue, saturation, value)
+            self.saturation_var.set(saturation * 100.0)
+            intensity_visible = self.intensity_spec.control_id in supported
+            self._set_row_visible(
+                self.intensity_row,
+                intensity_visible,
+            )
+            if intensity_visible:
+                intensity = float(
+                    self._values.get(
+                        self.intensity_spec.control_id,
+                        self.intensity_spec.default,
+                    )
+                )
+                display = value_to_display(
+                    self.intensity_spec,
+                    intensity,
+                )
+                self.intensity_var.set(display)
+                self.intensity_value_var.set(f"{display:.2f}")
+            alpha_visible = bool(
+                self.group.alpha_key
+                and self.group.alpha_key in supported
+            )
+            if self.alpha_row is not None:
+                self._set_row_visible(self.alpha_row, alpha_visible)
+            if alpha_visible and self.group.alpha_key:
+                alpha = float(
+                    self._values.get(self.group.alpha_key, 1.0)
+                )
+                self.alpha_var.set(alpha)
+                self.alpha_value_var.set(f"{alpha * 100.0:.0f}%")
+            self._refresh_readouts()
+        finally:
+            self._syncing = False
+
+    @staticmethod
+    def _set_row_visible(row: ttk.Frame, visible: bool) -> None:
+        if visible:
+            row.grid()
+        else:
+            row.grid_remove()
+
+    def _on_hsv(
+        self,
+        hue: float,
+        saturation: float,
+        value: float,
+    ) -> None:
+        if self._syncing:
+            return
+        self._syncing = True
+        try:
+            self.saturation_var.set(saturation * 100.0)
+            self._apply_hsv(hue, saturation, value)
+        finally:
+            self._syncing = False
+        self._refresh_readouts()
+        self._emit_values()
+
+    def _on_saturation(self, raw: str) -> None:
+        if self._syncing:
+            return
+        hue, _saturation, value = self.color_field.hsv
+        saturation = max(0.0, min(1.0, float(raw) / 100.0))
+        self._syncing = True
+        try:
+            self.color_field.set_hsv(hue, saturation, value)
+            self._apply_hsv(hue, saturation, value)
+        finally:
+            self._syncing = False
+        self._refresh_readouts()
+        self._emit_values()
+
+    def _apply_hsv(
+        self,
+        hue: float,
+        saturation: float,
+        value: float,
+    ) -> None:
+        red, green, blue = hsv_to_rgb(hue, saturation, value)
+        for key, channel in zip(
+            self.group.rgb_keys,
+            (red, green, blue),
+        ):
+            self._values[key] = channel
+
+    def _on_intensity(self, raw: str) -> None:
+        if self._syncing:
+            return
+        display = float(raw)
+        normalized = display_to_value(self.intensity_spec, display)
+        self._values[self.intensity_spec.control_id] = normalized
+        self.intensity_value_var.set(f"{display:.2f}")
+        self._emit_values()
+
+    def _on_alpha(self, raw: str) -> None:
+        if self._syncing or not self.group.alpha_key:
+            return
+        alpha = max(0.0, min(1.0, float(raw)))
+        self._values[self.group.alpha_key] = alpha
+        self.alpha_value_var.set(f"{alpha * 100.0:.0f}%")
+        self._emit_values()
+
+    def _refresh_readouts(self) -> None:
+        hue, saturation, value = self.color_field.hsv
+        self.readout_var.set(
+            self.tr(
+                "plugins.llc_shader_controller.color_picker.readout",
+                hue=f"{hue * 360.0:.0f}",
+                saturation=f"{saturation * 100.0:.0f}",
+                value=f"{value * 100.0:.0f}",
+            )
+        )
+
+    def _emit_values(self) -> None:
+        values: dict[str, bool | float] = {}
+        for key in self.group.rgb_keys:
+            values[key] = float(self._values.get(key, 0.0))
+        if (
+            self.group.alpha_key
+            and self.group.alpha_key in self._supported
+        ):
+            values[self.group.alpha_key] = float(
+                self._values.get(self.group.alpha_key, 1.0)
+            )
+        if self.intensity_spec.control_id in self._supported:
+            values[self.intensity_spec.control_id] = float(
+                self._values.get(
+                    self.intensity_spec.control_id,
+                    self.intensity_spec.default,
+                )
+            )
+        self.on_change(values)
+
+
 class LLCControlView:
     def __init__(
         self,
@@ -146,6 +470,11 @@ class LLCControlView:
         self._control_rows: dict[str, ttk.Frame] = {}
         self._groups: dict[str, LLCAccordionSection] = {}
         self._group_controls: dict[str, tuple[LLCParameterSpec, ...]] = {}
+        self._group_entries: dict[
+            str,
+            list[tuple[str, str]],
+        ] = {}
+        self._color_cards: dict[str, LLCColorControl] = {}
         self._syncing = False
         self._capabilities: LLCConfigCapabilities = plugin.capabilities
         self._mapped_keys: set[str] = set(
@@ -187,6 +516,9 @@ class LLCControlView:
                 display = value_to_display(spec, float(value))
                 self._float_vars[key].set(display)
                 self._set_float_label(key, display)
+            self._sync_color_cards(
+                effective_control_ids(self._capabilities)
+            )
             self._sync_visuals()
         finally:
             self._syncing = False
@@ -237,6 +569,8 @@ class LLCControlView:
         for widget, key in list(self._texts):
             if widget.winfo_exists():
                 widget.configure(text=self.tr(key))
+        for card in self._color_cards.values():
+            card.refresh_texts()
         self.notebook.tab(
             0,
             text=self.tr("plugins.llc_shader_controller.tab.light"),
@@ -296,6 +630,8 @@ class LLCControlView:
         self.backlight_scroll.apply_palette(palette)
         if self._dome is not None:
             self._dome.apply_palette(palette)
+        for card in self._color_cards.values():
+            card.apply_palette(palette)
 
     def _build_header(self) -> None:
         header = ttk.Frame(self.widget)
@@ -495,20 +831,58 @@ class LLCControlView:
         self._texts.append((group.title_label, GROUP_KEYS[group_id]))
         self._groups[group_id] = group
         self._group_controls[group_id] = specs
-        for index, spec in enumerate(specs):
+        color_groups = {
+            color_group.group_id: color_group
+            for color_group in color_groups_for_ui_group(group_id)
+        }
+        built_color_groups: set[str] = set()
+        entries: list[tuple[str, str]] = []
+        current_row = 0
+        for spec in specs:
+            color_group_id = spec.color_group
+            if (
+                color_group_id
+                and color_group_id in color_groups
+                and color_group_id not in built_color_groups
+            ):
+                color_group = color_groups[color_group_id]
+                color_control = LLCColorControl(
+                    group.content,
+                    color_group,
+                    translate=self.tr,
+                    on_change=(
+                        lambda values, gid=color_group_id: (
+                            self._on_color_values(gid, values)
+                        )
+                    ),
+                )
+                color_control.grid(
+                    row=current_row,
+                    column=0,
+                    sticky="ew",
+                    padx=2,
+                    pady=2,
+                )
+                self._color_cards[color_group_id] = color_control
+                entries.append(("color", color_group_id))
+                built_color_groups.add(color_group_id)
+                current_row += 1
             control = (
                 self._build_bool_row(group.content, spec)
                 if spec.kind == "bool"
                 else self._build_float_row(group.content, spec)
             )
             control.grid(
-                row=index,
+                row=current_row,
                 column=0,
                 sticky="ew",
                 padx=2,
                 pady=1,
             )
             self._control_rows[spec.control_id] = control
+            entries.append(("control", spec.control_id))
+            current_row += 1
+        self._group_entries[group_id] = entries
         return group
 
     def _build_bool_row(
@@ -726,6 +1100,26 @@ class LLCControlView:
         }:
             self._sync_visuals()
 
+    def _on_color_values(
+        self,
+        group_id: str,
+        values: Mapping[str, bool | float],
+    ) -> None:
+        del group_id
+        self.plugin.set_group_values(values)
+        self._syncing = True
+        try:
+            for key, value in values.items():
+                spec = CATALOG_BY_ID.get(key)
+                variable = self._float_vars.get(key)
+                if spec is None or variable is None:
+                    continue
+                display = value_to_display(spec, float(value))
+                variable.set(display)
+                self._set_float_label(key, display)
+        finally:
+            self._syncing = False
+
     def _set_temperature(self, kelvin: float) -> None:
         key = "color_temperature"
         if key not in self._float_vars:
@@ -880,17 +1274,12 @@ class LLCControlView:
     ) -> None:
         supported = effective_control_ids(capabilities)
         self._mapped_keys = set(supported)
-        for key, row in self._control_rows.items():
-            if key in supported:
-                row.grid()
-            else:
-                row.grid_remove()
         for group_id, group in self._groups.items():
-            specs = self._group_controls[group_id]
-            if any(spec.control_id in supported for spec in specs):
+            if self._layout_group_content(group_id, supported):
                 group.grid()
             else:
                 group.grid_remove()
+        self._sync_color_cards(supported)
         transport_key = (
             "plugins.llc_shader_controller.status."
             f"{capabilities.transport}"
@@ -916,6 +1305,59 @@ class LLCControlView:
                 "plugins.llc_shader_controller.direction.standard_hint"
             )
         self._note_var.set(note)
+
+    def _layout_group_content(
+        self,
+        group_id: str,
+        supported: set[str],
+    ) -> bool:
+        entries = self._group_entries.get(group_id, [])
+        for kind, item_id in entries:
+            if kind == "color":
+                card = self._color_cards.get(item_id)
+                if card is not None:
+                    card.grid_remove()
+            else:
+                row = self._control_rows.get(item_id)
+                if row is not None:
+                    row.grid_remove()
+        visible: list[ttk.Widget] = []
+        for kind, item_id in entries:
+            if kind == "color":
+                color_group = COLOR_UI_GROUPS_BY_ID.get(item_id)
+                card = self._color_cards.get(item_id)
+                if (
+                    color_group is not None
+                    and card is not None
+                    and color_group.has_complete_rgb(supported)
+                ):
+                    visible.append(card)
+                continue
+            if item_id not in supported:
+                continue
+            owner_id = COLOR_GROUP_BY_CONTROL_ID.get(item_id, "")
+            owner = COLOR_UI_GROUPS_BY_ID.get(owner_id)
+            if owner is not None and owner.has_complete_rgb(supported):
+                continue
+            row = self._control_rows.get(item_id)
+            if row is not None:
+                visible.append(row)
+        if not visible:
+            return False
+        for row, widget in enumerate(visible):
+            widget.grid(
+                row=row,
+                column=0,
+                sticky="ew",
+                padx=2,
+                pady=1 if isinstance(widget, ttk.Frame) else 2,
+            )
+        return True
+
+    def _sync_color_cards(self, supported: set[str]) -> None:
+        values = self.plugin.current_values()
+        for card in self._color_cards.values():
+            card.sync(values, supported)
 
     def _display_range(
         self,

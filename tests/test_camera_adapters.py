@@ -396,6 +396,28 @@ class CameraAdapterTests(unittest.TestCase):
         finally:
             restored.stop()
 
+    def test_virtual_lens2_capture_baseline_preserves_raw_exposure(self) -> None:
+        controller = CameraController(
+            camera_type=ClientCameraType.VIRTUALLENS2,
+        )
+        try:
+            controller.set_adapter_setting("resolution", "1440p", send_now=False)
+            controller.set_exposure_radial(0.6173, send_now=False)
+            resolution, radial, exposure_ev = (
+                controller.snapshot_vl2_capture_baseline()
+            )
+            self.assertEqual(resolution, VL2Resolution.QHD_1440P)
+            self.assertEqual(radial, 0.6173)
+            self.assertAlmostEqual(
+                exposure_ev,
+                controller.calibration.radial_to_exposure_ev(0.6173),
+            )
+            controller.set_exposure_radial(0.12345, send_now=False)
+            controller.set_exposure_radial(radial, send_now=False)
+            self.assertEqual(controller.state.exposure_radial, 0.6173)
+        finally:
+            controller.stop()
+
 
 if __name__ == "__main__":
     unittest.main()

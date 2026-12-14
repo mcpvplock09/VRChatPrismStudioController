@@ -1,25 +1,43 @@
 from __future__ import annotations
 
-import time
 import tkinter as tk
 from pathlib import Path
 from tkinter import ttk
 
 from core.camera.adapters.virtual_lens2 import VL2Resolution
+from core.camera.highres_capture import (
+    CapturePhase,
+    CaptureUpdate,
+    HighresCaptureRequest,
+    HighresCaptureSession,
+)
 from core.camera.types import ClientCameraType
+from ui.highres_capture import BracketExposurePanel, HighresResolutionMenu
 
-HIGHRES_CAPTURE_SETTLE_MS = 750
-HIGHRES_CAPTURE_TIMEOUT_MS = 15_000
+
+class _TkCaptureScheduler:
+    def __init__(self, root: tk.Misc) -> None:
+        self.root = root
+
+    def after(self, delay_ms: int, callback: object) -> str:
+        return self.root.after(delay_ms, callback)
+
+    def after_cancel(self, after_id: str) -> None:
+        self.root.after_cancel(after_id)
 
 
 class VrchatDockMixin:
     def _init_highres_capture_state(self) -> None:
-        self._highres_capture_active = False
-        self._highres_capture_phase = "idle"
-        self._highres_capture_target: VL2Resolution | None = None
-        self._highres_capture_after_id: str | None = None
-        self._highres_capture_photo_after: float | None = None
         self._highres_capture_button_visible = False
+        self._highres_capture_busy = False
+        self.highres_capture_session = HighresCaptureSession(
+            self.camera,
+            self.calibration,
+            _TkCaptureScheduler(self.root),
+            on_update=self._on_highres_capture_update,
+        )
+        self.bracket_exposure_panel = BracketExposurePanel(self)
+        self.highres_resolution_menu: HighresResolutionMenu | None = None
 
     def _build_vrchat_dock(
         self,
@@ -106,268 +124,240 @@ class VrchatDockMixin:
             padx=2,
         )
 
-        self.highres_capture_button = ttk.Menubutton(
-            actions,
-            text=self.tr("vrchat.highres_capture"),
+        features = ttk.LabelFrame(
+            frame,
+            text=self.tr("vrchat.vl2_features"),
+            padding=4,
         )
-        self._text_widgets.append(
-            (self.highres_capture_button, "vrchat.highres_capture")
+        features.grid(
+            row=6,
+            column=0,
+            columnspan=3,
+            sticky="ew",
+            padx=3,
+            pady=(5, 2),
         )
-        self.highres_capture_menu = tk.Menu(
-            self.highres_capture_button,
-            tearoff=False,
+        features.columnconfigure(0, weight=1)
+        features.columnconfigure(1, weight=1)
+        self.vl2_features_frame = features
+        self.highres_resolution_menu = HighresResolutionMenu(self, features)
+        self.highres_capture_button = self.highres_resolution_menu.button
+        self.highres_capture_button.grid(
+            row=0,
+            column=0,
+            sticky="ew",
+            padx=(0, 2),
         )
-        self.highres_capture_menu.add_command(
-            label=self.tr("vrchat.highres_capture_4k"),
-            command=lambda: self._start_highres_capture(
-                VL2Resolution.UHD_4K_2160P
-            ),
+        self.bracket_capture_button = ttk.Button(
+            features,
+            command=self._open_bracket_exposure_panel,
         )
-        self.highres_capture_menu.add_command(
-            label=self.tr("vrchat.highres_capture_8k"),
-            command=lambda: self._start_highres_capture(
-                VL2Resolution.UHD_8K_4320P
-            ),
+        self.bracket_capture_button.grid(
+            row=0,
+            column=1,
+            sticky="ew",
+            padx=(2, 0),
         )
-        self.highres_capture_button.configure(menu=self.highres_capture_menu)
         self._refresh_highres_capture_control()
         return frame
 
     def _highres_capture_supported(self) -> bool:
-        return (
-            getattr(self.camera, "camera_type", None)
-            == ClientCameraType.VIRTUALLENS2
-        )
-
-    def _refresh_highres_capture_menu_labels(self) -> None:
-        menu = getattr(self, "highres_capture_menu", None)
-        if menu is None:
-            return
-        selected = self.config.camera.highres_capture_resolution
-        labels = (
-            (
-                "4k",
-                self.tr("vrchat.highres_capture_4k"),
-            ),
-            (
-                "8k",
-                self.tr("vrchat.highres_capture_8k"),
-            ),
-        )
-        for index, (value, label) in enumerate(labels):
-            if value == selected:
-                label = f"✓ {label}"
-            try:
-                menu.entryconfigure(index, label=label)
-            except tk.TclError:
-                return
+        return getattr(self.camera, "camera_type", None) == ClientCameraType.VIRTUALLENS2
 
     def _refresh_highres_capture_control(self) -> None:
-        button = getattr(self, "highres_capture_button", None)
-        if button is None:
+        features = getattr(self, "vl2_features_frame", None)
+        if features is None:
             return
-        self._refresh_highres_capture_menu_labels()
         supported = self._highres_capture_supported()
         if supported and not self._highres_capture_button_visible:
-            button.pack(
-                side=tk.LEFT,
-                fill=tk.X,
-                expand=True,
-                padx=2,
-                before=self.tag_latest_photo_button,
-            )
+            features.grid()
             self._highres_capture_button_visible = True
         elif not supported and self._highres_capture_button_visible:
-            button.pack_forget()
+            features.grid_remove()
             self._highres_capture_button_visible = False
+        features.configure(text=self.tr("vrchat.vl2_features"))
+        if self.highres_resolution_menu is not None:
+            self.highres_resolution_menu.set_enabled(
+                supported and not self._highres_capture_busy
+            )
+            self.highres_resolution_menu.refresh()
+        update = self.highres_capture_session.update
+        if (
+            self.highres_capture_session.is_active
+            and update.request is not None
+            and update.request.is_bracket
+            and update.total
+        ):
+            label = self.tr(
+                "vrchat.exposure_bracket_progress",
+                index=min(update.shot.index if update.shot else 1, update.total),
+                total=update.total,
+            )
+        else:
+            label = self.tr("vrchat.exposure_bracket")
+        self.bracket_capture_button.configure(text=label)
 
     def _set_highres_capture_busy(self, busy: bool) -> None:
+        self._highres_capture_busy = bool(busy)
         state = ("disabled",) if busy else ("!disabled",)
-        self.normal_capture_button.configure(state=state)
-        self.highres_capture_button.configure(state=state)
-
-    def _start_highres_capture(self, resolution: VL2Resolution) -> None:
-        try:
-            target = (
-                resolution
-                if isinstance(resolution, VL2Resolution)
-                else VL2Resolution(resolution)
-            )
-        except ValueError:
-            return
-        if (
-            target
-            not in (
-                VL2Resolution.UHD_4K_2160P,
-                VL2Resolution.UHD_8K_4320P,
-            )
-            or self._highres_capture_active
-            or not self._highres_capture_supported()
-        ):
-            return
-
-        self._highres_capture_active = True
-        self._highres_capture_phase = "switching"
-        self._highres_capture_target = target
-        self._set_highres_capture_busy(True)
-        self.status_var.set(
-            self.tr(
-                "vrchat.highres_switching",
-                resolution=target.value.upper(),
-            )
-        )
-        try:
-            applied = self.camera.set_vl2_resolution(target, send_now=True)
-        except Exception as exc:
-            self._finish_highres_capture("error", announce=False)
-            self.status_var.set(
-                self.tr(
-                    "vrchat.highres_apply_failed",
-                    resolution=target.value.upper(),
-                    error=exc,
-                )
-            )
-            return
-
-        applied_value = getattr(applied, "value", applied)
-        if applied_value != target.value:
-            self._finish_highres_capture("error", announce=False)
-            self.status_var.set(
-                self.tr(
-                    "vrchat.highres_apply_failed",
-                    resolution=target.value.upper(),
-                    error=applied_value,
-                )
-            )
-            return
-
-        self.config.camera.highres_capture_resolution = target.value
+        normal = getattr(self, "normal_capture_button", None)
+        if normal is not None:
+            normal.configure(state=state)
+        profile = getattr(self, "camera_profile_combo", None)
+        if profile is not None:
+            profile.configure(state="disabled" if busy else "readonly")
+        builder = getattr(self, "adapter_settings_builder", None)
+        if builder is not None and hasattr(builder, "set_locked_keys"):
+            builder.set_locked_keys({"resolution", "exposure"} if busy else set())
+            builder.sync_from_controller()
         self._refresh_highres_capture_control()
-        self._schedule_save()
-        if hasattr(self, "adapter_settings_builder"):
-            self.adapter_settings_builder.sync_from_controller()
-        self._highres_capture_after_id = self.root.after(
-            HIGHRES_CAPTURE_SETTLE_MS,
-            self._send_highres_capture,
-        )
+        panel = getattr(self, "bracket_exposure_panel", None)
+        if panel is not None:
+            panel.refresh()
 
-    def _send_highres_capture(self) -> None:
-        self._highres_capture_after_id = None
-        if (
-            not self._highres_capture_active
-            or self._highres_capture_phase != "switching"
-        ):
-            return
+    def _open_bracket_exposure_panel(self) -> None:
+        self.bracket_exposure_panel.show()
+
+    def _start_highres_capture_request(
+        self,
+        request: HighresCaptureRequest,
+    ) -> bool:
         if not self._highres_capture_supported():
-            self._finish_highres_capture("cancelled")
-            return
-
-        self._highres_capture_photo_after = time.time()
-        self._highres_capture_phase = "waiting"
-        try:
-            self.camera.trigger_vrchat_capture()
-        except Exception as exc:
-            self._finish_highres_capture("error", announce=False)
+            return False
+        validation_error = self.highres_capture_session.validate_request(request)
+        if validation_error is not None:
             self.status_var.set(
-                self.tr("vrchat.highres_capture_failed", error=exc)
+                self.tr(
+                    "vrchat.highres_start_failed",
+                    error=validation_error,
+                )
+            )
+            return False
+        self.config.camera.highres_capture_resolution = request.resolution.value
+        self._schedule_save()
+        started = self.highres_capture_session.start(request)
+        if not started:
+            self.status_var.set(
+                self.tr(
+                    "vrchat.highres_start_failed",
+                    error=self.tr("vrchat.highres_busy"),
+                )
+            )
+        self.bracket_exposure_panel.refresh()
+        return started
+
+    def _start_highres_capture(
+        self,
+        resolution: VL2Resolution,
+    ) -> bool:
+        try:
+            request = HighresCaptureRequest.single(resolution)
+        except ValueError:
+            return False
+        return self._start_highres_capture_request(request)
+
+    def _start_exposure_bracket(
+        self,
+        resolution: VL2Resolution,
+        offsets_ev: tuple[float, ...],
+    ) -> bool:
+        try:
+            request = HighresCaptureRequest(resolution, offsets_ev)
+        except ValueError:
+            return False
+        return self._start_highres_capture_request(request)
+
+    def _on_highres_capture_update(self, update: CaptureUpdate) -> None:
+        self._set_highres_capture_busy(
+            update.phase
+            in (
+                CapturePhase.PREPARING,
+                CapturePhase.GUARDING,
+                CapturePhase.WAITING,
+            )
+            and self.highres_capture_session.is_active
+        )
+        shot = update.shot
+        total = update.total
+        if update.phase in (CapturePhase.PREPARING, CapturePhase.GUARDING):
+            if shot is None:
+                return
+            self.status_var.set(
+                self.tr(
+                    "vrchat.highres_preparing_shot",
+                    index=shot.index,
+                    total=total,
+                    resolution=shot.resolution.value.upper(),
+                    exposure=f"{shot.exposure_ev:+.2f}",
+                )
             )
             return
-
-        target = self._highres_capture_target
-        resolution = target.value.upper() if target is not None else "HD"
-        self.status_var.set(
-            self.tr(
-                "vrchat.highres_waiting",
+        if update.phase == CapturePhase.WAITING and shot is not None:
+            self.status_var.set(
+                self.tr(
+                    "vrchat.highres_waiting_shot",
+                    index=shot.index,
+                    total=total,
+                    exposure=f"{shot.exposure_ev:+.2f}",
+                )
+            )
+            return
+        if update.phase == CapturePhase.IDLE:
+            return
+        resolution = (
+            update.request.resolution.value.upper()
+            if update.request is not None
+            else "HD"
+        )
+        if update.restore_errors:
+            message = self.tr(
+                "vrchat.highres_restore_failed",
+                errors="; ".join(update.restore_errors),
+            )
+        elif update.phase == CapturePhase.COMPLETED:
+            message = self.tr(
+                "vrchat.highres_completed_many",
+                completed=update.completed_count,
+                total=update.total,
                 resolution=resolution,
             )
-        )
-        self._highres_capture_after_id = self.root.after(
-            HIGHRES_CAPTURE_TIMEOUT_MS,
-            self._highres_capture_timeout,
-        )
-
-    def _highres_capture_timeout(self) -> None:
-        self._finish_highres_capture("timeout")
-
-    def _on_highres_photo_ready(self, path: Path) -> bool:
-        if (
-            not self._highres_capture_active
-            or self._highres_capture_phase != "waiting"
-        ):
-            return False
-        if self._highres_capture_photo_after is not None:
-            try:
-                if path.stat().st_mtime < self._highres_capture_photo_after - 1.0:
-                    return False
-            except OSError:
-                pass
-        return self._finish_highres_capture("completed")
+        elif update.phase == CapturePhase.CANCELLED:
+            message = self.tr(
+                "vrchat.highres_cancelled_many",
+                completed=update.completed_count,
+                total=update.total,
+            )
+        elif update.phase == CapturePhase.TIMEOUT:
+            message = self.tr(
+                "vrchat.highres_timeout_many",
+                completed=update.completed_count,
+                total=update.total,
+                resolution=resolution,
+            )
+        else:
+            message = self.tr(
+                "vrchat.highres_failed_many",
+                error=update.failure or self.tr("vrchat.highres_unknown_error"),
+                completed=update.completed_count,
+                total=update.total,
+            )
+        self.status_var.set(message)
 
     def _cancel_highres_capture(
         self,
         *,
         announce: bool = True,
     ) -> bool:
-        return self._finish_highres_capture("cancelled", announce=announce)
+        return self.highres_capture_session.cancel(announce=announce)
 
-    def _finish_highres_capture(
+    def _on_highres_photo_ready(
         self,
-        outcome: str,
-        *,
-        announce: bool = True,
+        path: Path,
+        metadata: object | None = None,
     ) -> bool:
-        if not self._highres_capture_active:
-            return False
-        target = self._highres_capture_target
-        if self._highres_capture_after_id is not None:
-            try:
-                self.root.after_cancel(self._highres_capture_after_id)
-            except Exception:
-                pass
-            self._highres_capture_after_id = None
+        width = int(getattr(metadata, "image_width", 0) or 0)
+        height = int(getattr(metadata, "image_height", 0) or 0)
+        return self.highres_capture_session.accept_photo(path, width, height)
 
-        restore_error: Exception | None = None
-        try:
-            if self._highres_capture_supported():
-                self.camera.set_vl2_resolution(
-                    VL2Resolution.FHD_1080P,
-                    send_now=True,
-                )
-        except Exception as exc:
-            restore_error = exc
-
-        self._highres_capture_active = False
-        self._highres_capture_phase = "idle"
-        self._highres_capture_photo_after = None
-        self._set_highres_capture_busy(False)
-        if hasattr(self, "adapter_settings_builder"):
-            self.adapter_settings_builder.sync_from_controller()
-        self._refresh_highres_capture_control()
-        self._schedule_save()
-
-        if announce:
-            resolution = target.value.upper() if target is not None else "HD"
-            if restore_error is not None:
-                self.status_var.set(
-                    self.tr(
-                        "vrchat.highres_restore_failed",
-                        error=restore_error,
-                    )
-                )
-            elif outcome == "timeout":
-                self.status_var.set(
-                    self.tr(
-                        "vrchat.highres_timeout",
-                        resolution=resolution,
-                    )
-                )
-            elif outcome == "cancelled":
-                self.status_var.set(self.tr("vrchat.highres_cancelled"))
-            else:
-                self.status_var.set(
-                    self.tr(
-                        "vrchat.highres_completed",
-                        resolution=resolution,
-                    )
-                )
-        return True
+    def _on_highres_file_created(self, path: Path) -> bool:
+        return self.highres_capture_session.accept_photo_file(path)

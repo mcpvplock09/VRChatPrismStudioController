@@ -96,6 +96,18 @@
     "poiyomi_backlight": "Poiyomi Backlight",
     "backlight_advanced": "Backlight Advanced"
   },
+  "color_group": {
+    "lil_backlight": "lilToon Backlight Color",
+    "lil_rimlight": "lilToon Rimlight",
+    "lil_distance_fade_rimlight": "Distance Fade Rimlight",
+    "poi_backlight": "Poiyomi Backlight Color"
+  },
+  "color_picker": {
+    "readout": "H {hue}° · S {saturation}% · V {value}%",
+    "saturation": "Saturation",
+    "hdr_strength": "HDR Strength",
+    "alpha": "Opacity"
+  },
   "action": {
     "defaults": "Apply Defaults"
   },

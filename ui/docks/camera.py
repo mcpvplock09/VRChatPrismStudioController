@@ -31,6 +31,8 @@ class CameraAdapterSettingsBuilder:
         self._value_vars: Dict[str, tk.StringVar] = {}
         self._checkbox_vars: Dict[str, tk.BooleanVar] = {}
         self._options: Dict[str, Dict[str, Any]] = {}
+        self._input_widgets: Dict[str, ttk.Widget] = {}
+        self._locked_keys: set[str] = set()
         self._visible_keys: set[str] = set()
         self.refresh()
 
@@ -43,6 +45,7 @@ class CameraAdapterSettingsBuilder:
         self._value_vars.clear()
         self._checkbox_vars.clear()
         self._options.clear()
+        self._input_widgets.clear()
         self._visible_keys.clear()
 
         schema = self.camera.current_adapter_schema()
@@ -78,6 +81,25 @@ class CameraAdapterSettingsBuilder:
             frame.grid(row=row, column=0, columnspan=3, sticky="ew")
         self._refresh_visibility()
         self.sync_from_controller()
+        self._apply_lock_states()
+
+    def set_locked_keys(self, keys: set[str]) -> None:
+        self._locked_keys = set(keys)
+        self._apply_lock_states()
+
+    def _apply_lock_states(self) -> None:
+        for key, widget in self._input_widgets.items():
+            if not widget.winfo_exists():
+                continue
+            try:
+                if key in self._locked_keys:
+                    widget.configure(state="disabled")
+                elif isinstance(widget, ttk.Combobox):
+                    widget.configure(state="readonly")
+                else:
+                    widget.configure(state="normal")
+            except (tk.TclError, TypeError):
+                pass
 
     def _build_select(
         self,
@@ -98,6 +120,7 @@ class CameraAdapterSettingsBuilder:
             state="readonly",
             width=17,
         )
+        self._input_widgets[field.key] = combo
         combo.grid(row=0, column=1, columnspan=2, sticky="ew", padx=2, pady=1)
         self._select_vars[field.key] = variable
         combo.bind(
@@ -119,6 +142,7 @@ class CameraAdapterSettingsBuilder:
             command=lambda value, spec=field: self._on_slider(spec, value),
         )
         scale.grid(row=0, column=1, sticky="ew", padx=2, pady=1)
+        self._input_widgets[field.key] = scale
         value_var = tk.StringVar()
         ttk.Label(
             frame,
@@ -143,6 +167,7 @@ class CameraAdapterSettingsBuilder:
                 var,
             ),
         )
+        self._input_widgets[field.key] = check
         check.grid(row=0, column=1, sticky="w", padx=2, pady=1)
         self._checkbox_vars[field.key] = variable
 
@@ -151,6 +176,8 @@ class CameraAdapterSettingsBuilder:
         field: CameraSettingSpec,
         variable: tk.StringVar,
     ) -> None:
+        if field.key in self._locked_keys:
+            return
         value = self._options.get(field.key, {}).get(variable.get())
         if value is not None and self.camera.set_adapter_setting(
             field.key,
@@ -163,6 +190,8 @@ class CameraAdapterSettingsBuilder:
             self.sync_from_controller()
 
     def _on_slider(self, field: CameraSettingSpec, value: str) -> None:
+        if field.key in self._locked_keys:
+            return
         if self.camera.set_adapter_setting(
             field.key,
             float(value),
@@ -178,6 +207,8 @@ class CameraAdapterSettingsBuilder:
         field: CameraSettingSpec,
         variable: tk.BooleanVar,
     ) -> None:
+        if field.key in self._locked_keys:
+            return
         if self.camera.set_adapter_setting(
             field.key,
             bool(variable.get()),

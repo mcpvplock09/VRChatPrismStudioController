@@ -92,7 +92,7 @@ if (Test-Path -LiteralPath $RuntimeLog) {
     Remove-Item -LiteralPath $RuntimeLog -Force
 }
 
-$PortableZip = Join-Path $Root "dist\VRChatPrismStudioController-portable-2.7.1.zip"
+$PortableZip = Join-Path $Root "dist\VRChatPrismStudioController-portable-2.8.0.zip"
 if (Test-Path -LiteralPath $PortableZip) {
     Remove-Item -LiteralPath $PortableZip -Force
 }
@@ -170,7 +170,7 @@ Write-Host "[7/7] Building per-user installer"
 & (Join-Path $PSScriptRoot "build_installer.ps1") -Root $Root
 if ($LASTEXITCODE -ne 0) { throw "Inno Setup build failed." }
 
-$Installer = Join-Path $Root "dist\installer\VRChatPrismStudioController-2.7.1-Setup.exe"
+$Installer = Join-Path $Root "dist\installer\VRChatPrismStudioController-2.8.0-Setup.exe"
 $Checksums = Join-Path $Root "dist\SHA256SUMS.txt"
 $Artifacts = @(
     $PortableZip

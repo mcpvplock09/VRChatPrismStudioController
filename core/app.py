@@ -15,7 +15,7 @@ from core.logging_setup import configure_logging
 from core.paths import AppPaths
 
 
-APP_VERSION = "2.7.1"
+APP_VERSION = "2.8.0"
 
 
 def _protect_stdout() -> None:

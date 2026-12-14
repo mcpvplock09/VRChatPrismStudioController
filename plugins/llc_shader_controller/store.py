@@ -27,7 +27,7 @@ from plugins.llc_shader_controller.mapping import (
 
 
 PLUGIN_ID = "llc_shader_controller"
-PLUGIN_VERSION = "2.0.1"
+PLUGIN_VERSION = "2.1.0"
 PROFILE_SCHEMA_VERSION = 2
 PRESET_SCHEMA_VERSION = 2
 STATE_SCHEMA_VERSION = 2

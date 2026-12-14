@@ -96,6 +96,18 @@
     "poiyomi_backlight": "Poiyomi 輪廓光",
     "backlight_advanced": "輪廓光進階"
   },
+  "color_group": {
+    "lil_backlight": "lilToon 背光顏色",
+    "lil_rimlight": "lilToon 邊緣光",
+    "lil_distance_fade_rimlight": "距離淡出邊緣光",
+    "poi_backlight": "Poiyomi 背光顏色"
+  },
+  "color_picker": {
+    "readout": "H {hue}° · S {saturation}% · V {value}%",
+    "saturation": "飽和度",
+    "hdr_strength": "HDR 強度",
+    "alpha": "透明度"
+  },
   "action": {
     "defaults": "套用預設值"
   },

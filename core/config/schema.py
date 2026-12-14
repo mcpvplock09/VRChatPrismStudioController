@@ -1,10 +1,17 @@
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, field
 import ipaddress
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Mapping
 
+from core.camera.highres_capture import (
+    BRACKET_PRESET_CUSTOM,
+    BRACKET_PRESET_VALUES,
+    DEFAULT_BRACKET_OFFSETS_EV,
+    infer_bracket_preset,
+    normalize_bracket_offsets,
+)
 from core.camera.types import (
     CLIENT_CAMERA_TYPE_ALIASES,
     ClientCameraType,
@@ -162,6 +169,8 @@ class CameraConfig:
     lens: LensConfig = field(default_factory=LensConfig)
     adapters: dict[str, dict[str, Any]] = field(default_factory=dict)
     highres_capture_resolution: str = "8k"
+    exposure_bracket_offsets_ev: tuple[float, ...] = DEFAULT_BRACKET_OFFSETS_EV
+    exposure_bracket_preset: str = "standard"
 
     @classmethod
     def from_dict(cls, raw: Mapping[str, Any]) -> "CameraConfig":
@@ -173,6 +182,34 @@ class CameraConfig:
         ).lower()
         if highres_resolution not in HIGHRES_CAPTURE_RESOLUTIONS:
             highres_resolution = "8k"
+        offsets_raw = raw.get(
+            "exposure_bracket_offsets_ev",
+            DEFAULT_BRACKET_OFFSETS_EV,
+        )
+        try:
+            if not isinstance(offsets_raw, (list, tuple)):
+                raise ValueError("bracket offsets must be a list")
+            bracket_offsets = normalize_bracket_offsets(offsets_raw)
+            offsets_valid = True
+        except ValueError:
+            bracket_offsets = DEFAULT_BRACKET_OFFSETS_EV
+            offsets_valid = False
+        preset_raw = raw.get("exposure_bracket_preset")
+        if preset_raw is None:
+            preset = (
+                infer_bracket_preset(bracket_offsets)
+                if offsets_valid
+                else "standard"
+            )
+        else:
+            candidate = _str(preset_raw, "").lower()
+            preset = (
+                candidate
+                if candidate in BRACKET_PRESET_VALUES
+                else "standard"
+            )
+            if preset == BRACKET_PRESET_CUSTOM and not offsets_valid:
+                preset = "standard"
         adapters_raw = _mapping(raw.get("adapters"))
         adapters: dict[str, dict[str, Any]] = {}
         for key, value in adapters_raw.items():
@@ -183,6 +220,8 @@ class CameraConfig:
             lens=LensConfig.from_dict(_mapping(raw.get("lens"))),
             adapters=adapters,
             highres_capture_resolution=highres_resolution,
+            exposure_bracket_offsets_ev=bracket_offsets,
+            exposure_bracket_preset=preset,
         )
 
 

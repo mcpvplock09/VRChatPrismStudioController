@@ -14,6 +14,8 @@ from core.i18n import Translator
 from plugins.llc_shader_controller.catalog import (
     CATALOG,
     CATALOG_BY_ID,
+    COLOR_UI_GROUPS,
+    COLOR_UI_GROUPS_BY_ID,
     CONTROL_IDS,
     DEFAULT_VALUES,
     SHADER_CAPABILITIES,
@@ -52,6 +54,7 @@ from plugins.llc_shader_controller.store import (
     normalize_values,
 )
 from plugins.llc_shader_controller.view import effective_control_ids
+from ui.color_picker import hsv_to_rgb, rgb_to_hsv
 
 
 class FakeLLCHost:
@@ -137,6 +140,41 @@ def expanded_advanced_entries() -> tuple[OSCConfigEntry, ...]:
 
 
 class LLCCatalogTests(unittest.TestCase):
+    def test_color_ui_groups_are_limited_to_backlight_and_rimlight(
+        self,
+    ) -> None:
+        self.assertEqual(
+            {group.group_id for group in COLOR_UI_GROUPS},
+            {
+                "lil_backlight_color",
+                "lil_rim_color",
+                "lil_distance_fade_rim_color",
+                "poi_backlight_color",
+            },
+        )
+        self.assertNotIn(
+            "lil_distance_fade_color",
+            COLOR_UI_GROUPS_BY_ID,
+        )
+        for group in COLOR_UI_GROUPS:
+            self.assertEqual(len(group.rgb_keys), 3)
+            self.assertIn(group.intensity_key, CATALOG_BY_ID)
+            if group.alpha_key:
+                self.assertIn(group.alpha_key, CATALOG_BY_ID)
+        rim = COLOR_UI_GROUPS_BY_ID["lil_rim_color"]
+        self.assertTrue(rim.has_complete_rgb(set(rim.rgb_keys)))
+        self.assertFalse(rim.has_complete_rgb(set(rim.rgb_keys[:2])))
+
+    def test_hsv_rgb_round_trip(self) -> None:
+        for expected in (
+            (0.1, 0.4, 0.8),
+            (0.5, 1.0, 0.35),
+            (0.83, 0.2, 1.0),
+        ):
+            actual = rgb_to_hsv(*hsv_to_rgb(*expected))
+            for left, right in zip(actual, expected):
+                self.assertAlmostEqual(left, right)
+
     def test_static_catalog_matches_llc_2122_surface(self) -> None:
         self.assertEqual(LLC_VERSION, "2.12.2")
         self.assertEqual(len(CATALOG), 79)
@@ -680,6 +718,45 @@ class LLCDataMigrationTests(unittest.TestCase):
 
 
 class LLCRuntimeTests(unittest.TestCase):
+    def test_color_group_updates_share_one_direct_bundle(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            host = FakeLLCHost(Path(temp_dir))
+            plugin = LLCPlugin(host, PLUGIN)
+            group = COLOR_UI_GROUPS_BY_ID["lil_rim_color"]
+            controls = {
+                key: CATALOG_BY_ID[key].address
+                for key in group.controlled_keys
+            }
+            plugin._set_capabilities(
+                LLCConfigCapabilities(
+                    transport="expanded",
+                    direction_mode="standard",
+                    controls=controls,
+                    available_controls=frozenset(controls),
+                )
+            )
+            plugin.set_group_values(
+                {
+                    group.rgb_keys[0]: 0.2,
+                    group.rgb_keys[1]: 0.4,
+                    group.rgb_keys[2]: 0.6,
+                    group.alpha_key: 0.8,
+                    group.intensity_key: 0.5,
+                }
+            )
+            host.run_callbacks()
+            self.assertEqual(len(host.batches), 1)
+            self.assertEqual(
+                host.batches[0],
+                [
+                    (controls[group.rgb_keys[0]], 0.2),
+                    (controls[group.rgb_keys[1]], 0.4),
+                    (controls[group.rgb_keys[2]], 0.6),
+                    (controls[group.alpha_key], 0.8),
+                    (controls[group.intensity_key], 0.5),
+                ],
+            )
+            plugin.shutdown()
     def test_direct_control_sends_exact_address(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             host = FakeLLCHost(Path(temp_dir))

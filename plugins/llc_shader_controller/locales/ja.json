@@ -96,6 +96,18 @@
     "poiyomi_backlight": "Poiyomi 逆光",
     "backlight_advanced": "逆光 詳細"
   },
+  "color_group": {
+    "lil_backlight": "lilToon 逆光カラー",
+    "lil_rimlight": "lilToon リムライト",
+    "lil_distance_fade_rimlight": "距離フェード リムライト",
+    "poi_backlight": "Poiyomi 逆光カラー"
+  },
+  "color_picker": {
+    "readout": "H {hue}° · S {saturation}% · V {value}%",
+    "saturation": "彩度",
+    "hdr_strength": "HDR 強度",
+    "alpha": "透明度"
+  },
   "action": {
     "defaults": "初期値を適用"
   },

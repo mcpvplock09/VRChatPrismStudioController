@@ -144,6 +144,87 @@ class ConfigTests(unittest.TestCase):
             "8k",
         )
 
+    def test_exposure_bracket_offsets_round_trip_and_validation(self) -> None:
+        self.assertEqual(
+            AppConfigV2().camera.exposure_bracket_offsets_ev,
+            (-1.0, 0.0, 1.0),
+        )
+        self.assertEqual(
+            AppConfigV2().camera.exposure_bracket_preset,
+            "standard",
+        )
+        config = AppConfigV2.from_dict(
+            {
+                "camera": {
+                    "exposure_bracket_offsets_ev": [1.0, -2.0, 0.0, 0.3333],
+                }
+            }
+        )
+        self.assertEqual(
+            config.camera.exposure_bracket_offsets_ev,
+            (-2.0, 0.0, 0.333333, 1.0),
+        )
+        self.assertEqual(config.camera.exposure_bracket_preset, "custom")
+        restored = AppConfigV2.from_dict(config.to_dict())
+        self.assertEqual(
+            restored.camera.exposure_bracket_offsets_ev,
+            config.camera.exposure_bracket_offsets_ev,
+        )
+        self.assertEqual(
+            restored.camera.exposure_bracket_preset,
+            "custom",
+        )
+        invalid = AppConfigV2.from_dict(
+            {
+                "camera": {
+                    "exposure_bracket_offsets_ev": [0.0, 0.2],
+                }
+            }
+        )
+        self.assertEqual(
+            invalid.camera.exposure_bracket_offsets_ev,
+            (-1.0, 0.0, 1.0),
+        )
+        self.assertEqual(invalid.camera.exposure_bracket_preset, "standard")
+
+    def test_exposure_bracket_preset_migration_and_validation(self) -> None:
+        high_contrast = AppConfigV2.from_dict(
+            {
+                "camera": {
+                    "exposure_bracket_offsets_ev": [-2.0, 0.0, 2.0],
+                }
+            }
+        )
+        self.assertEqual(
+            high_contrast.camera.exposure_bracket_preset,
+            "high_contrast",
+        )
+        explicit = AppConfigV2.from_dict(
+            {
+                "camera": {
+                    "exposure_bracket_preset": "FINE",
+                    "exposure_bracket_offsets_ev": [-3.0, 3.0],
+                }
+            }
+        )
+        self.assertEqual(explicit.camera.exposure_bracket_preset, "fine")
+        self.assertEqual(
+            explicit.camera.exposure_bracket_offsets_ev,
+            (-3.0, 3.0),
+        )
+        invalid_custom = AppConfigV2.from_dict(
+            {
+                "camera": {
+                    "exposure_bracket_preset": "custom",
+                    "exposure_bracket_offsets_ev": [0.25],
+                }
+            }
+        )
+        self.assertEqual(
+            invalid_custom.camera.exposure_bracket_preset,
+            "standard",
+        )
+
     def test_integral_capture_settings_round_trip_and_validate(self) -> None:
         config = AppConfigV2.from_dict(
             {

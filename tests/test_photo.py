@@ -2,10 +2,11 @@ from __future__ import annotations
 
 import io
 import os
-from pathlib import Path
 import struct
 import tempfile
 import unittest
+from pathlib import Path
+from types import SimpleNamespace
 
 from PIL import Image
 
@@ -150,6 +151,90 @@ class PhotoMetadataTests(unittest.TestCase):
             result = PhotoMetadataWriter.read_metadata(second)
             self.assertEqual(result["model"], "VRCLens")
             self.assertIn("vrc_metadata", result)
+
+    def test_watcher_freezes_planned_exposure_and_image_size_in_metadata(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            photo_root = Path(temp_dir) / "VRChat"
+            photo_root.mkdir()
+            context = SimpleNamespace(
+                exposure_ev=-0.2962,
+                exposure_radial=0.4506333,
+            )
+            seen_paths: list[Path] = []
+
+            def provider(created_path: Path):
+                seen_paths.append(created_path)
+                return context
+
+            watcher = VRChatPhotoWatcher(
+                photo_root,
+                capture_context_provider=provider,
+            )
+            watcher.initialize_baseline()
+            path = photo_root / "bracket.png"
+            Image.new("RGB", (48, 32), (20, 30, 40)).save(path, format="PNG")
+
+            tagged = watcher.scan_once()
+
+            self.assertEqual(seen_paths, [path])
+            self.assertEqual(len(tagged), 1)
+            _path, metadata = tagged[0]
+            self.assertEqual(metadata.exposure_ev, -0.2962)
+            self.assertEqual(metadata.exposure_radial, 0.4506333)
+            self.assertEqual((metadata.image_width, metadata.image_height), (48, 32))
+            result = PhotoMetadataWriter.read_metadata(path)
+            self.assertAlmostEqual(
+                float(result["vrc_metadata"]["exposure_ev"]),
+                -0.2962,
+                places=4,
+            )
+
+    def test_watcher_does_not_report_an_unreadable_new_photo(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            photo_root = Path(temp_dir) / "VRChat"
+            photo_root.mkdir()
+            watcher = VRChatPhotoWatcher(photo_root)
+            watcher.initialize_baseline()
+            partial = photo_root / "still-writing.png"
+            partial.write_bytes(b"not a complete PNG")
+
+            self.assertEqual(watcher.scan_once(), [])
+            self.assertNotIn(partial, watcher._known_files)
+
+    def test_watcher_notifies_on_file_creation_before_image_is_writable(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            photo_root = Path(temp_dir) / "VRChat"
+            photo_root.mkdir()
+            created: list[Path] = []
+            provider_calls: list[Path] = []
+            context = SimpleNamespace(
+                exposure_ev=0.7,
+                exposure_radial=0.616667,
+            )
+
+            def provider(path: Path):
+                provider_calls.append(path)
+                return context
+
+            watcher = VRChatPhotoWatcher(
+                photo_root,
+                on_photo_created=created.append,
+                capture_context_provider=provider,
+            )
+            watcher.initialize_baseline()
+            path = photo_root / "VRChat_2026-12-15_12-00-00.000_7680x4320.png"
+            path.touch()
+
+            self.assertEqual(watcher.scan_once(), [])
+            self.assertEqual(created, [path])
+            self.assertEqual(provider_calls, [path])
+
+            Image.new("RGB", (48, 32), (20, 30, 40)).save(path, format="PNG")
+            tagged = watcher.scan_once()
+            self.assertEqual(len(tagged), 1)
+            self.assertEqual(created, [path])
+            self.assertEqual(provider_calls, [path])
+            self.assertEqual(tagged[0][1].exposure_ev, 0.7)
 
 
 if __name__ == "__main__":

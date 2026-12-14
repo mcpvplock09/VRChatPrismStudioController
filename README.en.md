@@ -13,7 +13,7 @@
 
 <p align="center">
   <img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D4">
-  <img alt="Version" src="https://img.shields.io/badge/version-2.7.1-blue">
+  <img alt="Version" src="https://img.shields.io/badge/version-2.8.0-blue">
   <img alt="License" src="https://img.shields.io/badge/license-MPL--2.0-green">
 </p>
 
@@ -146,7 +146,7 @@ While the bridge is installed, PSC hides Ochikage's native right-hand direction 
 ### Installer: Recommended for Most Users
 
 1. Open [GitHub Releases](https://github.com/mcpvplock09/VRChatPrismStudioController/releases).
-2. Download `VRChatPrismStudioController-2.7.1-Setup.exe`.
+2. Download `VRChatPrismStudioController-2.8.0-Setup.exe`.
 3. Run the installer.
 4. Select a desktop shortcut if desired and finish installation.
 
@@ -161,7 +161,7 @@ While the bridge is installed, PSC hides Ochikage's native right-hand direction 
 
 ### Portable ZIP
 
-1. Download `VRChatPrismStudioController-portable-2.7.1.zip`.
+1. Download `VRChatPrismStudioController-portable-2.8.0.zip`.
 2. **Extract it completely** to a local folder.
 3. Run `VRChatPrismStudioController.exe`.
 
@@ -199,11 +199,11 @@ You can also double-click `start.bat`. The old `python vrc_psc.py` entry point h
 
 ## Versions and Dependencies
 
-Last manual verification: **2026-12-03**.
+Last manual verification: **2026-12-15**.
 
 | Component | Version | Purpose |
 | --- | --- | --- |
-| PSC | `2.7.1` | Project version |
+| PSC | `2.8.0` | Project version |
 | Windows | 10 Pro 24H2 build `26100.4770`, AMD64 | Verified OS |
 | VRChat | Latest stable Steam release | Auto-updating; no fixed build |
 | PrismStudio | Latest official stable release | Not pinned; check official release notes |
@@ -217,6 +217,14 @@ Last manual verification: **2026-12-03**.
 | Inno Setup | `6.7.3` | Windows installer build |
 
 ## Version History
+
+### 2.8.0 — 2026-12-15
+
+- Added VirtualLens2 high-resolution exposure bracketing: Standard `-1/0/+1 EV`, High Contrast `-2/0/+2 EV`, a five-shot Fine sequence, and Custom combinations from `-3` to `+3 EV` in 1/3-stop increments.
+- Brackets use the current exposure as their baseline and restore the original resolution and raw OSC exposure on completion, timeout, cancellation, or application shutdown. Each photo freezes its planned exposure and actual image dimensions in metadata.
+- The photo watcher now waits for a complete decodable image before tagging, rejecting wrong-size, stale, and unfinished files.
+- Updated LLC Shader Controller to v2.1.0 with HSV color fields, HDR intensity, and optional opacity for backlight and rimlight color groups.
+- Expanded automated coverage to 276 tests for exposure brackets, raw baseline restoration, capture races, complete-file checks, and LLC color groups.
 
 ### 2.7.1 — 2026-12-03
 
@@ -323,6 +331,15 @@ The VirtualLens2 profile exposes a 4K/8K capture menu. After selecting a resolut
 
 Normal and high-resolution capture controls are disabled while the sequence is active. Other camera profiles do not show this menu.
 
+The high-resolution panel also provides exposure brackets:
+
+- Standard: `-1 / 0 / +1 EV`
+- High Contrast: `-2 / 0 / +2 EV`
+- Fine: `-2 / -1 / 0 / +1 / +2 EV`
+- Custom: at least two distinct offsets in 1/3-EV increments over `-3..+3 EV`
+
+Brackets capture the unchanged zero-offset baseline first and then the remaining offsets. PSC freezes each photo's planned exposure and actual dimensions and accepts only complete files matching the target resolution.
+
 ### Focus Box
 
 - The VirtualLens2 Point AF box remains visible after a click.
@@ -336,11 +353,11 @@ Normal and high-resolution capture controls are disabled while the sequence is a
 - Monitor / VRChat is a separate bottom-right panel whose width can be resized.
 - The bottom-right cards prefer a vertical layout and switch side by side when vertical space is limited.
 - The global toolbar switches the interface language and theme.
-- Plugins uses one scrollable plugin row. DecoVision v1.3.5b exposes 65 OSC controls, UMHL LightingEnhancer v1.3.0 adds 20 more, LLC Shader Controller v2.0.1 adds uncompressed direct LLC controls, Ochikage OSC v1.0.2 adds native shadow controls with an optional bridge, and ShadowField OSC v1.0.0 adds a pure-OSC ShadowField workbench.
+- Plugins uses one scrollable plugin row. DecoVision v1.3.5b exposes 65 OSC controls, UMHL LightingEnhancer v1.3.0 adds 20 more, LLC Shader Controller v2.1.0 adds uncompressed direct LLC controls with HSV color groups, Ochikage OSC v1.0.2 adds native shadow controls with an optional bridge, and ShadowField OSC v1.0.0 adds a pure-OSC ShadowField workbench.
 - DecoVision includes filter controls and a favorites library with save, rename, apply, search, reorder, import, and export.
 - DecoVision uses the Avatar's generated OSC parameters directly and requires no Unity component.
 - UMHL LightingEnhancer now uses LLC-style Light, Backlight, and Presets tabs with a fixed dome; Sunshine Flare is grouped into the Light page while all 20 OSC controls remain available.
-- LLC Shader Controller uses an LLC 2.12.2 static catalog to drive generated light, Kelvin temperature, direction, and advanced shader controls. It prefers expanded addresses, falls back to compressed Index/Value when needed, and reuses per-Avatar capability profiles until redetection is requested.
+- LLC Shader Controller v2.1.0 uses an LLC 2.12.2 static catalog to drive generated light, Kelvin temperature, direction, and advanced shader controls. Backlight and rimlight groups expose HSV fields, HDR intensity, and optional opacity, while per-Avatar capability profiles are reused until redetection is requested.
 - Ochikage OSC controls Ochikage 1.3.x Enable, Blur, RGBA, Local, Solid, and native right-hand direction capture. The optional `OchikageOscBridge-1.0.0.unitypackage` adds azimuth, elevation, XYZ framing, and orthographic scale; see "Ochikage OSC Unity Bridge" above for setup and use cases.
 - Native Ochikage controls work without the bridge. To opt in, import the bridge, add `PSC Ochikage OSC Bridge.prefab` under the Avatar, and keep **Install bridge** enabled. Uncheck it or remove the prefab to opt out. Vendor Ochikage assets are never rewritten or bundled.
 - ShadowField OSC uses the `ShF_*` parameters already exposed by ShadowField 1.2.2. Built-in looks preserve sync, local-only, camera, and world-fix modes, while favorites store the complete supported state.
@@ -410,7 +427,7 @@ python start.py --config-migration-test
 python start.py --smoke-test-seconds 5
 ```
 
-The current release uses 261 automated tests covering camera conversion, OSC, config, plugins, favorites, world logs, EXIF/XMP, preview rendering, and UI interactions.
+The current release uses 276 automated tests covering camera conversion, OSC, config, plugins, favorites, world logs, EXIF/XMP, preview rendering, and UI interactions.
 
 Build a release:
 
@@ -465,7 +482,7 @@ When submitting an Issue or Pull Request, include:
 - Spout sender name and OSC settings.
 - Full error text and reproduction steps.
 
-Do not upload passwords, cookies, private logs, or sensitive photos. After changing code, run all 261 tests, the headless self-test, and a real Windows GUI smoke test.
+Do not upload passwords, cookies, private logs, or sensitive photos. After changing code, run all 276 tests, the headless self-test, and a real Windows GUI smoke test.
 
 ## AI Assistance
 
@@ -485,7 +502,7 @@ Manual testing is not a guarantee that the program is error-free. AI-assisted co
 - Duplicated, overcomplicated, or inconsistent implementations.
 - Tests covering only the happy path.
 
-Contributors should judge quality through code review, the 261 tests, real VRChat/PrismStudio testing, and manual photo inspection rather than treating AI generation or passing tests as a complete guarantee.
+Contributors should judge quality through code review, the 276 tests, real VRChat/PrismStudio testing, and manual photo inspection rather than treating AI generation or passing tests as a complete guarantee.
 
 ## License
 
