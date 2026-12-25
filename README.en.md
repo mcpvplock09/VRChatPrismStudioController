@@ -13,7 +13,7 @@
 
 <p align="center">
   <img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D4">
-  <img alt="Version" src="https://img.shields.io/badge/version-2.8.0-blue">
+  <img alt="Version" src="https://img.shields.io/badge/version-2.9.0-blue">
   <img alt="License" src="https://img.shields.io/badge/license-MPL--2.0-green">
 </p>
 
@@ -146,7 +146,7 @@ While the bridge is installed, PSC hides Ochikage's native right-hand direction 
 ### Installer: Recommended for Most Users
 
 1. Open [GitHub Releases](https://github.com/mcpvplock09/VRChatPrismStudioController/releases).
-2. Download `VRChatPrismStudioController-2.8.0-Setup.exe`.
+2. Download `VRChatPrismStudioController-2.9.0-Setup.exe`.
 3. Run the installer.
 4. Select a desktop shortcut if desired and finish installation.
 
@@ -161,7 +161,7 @@ While the bridge is installed, PSC hides Ochikage's native right-hand direction 
 
 ### Portable ZIP
 
-1. Download `VRChatPrismStudioController-portable-2.8.0.zip`.
+1. Download `VRChatPrismStudioController-portable-2.9.0.zip`.
 2. **Extract it completely** to a local folder.
 3. Run `VRChatPrismStudioController.exe`.
 
@@ -203,7 +203,7 @@ Last manual verification: **2026-12-15**.
 
 | Component | Version | Purpose |
 | --- | --- | --- |
-| PSC | `2.8.0` | Project version |
+| PSC | `2.9.0` | Project version |
 | Windows | 10 Pro 24H2 build `26100.4770`, AMD64 | Verified OS |
 | VRChat | Latest stable Steam release | Auto-updating; no fixed build |
 | PrismStudio | Latest official stable release | Not pinned; check official release notes |
@@ -217,6 +217,13 @@ Last manual verification: **2026-12-15**.
 | Inno Setup | `6.7.3` | Windows installer build |
 
 ## Version History
+
+### 2.9.0 — 2026-12-25
+
+- Added the experimental ToneLoom OSC v0.4.0 plugin, which directly controls ToneLoom 1.3.00 lighting, grading, backlight, rimlight, shadow, direction, and AudioLink intensity without a Unity bridge. Uncompressed controls use native parameters; compressed 4-bit, 5-bit, and cycled mappings automatically use the matching `…/Raw` endpoints without sending ToneLoom's internal synchronization bits.
+- ToneLoom provides a persistent direction preview with an overall direction dome and vertical/horizontal sliders, hue/saturation palettes for backlight and rimlight, PCS defaults reset, and a favorites library with create, apply, rename, duplicate, delete, reorder, import, and export.
+- ToneLoom has not completed local or remote synchronization verification on a real uploaded VRChat Avatar and should be treated as experimental.
+- Expanded automated coverage to 299 tests and added public-release plugin exclusion checks so private local-only plugins never enter the bundled application or Portable ZIP.
 
 ### 2.8.0 — 2026-12-15
 
@@ -353,7 +360,7 @@ Brackets capture the unchanged zero-offset baseline first and then the remaining
 - Monitor / VRChat is a separate bottom-right panel whose width can be resized.
 - The bottom-right cards prefer a vertical layout and switch side by side when vertical space is limited.
 - The global toolbar switches the interface language and theme.
-- Plugins uses one scrollable plugin row. DecoVision v1.3.5b exposes 65 OSC controls, UMHL LightingEnhancer v1.3.0 adds 20 more, LLC Shader Controller v2.1.0 adds uncompressed direct LLC controls with HSV color groups, Ochikage OSC v1.0.2 adds native shadow controls with an optional bridge, and ShadowField OSC v1.0.0 adds a pure-OSC ShadowField workbench.
+- Plugins uses one scrollable plugin row. DecoVision v1.3.5b exposes 65 OSC controls, UMHL LightingEnhancer v1.3.0 adds 20 more, LLC Shader Controller v2.1.0 adds uncompressed direct LLC controls with HSV color groups, Ochikage OSC v1.0.2 adds native shadow controls with an optional bridge, ShadowField OSC v1.0.0 adds a pure-OSC ShadowField workbench, and experimental ToneLoom OSC v0.4.0 adds a native ToneLoom workbench.
 - DecoVision includes filter controls and a favorites library with save, rename, apply, search, reorder, import, and export.
 - DecoVision uses the Avatar's generated OSC parameters directly and requires no Unity component.
 - UMHL LightingEnhancer now uses LLC-style Light, Backlight, and Presets tabs with a fixed dome; Sunshine Flare is grouped into the Light page while all 20 OSC controls remain available.
@@ -361,6 +368,9 @@ Brackets capture the unchanged zero-offset baseline first and then the remaining
 - Ochikage OSC controls Ochikage 1.3.x Enable, Blur, RGBA, Local, Solid, and native right-hand direction capture. The optional `OchikageOscBridge-1.0.0.unitypackage` adds azimuth, elevation, XYZ framing, and orthographic scale; see "Ochikage OSC Unity Bridge" above for setup and use cases.
 - Native Ochikage controls work without the bridge. To opt in, import the bridge, add `PSC Ochikage OSC Bridge.prefab` under the Avatar, and keep **Install bridge** enabled. Uncheck it or remove the prefab to opt out. Vendor Ochikage assets are never rewritten or bundled.
 - ShadowField OSC uses the `ShF_*` parameters already exposed by ShadowField 1.2.2. Built-in looks preserve sync, local-only, camera, and world-fix modes, while favorites store the complete supported state.
+- ToneLoom OSC v0.4.0 (experimental) directly controls ToneLoom 1.3.00's native light, grading, backlight, rimlight, shadow, direction, and AudioLink intensity without a Unity bridge. Uncompressed controls use native parameters, while compressed 4-bit, 5-bit, and cycled mappings automatically use the matching `…/Raw` endpoints and never send ToneLoom's internal synchronization bits.
+- ToneLoom's light direction uses a persistent preview area with an overall direction dome plus vertical and horizontal sliders; editing other effects does not reset it. The first direction interaction opens ToneLoom's required direction gates in the same OSC bundle. Backlight and rimlight use hue/saturation palettes converted through ToneLoom's native curves.
+- ToneLoom includes PCS defaults reset and a favorites library for create, apply, rename, duplicate, delete, reorder, import, and export. This plugin is experimental and has not completed local or remote synchronization verification on a real uploaded VRChat Avatar.
 - UMHL, LLC, and Ochikage use a fixed left-side direction preview. The UMHL and LLC horizontal controls wrap 0–100%, and all three automatically stack the preview above the details in narrow layouts.
 - Valid sizes are saved and restored on the next launch.
 
@@ -427,7 +437,7 @@ python start.py --config-migration-test
 python start.py --smoke-test-seconds 5
 ```
 
-The current release uses 276 automated tests covering camera conversion, OSC, config, plugins, favorites, world logs, EXIF/XMP, preview rendering, and UI interactions.
+The current release uses 299 automated tests covering camera conversion, OSC, config, plugins, favorites, world logs, EXIF/XMP, preview rendering, and UI interactions.
 
 Build a release:
 
@@ -455,7 +465,7 @@ core/world/                Local VRChat process and world log tracking
 core/config/               Config v5, atomic writes, legacy migration
 core/startup/              Background tasks and service state
 ui/                        Tk UI, themes, and fonts
-plugins/                   Auto-discovered built-in plugins (DecoVision, UMHL, LLC Shader, Ochikage, and ShadowField)
+plugins/                   Auto-discovered built-in plugins (DecoVision, UMHL, LLC Shader, Ochikage, ShadowField, and experimental ToneLoom)
 lang/                      Four-language strings
 installer/                 Inno Setup and installer translations
 tests/                     Automated tests
@@ -482,7 +492,7 @@ When submitting an Issue or Pull Request, include:
 - Spout sender name and OSC settings.
 - Full error text and reproduction steps.
 
-Do not upload passwords, cookies, private logs, or sensitive photos. After changing code, run all 276 tests, the headless self-test, and a real Windows GUI smoke test.
+Do not upload passwords, cookies, private logs, or sensitive photos. After changing code, run all 299 tests, the headless self-test, and a real Windows GUI smoke test.
 
 ## AI Assistance
 
@@ -490,7 +500,7 @@ AI collaboration on this project is disclosed centrally here:
 
 - **Initial framework and feature completion: Gemini**
 - **Subsequent code refactoring: DeepSeek**
-- Except for `IntegralCaptureBridge` and `OchikageOscBridge`, which are explicitly marked as not tested in VRChat, delivered features have been manually integrated and automatically tested.
+- Except for `IntegralCaptureBridge`, `OchikageOscBridge`, and experimental ToneLoom OSC, which are explicitly marked as not fully verified in VRChat, delivered features have been manually integrated and automatically tested.
 - The current application contains no AI framing, model loading, or AI control panel.
 
 Manual testing is not a guarantee that the program is error-free. AI-assisted code can be especially prone to:
@@ -502,7 +512,7 @@ Manual testing is not a guarantee that the program is error-free. AI-assisted co
 - Duplicated, overcomplicated, or inconsistent implementations.
 - Tests covering only the happy path.
 
-Contributors should judge quality through code review, the 276 tests, real VRChat/PrismStudio testing, and manual photo inspection rather than treating AI generation or passing tests as a complete guarantee.
+Contributors should judge quality through code review, the 299 tests, real VRChat/PrismStudio testing, and manual photo inspection rather than treating AI generation or passing tests as a complete guarantee.
 
 ## License
 

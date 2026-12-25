@@ -1,5 +1,6 @@
 __pycache__/
 *.py[cod]
+.gitignore
 .venv*/
 .runtime/
 build/
@@ -13,3 +14,6 @@ vrcpsc.log
 .smyw/
 umhl-asset/
 test_unity-asset/
+
+# Private local-only Lume Optic controls (not for GitHub release).
+plugins/lume_optic/

@@ -6,6 +6,13 @@ $ErrorActionPreference = "Stop"
 $Root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
 Set-Location -LiteralPath $Root
 
+$ReleaseExcludedPlugins = @(
+    & python -c "from core.release_policy import RELEASE_EXCLUDED_PLUGIN_IDS; print('\n'.join(sorted(RELEASE_EXCLUDED_PLUGIN_IDS)))"
+)
+if ($LASTEXITCODE -ne 0) {
+    throw "Could not load the release plugin exclusion policy."
+}
+
 Write-Host "[1/7] Generating transparent branding assets"
 python scripts/prepare_branding.py
 if ($LASTEXITCODE -ne 0) { throw "Branding generation failed." }
@@ -50,10 +57,22 @@ $PluginDataDir = Join-Path $DistRoot "plugin-data"
 if (Test-Path -LiteralPath $PluginDataDir) {
     Remove-Item -LiteralPath $PluginDataDir -Recurse -Force
 }
+foreach ($ExcludedPlugin in $ReleaseExcludedPlugins) {
+    $ExcludedPluginDir = Join-Path $DistRoot "_internal\plugins\$ExcludedPlugin"
+    if (Test-Path -LiteralPath $ExcludedPluginDir) {
+        throw "Excluded plugin was bundled into the public release: $ExcludedPlugin"
+    }
+}
 
 Write-Host "[5/7] Verifying packaged plugin locales"
 $PluginDirs = Get-ChildItem -LiteralPath (Join-Path $Root "plugins") -Directory |
-    Where-Object { $_.Name -notlike "_*" }
+    Where-Object {
+        $_.Name -notlike "_*" -and
+        $_.Name -notin $ReleaseExcludedPlugins
+    }
+if ($PluginDirs.Name -notcontains "toneloom") {
+    throw "Public release plugin directory is missing: toneloom"
+}
 foreach ($PluginDir in $PluginDirs) {
     $LocaleDir = Join-Path $PluginDir.FullName "locales"
     if (-not (Test-Path -LiteralPath $LocaleDir)) { continue }
@@ -80,6 +99,24 @@ if ($SmokeProcess.ExitCode -ne 0) {
     }
     throw "Packaged EXE release smoke failed."
 }
+if (-not (Test-Path -LiteralPath $DistSmokeReport)) {
+    throw "Packaged EXE release smoke did not produce its report."
+}
+$PackagedSmoke = Get-Content -LiteralPath $DistSmokeReport -Raw |
+    ConvertFrom-Json
+if (-not $PackagedSmoke.ok) {
+    throw "Packaged EXE release smoke reported errors."
+}
+foreach ($ExcludedPlugin in $ReleaseExcludedPlugins) {
+    if ($PackagedSmoke.plugins -contains $ExcludedPlugin) {
+        throw "Packaged release unexpectedly loaded excluded plugin: $ExcludedPlugin"
+    }
+}
+foreach ($PluginDir in $PluginDirs) {
+    if ($PackagedSmoke.plugins -notcontains $PluginDir.Name) {
+        throw "Packaged release smoke did not load public plugin: $($PluginDir.Name)"
+    }
+}
 
 if (Test-Path -LiteralPath $ConfigPath) {
     Remove-Item -LiteralPath $ConfigPath -Force
@@ -92,7 +129,7 @@ if (Test-Path -LiteralPath $RuntimeLog) {
     Remove-Item -LiteralPath $RuntimeLog -Force
 }
 
-$PortableZip = Join-Path $Root "dist\VRChatPrismStudioController-portable-2.8.0.zip"
+$PortableZip = Join-Path $Root "dist\VRChatPrismStudioController-portable-2.9.0.zip"
 if (Test-Path -LiteralPath $PortableZip) {
     Remove-Item -LiteralPath $PortableZip -Force
 }
@@ -116,6 +153,28 @@ Write-Host "[5/7] Verifying plugin locales inside the portable ZIP"
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $Zip = [System.IO.Compression.ZipFile]::OpenRead($PortableZip)
 try {
+    $BadRuntimeEntries = @(
+        $Zip.Entries | Where-Object {
+            $EntryName = $_.FullName.Replace('\', '/')
+            $EntryName -match '(^|/)plugin-data(/|$)' -or
+            $EntryName -match '(^|/)config\.json$' -or
+            $EntryName -match '(^|/)vrcpsc\.log$'
+        }
+    )
+    if ($BadRuntimeEntries.Count -gt 0) {
+        $BadNames = ($BadRuntimeEntries | ForEach-Object { $_.FullName }) -join ', '
+        throw "Portable ZIP contains runtime user data: $BadNames"
+    }
+    foreach ($ExcludedPlugin in $ReleaseExcludedPlugins) {
+        $ExcludedEntries = @(
+            $Zip.Entries | Where-Object {
+                $_.FullName.Replace('\', '/') -match "(^|/)plugins/$([regex]::Escape($ExcludedPlugin))(/|$)"
+            }
+        )
+        if ($ExcludedEntries.Count -gt 0) {
+            throw "Portable ZIP contains excluded plugin: $ExcludedPlugin"
+        }
+    }
     foreach ($PluginDir in $PluginDirs) {
         $LocaleDir = Join-Path $PluginDir.FullName "locales"
         if (-not (Test-Path -LiteralPath $LocaleDir)) { continue }
@@ -170,7 +229,7 @@ Write-Host "[7/7] Building per-user installer"
 & (Join-Path $PSScriptRoot "build_installer.ps1") -Root $Root
 if ($LASTEXITCODE -ne 0) { throw "Inno Setup build failed." }
 
-$Installer = Join-Path $Root "dist\installer\VRChatPrismStudioController-2.8.0-Setup.exe"
+$Installer = Join-Path $Root "dist\installer\VRChatPrismStudioController-2.9.0-Setup.exe"
 $Checksums = Join-Path $Root "dist\SHA256SUMS.txt"
 $Artifacts = @(
     $PortableZip

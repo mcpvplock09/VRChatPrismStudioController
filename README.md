@@ -13,7 +13,7 @@
 
 <p align="center">
   <img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D4">
-  <img alt="Version" src="https://img.shields.io/badge/version-2.8.0-blue">
+  <img alt="Version" src="https://img.shields.io/badge/version-2.9.0-blue">
   <img alt="License" src="https://img.shields.io/badge/license-MPL--2.0-green">
 </p>
 
@@ -151,7 +151,7 @@ Bridge 會新增六個本機專用、非網路同步的 normalized float：
 ### 安裝檔：推薦給一般使用者
 
 1. 前往 [GitHub Releases](https://github.com/mcpvplock09/VRChatPrismStudioController/releases)。
-2. 下載 `VRChatPrismStudioController-2.8.0-Setup.exe`。
+2. 下載 `VRChatPrismStudioController-2.9.0-Setup.exe`。
 3. 執行安裝程式。
 4. 依需要勾選桌面捷徑，按完成。
 
@@ -169,7 +169,7 @@ Bridge 會新增六個本機專用、非網路同步的 normalized float：
 
 ### Portable ZIP
 
-1. 下載 `VRChatPrismStudioController-portable-2.8.0.zip`。
+1. 下載 `VRChatPrismStudioController-portable-2.9.0.zip`。
 2. **完整解壓縮**到本機資料夾。
 3. 執行資料夾內的 `VRChatPrismStudioController.exe`。
 
@@ -211,7 +211,7 @@ python start.py
 
 | 項目 | 版本 | 用途 |
 | --- | --- | --- |
-| PSC | `2.8.0` | 本專案版本 |
+| PSC | `2.9.0` | 本專案版本 |
 | Windows | 10 Pro 24H2 build `26100.4770`、AMD64 | 實測作業系統 |
 | VRChat | Steam 最新正式版 | VRChat 會自動更新，不固定 build |
 | PrismStudio | 官方最新正式版 | 不固定版本，請閱讀官方 release notes |
@@ -225,6 +225,13 @@ python start.py
 | Inno Setup | `6.7.3` | Windows installer build |
 
 ## 版本更新紀錄
+
+### 2.9.0 — 2026-12-25
+
+- 新增實驗性 ToneLoom OSC v0.4.0 插件，直接控制 ToneLoom 1.3.00 的受光、調色、逆光、輪廓光、陰影、方向與 AudioLink 強度，不需要 Unity bridge。未壓縮控制值使用原生參數；4-bit、5-bit 或巡迴同步的壓縮模式會自動送到對應的 `…/Raw` 入口，且不送出 ToneLoom 內部同步位元。
+- ToneLoom 使用常駐方向預覽區（整體方向球與垂直／水平控制條）、逆光／輪廓光色相彩度色板、PCS 預設值重設，以及可新增、套用、改名、複製、刪除、排序、匯入與匯出的收藏庫。
+- ToneLoom 尚未在實際上傳的 VRChat Avatar 完成本機與遠端同步驗證，使用時請視為實驗功能。
+- 自動測試擴充至 299 項，並新增公開 Release 的插件排除檢查，確保僅限本機的私人插件不會進入封裝或 Portable ZIP。
 
 ### 2.8.0 — 2026-12-15
 
@@ -361,7 +368,7 @@ VirtualLens2 profile 會顯示 4K／8K 拍攝選單。選擇後，PSC 會：
 - 「監看／VRChat」是右下角的獨立工作區，可拖曳分隔線調整寬度。
 - 右下控制區優先上下排列；垂直空間不足時，監看與 VRChat 控制卡會自動並排。
 - 視窗頂部工具列可直接切換介面語言與主題。
-- 「插件類」以單排可捲動插件列導覽；目前內建 DecoVision v1.3.5b、UMHL LightingEnhancer v1.3.0、LLC Shader Controller v2.1.0、Ochikage OSC v1.0.2 與 ShadowField OSC v1.0.0。
+- 「插件類」以單排可捲動插件列導覽；目前內建 DecoVision、UMHL LightingEnhancer、LLC Shader Controller、Ochikage OSC、ShadowField OSC 與實驗中的 ToneLoom OSC。
 - DecoVision 提供濾鏡控制與收藏庫；收藏可保存、命名、套用、搜尋、排序、匯入與匯出。
 - DecoVision 直接使用 Avatar 已產生的 OSC 參數，不需要安裝任何 Unity 組件。
 - UMHL LightingEnhancer 提供 Sunshine Flare、BackLight、太陽覆寫等 20 項 OSC 控制；v1.3.0 改採光源／輪廓光／預設三頁與 LLC 式固定天穹，太陽光束整合於光源頁。
@@ -369,6 +376,9 @@ VirtualLens2 profile 會顯示 4K／8K 拍攝選單。選擇後，PSC 會：
 - Ochikage OSC 控制 Ochikage 1.3.x 的啟用、模糊、RGBA、Local、Solid 與右手定方向；可選的 `OchikageOscBridge-1.0.0.unitypackage` 增加方位角、仰角、XYZ 取景與尺度。完整安裝與使用時機見上方「Ochikage OSC Unity Bridge」。
 - 未安裝 Ochikage 橋接時，原生 OSC 控制仍可直接使用；匯入橋接後把 `PSC Ochikage OSC Bridge.prefab` 放到 Avatar 下並保留 `Install bridge`，取消勾選或移除則不安裝。來源 Ochikage 資產不會被改寫或打包。
 - ShadowField OSC 使用 ShadowField 1.2.2 已暴露的 `ShF_*` 參數，提供三頁式方向與效果工作台；內建風格預設保留同步／本機／相機模式，收藏則保存完整支援狀態。
+- ToneLoom OSC v0.4.0（實驗功能）直接控制 ToneLoom 1.3.00 的原生受光、調色、逆光、輪廓光、陰影、方向與 AudioLink 強度，不需要 Unity bridge。未壓縮控制值使用原生參數；4-bit、5-bit 或巡迴同步的壓縮模式會自動送往對應的 `…/Raw` 入口，且不送出 ToneLoom 的內部同步位元。
+- ToneLoom 的光源方向是常駐預覽區，包含整體方向球與垂直／水平控制條；操作其他效果不會重設它。第一次操作方向時會先開啟 ToneLoom 必要的方向閘門，再於同一個 OSC bundle 送出方向值。逆光與輪廓光使用色相／彩度色板，並依 ToneLoom 原生曲線換算座標。
+- ToneLoom 提供 PCS 預設值重設，以及可新增、套用、改名、複製、刪除、排序、匯入與匯出的收藏庫。此插件目前屬實驗功能，尚未在實際上傳的 VRChat Avatar 完成本機與遠端同步驗證。
 - UMHL、LLC 與 Ochikage 的方向天穹使用固定左側預覽；UMHL 與 LLC 的水平控制以 0–100% 循環，窄版則自動改為上下排列。
 - 設定會在允許範圍內保存並於下次啟動還原。
 
@@ -437,7 +447,7 @@ python start.py --config-migration-test
 python start.py --smoke-test-seconds 5
 ```
 
-目前版本以 276 項自動測試驗證相機換算、OSC、Config、插件、收藏、世界 log、EXIF／XMP、預覽與 UI 互動。
+目前版本以 299 項自動測試驗證相機換算、OSC、Config、插件、收藏、世界 log、EXIF／XMP、預覽與 UI 互動。
 
 建置 release：
 
@@ -465,7 +475,7 @@ core/world/                本機 VRChat 行程與世界 log
 core/config/               Config v5、原子寫入與舊版遷移
 core/startup/              背景工作與服務狀態
 ui/                        Tk 介面、主題與字型
-plugins/                   可自動探索的內建插件（DecoVision、UMHL、LLC Shader、Ochikage 與 ShadowField）
+plugins/                   可自動探索的內建插件（DecoVision、UMHL、LLC Shader、Ochikage、ShadowField 與實驗性 ToneLoom）
 lang/                      四語系字串
 installer/                 Inno Setup 與安裝語言檔
 tests/                     自動測試
@@ -492,7 +502,7 @@ unity/OchikageOscBridge     Ochikage 的可選 NDMF／Modular Avatar OSC bridge
 - Spout sender 名稱與 OSC 設定。
 - 完整錯誤訊息與可重現步驟。
 
-請勿上傳帳號密碼、Cookie、私人 log 或含敏感資訊的照片。修改程式後請執行 276 項測試、headless self-test 與實際 Windows GUI smoke test。
+請勿上傳帳號密碼、Cookie、私人 log 或含敏感資訊的照片。修改程式後請執行 299 項測試、headless self-test 與實際 Windows GUI smoke test。
 
 ## AI Assistance
 
@@ -500,7 +510,7 @@ unity/OchikageOscBridge     Ochikage 的可選 NDMF／Modular Avatar OSC bridge
 
 - **初始框架與功能補全：Gemini**
 - **後續程式重構：DeepSeek**
-- 除明確標示未經 VRChat 實機測試的 `IntegralCaptureBridge` 與 `OchikageOscBridge` 外，交付功能均經人工整合與自動測試。
+- 除明確標示未完成 VRChat 實機驗證的 `IntegralCaptureBridge`、`OchikageOscBridge` 與實驗性 ToneLoom OSC 外，交付功能均經人工整合與自動測試。
 - 目前應用程式不包含 AI 取景、模型載入或 AI 控制列。
 
 人工測試不代表程式完全無錯。AI 輔助程式特別可能出現：
@@ -512,7 +522,7 @@ unity/OchikageOscBridge     Ochikage 的可選 NDMF／Modular Avatar OSC bridge
 - 重複、過度複雜或不一致的實作。
 - 測試只覆蓋 happy path，忽略真實第三方環境。
 
-後續貢獻者應以 code review、276 項測試、真實 VRChat／PrismStudio 環境測試與人工照片檢查判斷品質，不應把 AI 生成或測試通過視為完整保證。
+後續貢獻者應以 code review、299 項測試、真實 VRChat／PrismStudio 環境測試與人工照片檢查判斷品質，不應把 AI 生成或測試通過視為完整保證。
 
 ## License
 

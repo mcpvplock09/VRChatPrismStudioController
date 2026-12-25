@@ -1,0 +1,130 @@
+{
+  "title": "ToneLoom",
+  "subtitle": "ToneLoom ライティング用ネイティブ OSC 実験ワークベンチ",
+  "transport": {
+    "note": "ネイティブ値はそのまま送信します。圧縮項目は ToneLoom のローカル …/Raw 入力を使います。"
+  },
+  "action": {
+    "reset": "コントロールをリセット",
+    "redetect": "再検出",
+    "resend": "保存値を再送"
+  },
+  "status": {
+    "waiting": "ToneLoom OSC パラメータを待機中",
+    "raw": "{count} 項目 · {compressed} 項目は …/Raw 経由",
+    "direct": "{count} 項目 · ネイティブ入力",
+    "empty": "ToneLoom の項目を検出できません。ToneLoom のギミックを有効にして Avatar をアップロードし、再検出してください。",
+    "direction_only": "光源方向は使用できます。この Avatar は他の ToneLoom 項目を公開していません。"
+  },
+  "page": {
+    "grade": "光と色",
+    "form": "輪郭とエフェクト",
+    "direction": "光源方向",
+    "favorites": "お気に入り"
+  },
+  "favorite": {
+    "title": "ToneLoom お気に入り",
+    "name": "お気に入り名",
+    "add": "現在の状態を追加",
+    "note": "現在の Avatar が対応する ToneLoom の値を保存します。適用時は、そのお気に入りに含まれる項目だけを上書きします。",
+    "column": {
+      "name": "名前"
+    },
+    "apply": "適用",
+    "rename": "名前を変更",
+    "rename_prompt": "新しいお気に入り名：",
+    "duplicate": "複製",
+    "delete": "削除",
+    "delete_confirm": "お気に入り「{name}」を削除しますか？",
+    "up": "上へ",
+    "down": "下へ",
+    "import": "インポート",
+    "export": "エクスポート",
+    "json_files": "JSON ファイル",
+    "select_first": "先にお気に入りを選択してください。",
+    "operation_failed": "お気に入りの操作に失敗しました：{detail}",
+    "reset_done": "{count} 項目の ToneLoom コントロールを PCS の既定値に戻しました。",
+    "added": "お気に入り「{name}」を保存しました。",
+    "applied": "「{name}」を適用しました：{applied} 項目、未対応の {skipped} 項目をスキップしました。",
+    "renamed": "お気に入り名を「{name}」に変更しました。",
+    "duplicated": "「{name}」として複製しました。",
+    "deleted": "お気に入り「{name}」を削除しました。",
+    "imported": "{count} 件のお気に入りをインポートしました。",
+    "exported": "{count} 件のお気に入りをエクスポートしました。"
+  },
+  "section": {
+    "main": "マスター",
+    "brightness": "明るさ",
+    "grade": "色調",
+    "light_adjust": "受光設定",
+    "backlight": "逆光",
+    "rim": "リムライト",
+    "shadow": "影",
+    "audiolink": "AudioLink 発光",
+    "direction": "光源方向"
+  },
+  "param": {
+    "enable": "ToneLoom ライティング",
+    "linear_brightness": "上下限連動の明るさ",
+    "lower_limit": "明るさ下限",
+    "upper_limit": "明るさ上限",
+    "color_temperature": "色温度",
+    "hsvg_enable": "HSVG 色調補正",
+    "hue": "色相",
+    "saturation": "彩度",
+    "value": "明度",
+    "gamma": "ガンマ",
+    "backlight_enable": "逆光",
+    "backlight_hue": "逆光の色相",
+    "color_x": "色 X",
+    "color_y": "色 Y",
+    "intensity": "強度",
+    "border": "範囲",
+    "blur": "ぼかし",
+    "main_texture": "メインテクスチャの影響",
+    "normal_map": "ノーマルマップの影響",
+    "view_dependence": "視線方向への依存",
+    "rim_enable": "リムライト",
+    "opacity": "不透明度",
+    "world_light": "ワールド光の影響",
+    "shadow_mask": "影部分の抑制",
+    "fineness": "細さ",
+    "shadow_enable": "影の調整",
+    "receive_shadows": "落ち影を受ける",
+    "contrast": "コントラスト",
+    "light_adjust_enable": "受光調整",
+    "monochrome": "モノクロライティング",
+    "unlit": "Unlit 化",
+    "vertex_light": "頂点ライト強度",
+    "shadow_ambient": "影色への環境光の影響",
+    "direction_enable": "光源方向オーバーライド",
+    "vertical": "垂直",
+    "horizontal": "水平",
+    "audiolink_intensity": "AudioLink 発光強度"
+  },
+  "color_palette": {
+    "title": "カラーパレット · 色相／彩度",
+    "backlight": "逆光カラーパレット",
+    "readout": "色相 {hue}° · 彩度 {saturation}% · X {x:+.2f} / Y {y:+.2f}",
+    "hue_readout": "色相回転 {angle}°"
+  },
+  "direction": {
+    "workspace": "光源コントロール",
+    "v": "垂直循環",
+    "h": "水平循環",
+    "vertical_guide": "0 真上 · 25 正面 · 50 真下 · 75 背後",
+    "horizontal_guide": "0 背後 · 25 左 · 50 正面 · 75 右",
+    "unavailable": "この Avatar は ToneLoom の光源方向コントロールを公開していません。",
+    "drag_hint": "球をドラッグして光源を回します。右へは水平、下へは垂直方向へ進みます。",
+    "vertical_readout": "{value}% · {zone}",
+    "horizontal_readout": "{value}% · {zone}"
+  },
+  "zone": {
+    "top": "真上",
+    "front": "正面",
+    "bottom": "真下",
+    "behind": "背後",
+    "left": "アバター左",
+    "right": "アバター右"
+  }
+}

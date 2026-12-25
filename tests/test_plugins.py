@@ -160,16 +160,20 @@ class PluginManifestTests(unittest.TestCase):
 
     def test_builtin_registry_discovers_builtin_plugins(self) -> None:
         registry = PluginRegistry.discover()
+        discovered = [item.plugin_id for item in registry.manifests]
+        expected_public = [
+            "decovision",
+            "umhl_lighting_enhancer",
+            "llc_shader_controller",
+            "ochikage",
+            "shadowfield",
+            "toneloom",
+        ]
         self.assertEqual(
-            [item.plugin_id for item in registry.manifests],
-            [
-                "decovision",
-                "umhl_lighting_enhancer",
-                "llc_shader_controller",
-                "ochikage",
-                "shadowfield",
-            ],
+            [plugin_id for plugin_id in discovered if plugin_id != "lume_optic"],
+            expected_public,
         )
+        self.assertTrue(set(discovered) <= set(expected_public) | {"lume_optic"})
         self.assertEqual(registry.errors, ())
 
     def test_broken_plugin_is_isolated_during_discovery(self) -> None:

@@ -13,7 +13,7 @@
 
 <p align="center">
   <img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D4">
-  <img alt="Version" src="https://img.shields.io/badge/version-2.8.0-blue">
+  <img alt="Version" src="https://img.shields.io/badge/version-2.9.0-blue">
   <img alt="License" src="https://img.shields.io/badge/license-MPL--2.0-green">
 </p>
 
@@ -146,7 +146,7 @@ Bridge 導入中は PSC の Ochikage ネイティブ右手方向 button が非�
 ### インストーラー：一般ユーザー向け
 
 1. [GitHub Releases](https://github.com/mcpvplock09/VRChatPrismStudioController/releases) を開く。
-2. `VRChatPrismStudioController-2.8.0-Setup.exe` をダウンロードする。
+2. `VRChatPrismStudioController-2.9.0-Setup.exe` をダウンロードする。
 3. インストーラーを実行する。
 4. 必要ならデスクトップショートカットを選び、インストールを完了する。
 
@@ -161,7 +161,7 @@ Bridge 導入中は PSC の Ochikage ネイティブ右手方向 button が非�
 
 ### Portable ZIP
 
-1. `VRChatPrismStudioController-portable-2.8.0.zip` をダウンロードする。
+1. `VRChatPrismStudioController-portable-2.9.0.zip` をダウンロードする。
 2. ローカルフォルダーへ**完全に展開**する。
 3. 中の `VRChatPrismStudioController.exe` を実行する。
 
@@ -203,7 +203,7 @@ python start.py
 
 | 項目 | バージョン | 用途 |
 | --- | --- | --- |
-| PSC | `2.8.0` | 本プロジェクト |
+| PSC | `2.9.0` | 本プロジェクト |
 | Windows | 10 Pro 24H2 build `26100.4770`、AMD64 | 検証環境 |
 | VRChat | Steam 最新正式版 | 自動更新のため build 固定なし |
 | PrismStudio | 公式最新正式版 | 固定せず公式 release notes を確認 |
@@ -217,6 +217,13 @@ python start.py
 | Inno Setup | `6.7.3` | Windows installer build |
 
 ## バージョン履歴
+
+### 2.9.0 — 2026-12-25
+
+- 実験的な ToneLoom OSC v0.4.0 プラグインを追加しました。Unity bridge なしで ToneLoom 1.3.00 のネイティブな受光、調色、逆光、輪郭光、影、方向、AudioLink 強度を直接制御します。非圧縮の制御値はネイティブ parameter を使い、4-bit、5-bit、巡回同期の圧縮モードは対応する `…/Raw` 入口へ自動で送信します。ToneLoom の内部同期 bit は送りません。
+- ToneLoom には、全体方向ドームと垂直／水平スライダーを備えた常設の方向プレビュー、逆光／輪郭光用の色相・彩度パレット、PCS 既定値へのリセット、作成・適用・名前変更・複製・削除・並べ替え・インポート／エクスポートに対応するお気に入りがあります。
+- ToneLoom は実際にアップロードした VRChat Avatar でのローカル／リモート同期検証が未完了のため、実験機能として扱ってください。
+- 自動テストを 299 件に拡張し、ローカル専用の非公開プラグインがバンドルや Portable ZIP に入らないよう、公開 Release 向けのプラグイン除外検査を追加しました。
 
 ### 2.8.0 — 2026-12-15
 
@@ -353,7 +360,7 @@ Bracket は現在の zero-offset 露出を最初に撮影し、その後に残�
 - 「モニター／VRChat」は右下の独立パネルで、分割線をドラッグして幅を変更できます。
 - 右下パネルは縦配置を優先し、高さが不足するとモニターと VRChat のカードを自動で横並びにします。
 - ウィンドウ上部のツールバーから表示言語とテーマを切り替えられます。
-- 「プラグイン」は 1 段のスクロール可能なプラグイン一覧です。DecoVision v1.3.5b、UMHL LightingEnhancer v1.3.0、LLC Shader Controller v2.1.0、Ochikage OSC v1.0.2、ShadowField OSC v1.0.0 を内蔵しています。
+- 「プラグイン」は 1 段のスクロール可能なプラグイン一覧です。DecoVision v1.3.5b、UMHL LightingEnhancer v1.3.0、LLC Shader Controller v2.1.0、Ochikage OSC v1.0.2、ShadowField OSC v1.0.0、実験的な ToneLoom OSC v0.4.0 を内蔵しています。
 - DecoVision にはフィルター設定とお気に入りがあり、保存、名前変更、適用、検索、並べ替え、インポート、エクスポートに対応します。
 - DecoVision は Avatar が生成する OSC パラメータを直接使用するため、Unity コンポーネントの追加は不要です。
 - UMHL LightingEnhancer は LLC 風の「光源／逆光／プリセット」3 タブと固定 dome を採用し、Sunshine Flare は光源ページに統合されています。20 個の OSC コントロールは維持されます。
@@ -361,6 +368,9 @@ Bracket は現在の zero-offset 露出を最初に撮影し、その後に残�
 - Ochikage OSC は Ochikage 1.3.x の有効化、ぼかし、RGBA、Local、Solid、右手方向取得を制御します。任意の `OchikageOscBridge-1.0.0.unitypackage` は方位角、仰角、XYZ フレーミング、正投影サイズを追加します。設定と使用条件は上記「Ochikage OSC Unity Bridge」を参照してください。
 - ブリッジなしでも Ochikage のネイティブ OSC 操作は使用できます。導入する場合はブリッジを読み込み、`PSC Ochikage OSC Bridge.prefab` を Avatar 下へ追加し、**Install bridge** を有効にします。チェックを外すか Prefab を削除すると導入されません。Ochikage 本体は改変・同梱しません。
 - ShadowField OSC は ShadowField 1.2.2 が公開する `ShF_*` parameter を使用します。内蔵 preset は sync／local-only／camera／world-fix mode を保持し、favorites は対応中の完全な状態を保存します。
+- ToneLoom OSC v0.4.0（実験機能）は Unity bridge なしで ToneLoom 1.3.00 のネイティブな受光、調色、逆光、輪郭光、影、方向、AudioLink 強度を直接制御します。非圧縮の制御値はネイティブ parameter を使い、4-bit、5-bit、巡回同期の圧縮モードは対応する `…/Raw` 入口へ自動で送信します。ToneLoom の内部同期 bit は送りません。
+- ToneLoom の光源方向は、全体方向ドームと垂直／水平スライダーを備えた常設プレビュー領域で操作します。他の効果を操作しても方向はリセットされません。最初の方向操作では必要な方向 gate を同じ OSC bundle で有効にします。逆光と輪郭光には色相／彩度パレットを使い、ToneLoom ネイティブ曲線で座標へ変換します。
+- ToneLoom には PCS 既定値へのリセットと、作成、適用、名前変更、複製、削除、並べ替え、インポート、エクスポートに対応するお気に入りがあります。本プラグインは実験機能であり、実際にアップロードした VRChat Avatar でのローカル／リモート同期検証は未完了です。
 - UMHL、LLC、Ochikage の方向 dome は左側に固定されます。UMHL と LLC の水平方向は 0–100% で循環し、狭いレイアウトでは 3 つとも詳細の上へ自動で積み重なります。
 - 許可範囲内の値が保存され、次回起動時に復元されます。
 
@@ -427,7 +437,7 @@ python start.py --config-migration-test
 python start.py --smoke-test-seconds 5
 ```
 
-現在のバージョンは 276 件の自動テストで、カメラ変換、OSC、Config、プラグイン、お気に入り、ワールド log、EXIF／XMP、プレビュー、UI 操作を検証しています。
+現在のバージョンは 299 件の自動テストで、カメラ変換、OSC、Config、プラグイン、お気に入り、ワールド log、EXIF／XMP、プレビュー、UI 操作を検証しています。
 
 ```powershell
 python -m pip install -r requirements-dev.txt
@@ -453,7 +463,7 @@ core/world/                ローカル VRChat process と world log
 core/config/               Config v5、atomic write、旧版 migration
 core/startup/              background task と service state
 ui/                        Tk UI、theme、font
-plugins/                   自動検出される内蔵プラグイン（DecoVision、UMHL、LLC Shader、Ochikage、ShadowField）
+plugins/                   自動検出される内蔵プラグイン（DecoVision、UMHL、LLC Shader、Ochikage、ShadowField、実験的な ToneLoom）
 lang/                      4言語 strings
 installer/                 Inno Setup と installer translations
 tests/                     automated tests
@@ -480,7 +490,7 @@ Issue／Pull Request には次を含めてください。
 - Spout sender 名、OSC 設定。
 - 完全なエラーと再現手順。
 
-パスワード、Cookie、個人 log、機密写真をアップロードしないでください。コード変更後は 276 件のテスト、headless self-test、実際の Windows GUI smoke test を実行してください。
+パスワード、Cookie、個人 log、機密写真をアップロードしないでください。コード変更後は 299 件のテスト、headless self-test、実際の Windows GUI smoke test を実行してください。
 
 ## AI Assistance
 
@@ -488,7 +498,7 @@ Issue／Pull Request には次を含めてください。
 
 - **初期フレームワークと機能補完：Gemini**
 - **その後のコードリファクタリング：DeepSeek**
-- VRChat 実機テストをしていないと明記した `IntegralCaptureBridge` と `OchikageOscBridge` を除き、提供機能は人が統合し、自動テストしています。
+- VRChat 実機検証が未完了と明記した `IntegralCaptureBridge`、`OchikageOscBridge`、実験的な ToneLoom OSC を除き、提供機能は人が統合し、自動テストしています。
 - 現在のアプリケーションには AI framing、モデル読み込み、AI コントロールパネルはありません。
 
 手動テストは完全な無バグ保証ではありません。AI 支援コードでは特に次の問題が起こり得ます。
@@ -500,7 +510,7 @@ Issue／Pull Request には次を含めてください。
 - 重複、過剰な複雑化、一貫性のない実装。
 - happy path だけのテスト。
 
-貢献者は code review、276 件のテスト、実際の VRChat／PrismStudio 環境、人の写真確認で品質を判断し、AI 生成やテスト成功だけを完全な保証にしないでください。
+貢献者は code review、299 件のテスト、実際の VRChat／PrismStudio 環境、人の写真確認で品質を判断し、AI 生成やテスト成功だけを完全な保証にしないでください。
 
 ## License
 

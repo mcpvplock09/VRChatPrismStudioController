@@ -9,6 +9,13 @@ from PyInstaller.utils.hooks import collect_all, collect_dynamic_libs, collect_s
 
 ROOT = Path(SPECPATH).resolve()
 ICON = ROOT / "build" / "logo.ico"
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from core.release_policy import (  # noqa: E402
+    filter_release_modules,
+    is_release_excluded_plugin,
+)
 
 
 def ensure_usable_tcl_runtime():
@@ -60,6 +67,9 @@ for readme in sorted(ROOT.glob("README*.md")):
     datas.append((str(readme), "."))
 plugins_root = ROOT / "plugins"
 for locale_file in sorted(plugins_root.glob("*/locales/*.json")):
+    plugin_id = locale_file.relative_to(plugins_root).parts[0]
+    if is_release_excluded_plugin(plugin_id):
+        continue
     datas.append(
         (str(locale_file), locale_file.parent.relative_to(ROOT).as_posix())
     )
@@ -67,10 +77,18 @@ TRANSPARENT_LOGO = ROOT / "build" / "logo-transparent.png"
 if TRANSPARENT_LOGO.exists():
     datas.append((str(TRANSPARENT_LOGO), "assets"))
 
+plugin_modules = collect_submodules("plugins")
+release_plugin_modules = filter_release_modules(plugin_modules)
+release_plugin_module_set = set(release_plugin_modules)
+excluded_modules = [
+    module_name
+    for module_name in plugin_modules
+    if module_name not in release_plugin_module_set
+]
 hiddenimports = (
     collect_submodules("core")
     + collect_submodules("ui")
-    + collect_submodules("plugins")
+    + release_plugin_modules
 )
 
 windows_datas, windows_binaries, windows_hidden = collect_all("wgc_python")
@@ -87,7 +105,7 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=[],
+    excludes=excluded_modules,
     noarchive=False,
     optimize=1,
 )

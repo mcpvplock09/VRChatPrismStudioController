@@ -1,0 +1,130 @@
+{
+  "title": "ToneLoom",
+  "subtitle": "Experimental native OSC workbench for ToneLoom lighting",
+  "transport": {
+    "note": "Native controls are sent unchanged. Compressed controls use ToneLoom's local …/Raw input."
+  },
+  "action": {
+    "reset": "Reset controls",
+    "redetect": "Redetect",
+    "resend": "Resend saved"
+  },
+  "status": {
+    "waiting": "Waiting for ToneLoom OSC parameters",
+    "raw": "{count} controls · {compressed} via …/Raw",
+    "direct": "{count} controls · native inputs",
+    "empty": "No ToneLoom controls were detected. Enable ToneLoom gimmicks and upload the avatar, then choose Redetect.",
+    "direction_only": "Direction lighting is ready. Other ToneLoom controls are not advertised by this avatar."
+  },
+  "page": {
+    "grade": "Light & color",
+    "form": "Contours & effects",
+    "direction": "Light direction",
+    "favorites": "Favorites"
+  },
+  "favorite": {
+    "title": "ToneLoom favorites",
+    "name": "Favorite name",
+    "add": "Add current",
+    "note": "Favorites store the currently supported ToneLoom controls. Apply only overwrites controls present in the selected favorite.",
+    "column": {
+      "name": "Name"
+    },
+    "apply": "Apply",
+    "rename": "Rename",
+    "rename_prompt": "New favorite name:",
+    "duplicate": "Duplicate",
+    "delete": "Delete",
+    "delete_confirm": "Delete favorite “{name}”?",
+    "up": "Move up",
+    "down": "Move down",
+    "import": "Import",
+    "export": "Export",
+    "json_files": "JSON files",
+    "select_first": "Select a favorite first.",
+    "operation_failed": "Favorite operation failed: {detail}",
+    "reset_done": "Reset {count} ToneLoom controls to PCS defaults.",
+    "added": "Saved favorite “{name}”.",
+    "applied": "Applied “{name}”: {applied} controls, skipped {skipped} unsupported controls.",
+    "renamed": "Renamed favorite to “{name}”.",
+    "duplicated": "Duplicated favorite as “{name}”.",
+    "deleted": "Deleted favorite “{name}”.",
+    "imported": "Imported {count} favorites.",
+    "exported": "Exported {count} favorites."
+  },
+  "section": {
+    "main": "Master",
+    "brightness": "Brightness",
+    "grade": "Color",
+    "light_adjust": "Light response",
+    "backlight": "Backlight",
+    "rim": "Rim light",
+    "shadow": "Shadows",
+    "audiolink": "AudioLink emission",
+    "direction": "Light direction"
+  },
+  "param": {
+    "enable": "ToneLoom lighting",
+    "linear_brightness": "Linked brightness",
+    "lower_limit": "Lower brightness limit",
+    "upper_limit": "Upper brightness limit",
+    "color_temperature": "Color temperature",
+    "hsvg_enable": "HSVG correction",
+    "hue": "Hue",
+    "saturation": "Saturation",
+    "value": "Value",
+    "gamma": "Gamma",
+    "backlight_enable": "Backlight",
+    "backlight_hue": "Backlight hue",
+    "color_x": "Color X",
+    "color_y": "Color Y",
+    "intensity": "Intensity",
+    "border": "Range",
+    "blur": "Softness",
+    "main_texture": "Main texture influence",
+    "normal_map": "Normal map influence",
+    "view_dependence": "View dependence",
+    "rim_enable": "Rim light",
+    "opacity": "Opacity",
+    "world_light": "World light influence",
+    "shadow_mask": "Shadow suppression",
+    "fineness": "Fineness",
+    "shadow_enable": "Shadow adjustment",
+    "receive_shadows": "Receive cast shadows",
+    "contrast": "Contrast",
+    "light_adjust_enable": "Light response adjustment",
+    "monochrome": "Monochrome lighting",
+    "unlit": "Unlit",
+    "vertex_light": "Vertex light strength",
+    "shadow_ambient": "Shadow ambient influence",
+    "direction_enable": "Light direction override",
+    "vertical": "Vertical",
+    "horizontal": "Horizontal",
+    "audiolink_intensity": "AudioLink emission"
+  },
+  "color_palette": {
+    "title": "Color palette · Hue / saturation",
+    "backlight": "Backlight color palette",
+    "readout": "Hue {hue}° · saturation {saturation}% · X {x:+.2f} / Y {y:+.2f}",
+    "hue_readout": "Hue rotation {angle}°"
+  },
+  "direction": {
+    "workspace": "Light source",
+    "v": "Vertical radial",
+    "h": "Horizontal radial",
+    "vertical_guide": "0 top · 25 front · 50 bottom · 75 behind",
+    "horizontal_guide": "0 behind · 25 left · 50 front · 75 right",
+    "unavailable": "This avatar does not advertise ToneLoom light direction controls.",
+    "drag_hint": "Drag the sphere to orbit the light; drag right turns horizontally, drag down advances vertically.",
+    "vertical_readout": "{value}% · {zone}",
+    "horizontal_readout": "{value}% · {zone}"
+  },
+  "zone": {
+    "top": "Top",
+    "front": "Front",
+    "bottom": "Bottom",
+    "behind": "Behind",
+    "left": "Avatar left",
+    "right": "Avatar right"
+  }
+}

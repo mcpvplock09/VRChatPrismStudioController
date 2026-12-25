@@ -1,0 +1,130 @@
+{
+  "title": "ToneLoom",
+  "subtitle": "ToneLoom 打光的原生 OSC 實驗工作台",
+  "transport": {
+    "note": "原生控制值原樣送出；壓縮控制使用 ToneLoom 的本機 …/Raw 輸入。"
+  },
+  "action": {
+    "reset": "重設控制值",
+    "redetect": "重新偵測",
+    "resend": "重送已保存值"
+  },
+  "status": {
+    "waiting": "等待 ToneLoom OSC 參數",
+    "raw": "{count} 項控制 · {compressed} 項使用 …/Raw",
+    "direct": "{count} 項控制 · 原生直接輸入",
+    "empty": "尚未偵測到 ToneLoom 控制。請啟用 ToneLoom 遊戲內功能並上傳 Avatar，再按重新偵測。",
+    "direction_only": "光源方向已可使用；此 Avatar 沒有提供其他 ToneLoom 控制項目。"
+  },
+  "page": {
+    "grade": "受光與調色",
+    "form": "輪廓與特效",
+    "direction": "光源方向",
+    "favorites": "收藏"
+  },
+  "favorite": {
+    "title": "ToneLoom 收藏",
+    "name": "收藏名稱",
+    "add": "收藏目前狀態",
+    "note": "收藏會保存目前 Avatar 支援的 ToneLoom 控制值；套用時只覆寫該收藏包含的項目，其餘控制保持不變。",
+    "column": {
+      "name": "名稱"
+    },
+    "apply": "套用",
+    "rename": "重新命名",
+    "rename_prompt": "新的收藏名稱：",
+    "duplicate": "複製",
+    "delete": "刪除",
+    "delete_confirm": "要刪除收藏「{name}」嗎？",
+    "up": "上移",
+    "down": "下移",
+    "import": "匯入",
+    "export": "匯出",
+    "json_files": "JSON 檔案",
+    "select_first": "請先選取一筆收藏。",
+    "operation_failed": "收藏操作失敗：{detail}",
+    "reset_done": "已將 {count} 項 ToneLoom 控制重設為 PCS 預設值。",
+    "added": "已保存收藏「{name}」。",
+    "applied": "已套用「{name}」：{applied} 項控制，略過 {skipped} 項目前不支援的控制。",
+    "renamed": "已將收藏重新命名為「{name}」。",
+    "duplicated": "已複製為「{name}」。",
+    "deleted": "已刪除收藏「{name}」。",
+    "imported": "已匯入 {count} 筆收藏。",
+    "exported": "已匯出 {count} 筆收藏。"
+  },
+  "section": {
+    "main": "主開關",
+    "brightness": "亮度",
+    "grade": "色調",
+    "light_adjust": "受光方式",
+    "backlight": "逆光",
+    "rim": "輪廓光",
+    "shadow": "陰影",
+    "audiolink": "AudioLink 發光",
+    "direction": "光源方向"
+  },
+  "param": {
+    "enable": "ToneLoom 打光",
+    "linear_brightness": "上下限連動亮度",
+    "lower_limit": "亮度下限",
+    "upper_limit": "亮度上限",
+    "color_temperature": "色溫",
+    "hsvg_enable": "HSVG 色調補正",
+    "hue": "色相",
+    "saturation": "彩度",
+    "value": "明度",
+    "gamma": "Gamma",
+    "backlight_enable": "逆光",
+    "backlight_hue": "逆光色相",
+    "color_x": "色彩 X",
+    "color_y": "色彩 Y",
+    "intensity": "強度",
+    "border": "範圍",
+    "blur": "柔化",
+    "main_texture": "主貼圖影響",
+    "normal_map": "法線貼圖影響",
+    "view_dependence": "視線方向影響",
+    "rim_enable": "輪廓光",
+    "opacity": "不透明度",
+    "world_light": "世界光影響",
+    "shadow_mask": "陰影區抑制",
+    "fineness": "粗細",
+    "shadow_enable": "陰影調整",
+    "receive_shadows": "接收落影",
+    "contrast": "對比",
+    "light_adjust_enable": "受光調整",
+    "monochrome": "單色受光",
+    "unlit": "假 Unlit",
+    "vertex_light": "頂點光強度",
+    "shadow_ambient": "環境光對影色影響",
+    "direction_enable": "光源方向覆寫",
+    "vertical": "垂直",
+    "horizontal": "水平",
+    "audiolink_intensity": "AudioLink 發光強度"
+  },
+  "color_palette": {
+    "title": "色板 · 色相／彩度",
+    "backlight": "逆光色板",
+    "readout": "色相 {hue}° · 彩度 {saturation}% · X {x:+.2f} / Y {y:+.2f}",
+    "hue_readout": "色相旋轉 {angle}°"
+  },
+  "direction": {
+    "workspace": "光源控制",
+    "v": "垂直循環",
+    "h": "水平循環",
+    "vertical_guide": "0 頭頂 · 25 正面 · 50 腳底 · 75 背後",
+    "horizontal_guide": "0 背後 · 25 左側 · 50 正面 · 75 右側",
+    "unavailable": "此 Avatar 沒有提供 ToneLoom 光源方向控制。",
+    "drag_hint": "拖曳球面可環繞調整光源；向右拖動改變水平，向下拖動推進垂直位置。",
+    "vertical_readout": "{value}% · {zone}",
+    "horizontal_readout": "{value}% · {zone}"
+  },
+  "zone": {
+    "top": "頭頂",
+    "front": "正面",
+    "bottom": "腳底",
+    "behind": "背後",
+    "left": "角色左側",
+    "right": "角色右側"
+  }
+}
